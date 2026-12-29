@@ -10,7 +10,8 @@ const maxWait = 1000;
 // A promise of [{ tab, text }].
 let reading = null;
 
-async function readTab(tab) {
+// Returns { tab, text }. The text is empty if the page can't be read.
+export async function readTab(tab) {
   let text = null;
   if (!tab.discarded) {
     let timerId;

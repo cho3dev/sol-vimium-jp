@@ -445,6 +445,7 @@ const defaultKeyMappings = {
   "F": "LinkHints.activateModeToOpenInNewTab",
   "<a-f>": "LinkHints.activateModeWithQueue",
   "yf": "LinkHints.activateModeToCopyLinkUrl",
+  "gp": "LinkHints.activateModeToPeek",
   "s": "LinkHints.activateModeByText",
   "S": "LinkHints.activateModeByTextInNewTab",
   "ym": "LinkHints.copyAsMarkdown",

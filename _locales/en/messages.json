@@ -406,5 +406,19 @@
   "options_expandSelection": {"message": "Make the selection wider with <tt>+</tt> in visual mode"},
   "options_expandSelection_help": {"message": "The word, sentence, paragraph and section. <tt>-</tt> goes back."},
   "expand_widest": {"message": "There's nothing wider to select"},
-  "expand_first": {"message": "That's where it started"}
+  "expand_first": {"message": "That's where it started"},
+  "options_peekLink": {"message": "Look into the page of a link with <tt>gp</tt>"},
+  "options_peekLink_help": {"message": "The page is asked for without cookies, so it shows what someone who isn't logged in sees."},
+  "options_detailInList": {"message": "Show the text of the selected entry next to the lists"},
+  "options_detailInList_help": {"message": "For tabs, pages you've read and copied text. For history and bookmarks, <tt>Ctrl+O</tt> asks the site for the page."},
+  "hints_peek": {"message": "Look into a link"},
+  "peek_loading": {"message": "Reading the page…"},
+  "peek_failed": {"message": "Couldn't read the page"},
+  "peek_notPage": {"message": "This isn't a web page"},
+  "peek_noText": {"message": "No text to read. You may have to log in, or the page puts its text together only when it opens."},
+  "peek_keys": {"message": "Enter: open   t: new tab   j k d u: scroll   q: close"},
+  "detail_noTabText": {"message": "This tab's text can't be read"},
+  "detail_canPeek": {"message": "Ctrl+O shows what's in it"},
+  "command_LinkHints_activateModeToPeek": {"message": "Look into the page of a link without opening it"},
+  "peek_action": {"message": "Opening this link may do something, so it isn't read"}
 }

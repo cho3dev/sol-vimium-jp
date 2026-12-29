@@ -275,6 +275,14 @@ const list = [
   },
 
   {
+    name: "LinkHints.activateModeToPeek",
+    desc: "Look into the page of a link without opening it",
+    group: "navigation",
+    advanced: true,
+    noRepeat: true,
+  },
+
+  {
     name: "LinkHints.activateModeToCopyLinkUrl",
     desc: "Copy a link URL to the clipboard",
     group: "navigation",

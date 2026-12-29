@@ -10,7 +10,7 @@ function escapeText(text) {
 }
 
 // The regular expressions for one search term: for the text itself, and for its meaning.
-async function getRegexps(term, meaningsSetting) {
+export async function getRegexps(term, meaningsSetting) {
   const patterns = await chrome.runtime.sendMessage({ handler: "getSearchPatterns", text: term })
     .catch(() => null);
   const direct = (Settings.get("migemo") && patterns?.direct) ||
@@ -23,7 +23,7 @@ async function getRegexps(term, meaningsSetting) {
 }
 
 // If the text is longer than `maxLength`, this shows only the part around the first match.
-function toHtml(text, regexps, maxLength = Infinity) {
+export function toHtml(text, regexps, maxLength = Infinity) {
   const isMatch = new Uint8Array(text.length);
   for (const { all } of regexps) {
     for (const match of text.matchAll(all)) {
@@ -44,7 +44,7 @@ function toHtml(text, regexps, maxLength = Infinity) {
   return to < text.length ? html + "…" : html;
 }
 
-function getTerms(query) {
+export function getTerms(query) {
   return query.trim().split(/\s+/).filter((term) => term !== "");
 }
 

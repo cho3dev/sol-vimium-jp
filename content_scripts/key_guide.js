@@ -11,6 +11,7 @@ const KeyGuide = {
     "Vomnibar.activateSentences": "sentenceList",
     "Vomnibar.activateTabText": "tabTextSearch",
     "copyTabList": "copyTabList",
+    "LinkHints.activateModeToPeek": "peekLink",
     "Vomnibar.resume": "resumeList",
     "Vomnibar.activateCopies": "copyHistory",
     "enterVisualModeAtText": "jumpToSelect",

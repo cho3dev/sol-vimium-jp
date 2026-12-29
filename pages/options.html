@@ -193,6 +193,18 @@ b: http://b.com/?q=%s description
         <div class="example" data-i18n="options_jumpToSelect_help">In visual mode, <tt>s</tt> extends the selection to the text you type.</div>
 
         <label class="boolean-label">
+          <input name="peekLink" type="checkbox" />
+          <span data-i18n="options_peekLink">Look into the page of a link with <tt>gp</tt></span>
+        </label>
+        <div class="example" data-i18n="options_peekLink_help">The page is asked for without cookies, so it shows what someone who isn't logged in sees.</div>
+
+        <label class="boolean-label">
+          <input name="detailInList" type="checkbox" />
+          <span data-i18n="options_detailInList">Show the text of the selected entry next to the lists</span>
+        </label>
+        <div class="example" data-i18n="options_detailInList_help">For tabs, pages you've read and copied text. For history and bookmarks, <tt>Ctrl+O</tt> asks the site for the page.</div>
+
+        <label class="boolean-label">
           <input name="movePageWithList" type="checkbox" />
           <span data-i18n="options_movePageWithList">Move the page along with the lists of <tt>gl</tt> and <tt>go</tt></span>
         </label>

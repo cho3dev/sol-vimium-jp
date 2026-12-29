@@ -14,10 +14,12 @@ import "../lib/settings.js";
 import "../lib/find_mode_history.js";
 import "../lib/migemo_client.js";
 import "../lib/markdown.js";
+import "../lib/html_text.js";
 
 import "../content_scripts/mode.js";
 import "../content_scripts/ui_component.js";
 import "../content_scripts/collected_text.js";
+import "../content_scripts/peek_window.js";
 import "../content_scripts/link_hints.js";
 import "../content_scripts/headings.js";
 import "../content_scripts/sentences.js";

@@ -19,6 +19,7 @@ import {
   filterSentences,
   maxSentences,
 } from "./page_list_filter.js";
+import { canHaveDetail, detailToHtml, getDetail, listsWithDetail } from "./list_detail.js";
 import * as userSearchEngines from "../background_scripts/user_search_engines.js";
 
 // An instance of VomnibarUI. Exported for use by tests.
@@ -213,6 +214,88 @@ class VomnibarUI {
     this.lastRequestId = null;
     this.hasMoved = false;
     this.previewedIndex = null;
+    this.details = new Map();
+    this.isDetailWanted = false;
+    this.hideDetail();
+  }
+
+  hideDetail() {
+    this.detailId = null;
+    this.detail.replaceChildren();
+    this.box.classList.remove("with-detail");
+  }
+
+  // Shows what's in the selected entry next to the list. This asks a website for its page only if
+  // `peek` is set, which is when the user presses Ctrl+O.
+  async updateDetail(peek = false) {
+    const completion = this.completions[this.selection];
+    this.isDetailWanted ||= peek;
+    if (
+      this.isFloating || !canHaveDetail(this.completerName, completion) ||
+      // Most of the time, the user of the other lists only wants to go somewhere.
+      !(this.isDetailWanted || listsWithDetail.includes(this.completerName))
+    ) {
+      this.hideDetail();
+      return;
+    }
+    const id = this.detailId = Utils.createUniqueId();
+    const query = this.input.value;
+    if (peek) {
+      this.showDetail("", I18n.get("peek_loading"));
+    }
+    const detail = await this.readDetail(completion, peek);
+    if (!detail) {
+      return;
+    }
+    const { text, title, error, canPeek } = detail;
+    const html = text ? await detailToHtml(text, query, this.completerName) : null;
+    // The user may have gone on meanwhile.
+    if (this.detailId !== id) {
+      return;
+    }
+    if (html) {
+      this.showDetail(title ?? "", html, true);
+    } else {
+      this.showDetail("", canPeek ? I18n.get("detail_canPeek") : error);
+    }
+  }
+
+  // Returns null if the user has gone on before this started. Reading a long page takes a while, so
+  // this waits until the user stops at an entry, and keeps the texts until the list closes.
+  async readDetail(completion, peek) {
+    const { copyId, tabId, url } = completion;
+    const key = copyId ?? tabId ?? url;
+    if (this.details.has(key)) {
+      return this.details.get(key);
+    }
+    const id = this.detailId;
+    if (copyId == null && !peek) {
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      if (this.detailId !== id) {
+        return null;
+      }
+    }
+    const detail = await getDetail(completion, this.pageItems, peek);
+    if (detail.text) {
+      this.details.set(key, detail);
+    }
+    return detail;
+  }
+
+  showDetail(title, content, isHtml = false) {
+    const titleElement = document.createElement("div");
+    titleElement.className = "detail-title";
+    titleElement.textContent = title;
+    const body = document.createElement("div");
+    body.className = isHtml ? "detail-text" : "detail-note";
+    if (isHtml) {
+      body.innerHTML = content;
+    } else {
+      body.textContent = content;
+    }
+    this.detail.replaceChildren(titleElement, body);
+    this.detail.scrollTop = 0;
+    this.box.classList.add("with-detail");
   }
 
   // Has the page go to the selected entry. When the list opens, the page stays where it is until the
@@ -259,6 +342,7 @@ class VomnibarUI {
     if (this.isFloating) {
       this.updatePreview();
     }
+    this.updateDetail();
   }
 
   // Returns the user's action ("up", "down", "tab", etc, or null) based on their keypress. We
@@ -289,6 +373,10 @@ class VomnibarUI {
       (event.ctrlKey && ((key === "j") || (key === "n")))
     ) {
       return "down";
+    } else if (event.ctrlKey && key === "o") {
+      return "peek";
+    } else if (event.ctrlKey && ["d", "u"].includes(key) && this.isDetailShown()) {
+      return key === "d" ? "detail-down" : "detail-up";
     } else if (event.ctrlKey && (key === "enter")) {
       return "ctrl-enter";
     } else if (event.key === "Enter") {
@@ -371,12 +459,21 @@ class VomnibarUI {
       } else {
         return; // Do not suppress event.
       }
+    } else if (action === "peek") {
+      this.updateDetail(true);
+    } else if (action === "detail-down" || action === "detail-up") {
+      const step = this.detail.clientHeight / 2;
+      this.detail.scrollTop += action === "detail-down" ? step : -step;
     } else if (action === "remove" && this.canRemoveSelected()) {
       this.removeSelected();
     }
 
     event.stopImmediatePropagation();
     event.preventDefault();
+  }
+
+  isDetailShown() {
+    return this.box.classList.contains("with-detail");
   }
 
   canRemoveSelected() {
@@ -673,6 +770,7 @@ class VomnibarUI {
     this.input.addEventListener("keydown", this.onKeyEvent);
     this.input.addEventListener("keypress", this.onKeyEvent);
     this.completionList = this.box.querySelector("ul");
+    this.detail = this.box.querySelector("#detail");
     this.completionList.style.display = "";
 
     globalThis.addEventListener("focus", () => this.input.focus());

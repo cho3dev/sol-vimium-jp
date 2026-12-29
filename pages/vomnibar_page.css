@@ -216,6 +216,59 @@ ul {
   text-decoration: underline;
 }
 
+/* What's in the selected entry, next to the list. */
+#detail {
+  display: none;
+}
+
+#vomnibar.with-detail #detail {
+  display: block;
+  box-sizing: border-box;
+  max-height: calc(100vh - 90px);
+  padding: 10px 14px;
+  overflow-y: auto;
+  border-top: 1px solid #ccc;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.detail-title {
+  margin-bottom: 6px;
+  font-weight: bold;
+}
+
+.detail-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.detail-text .match {
+  background-color: #ffe066;
+  color: #000;
+}
+
+.detail-note {
+  color: #777;
+}
+
+@media (min-width: 800px) {
+  #vomnibar.with-detail #results {
+    display: flex;
+  }
+
+  #vomnibar.with-detail ul {
+    flex: 1 1 55%;
+    min-width: 0;
+  }
+
+  #vomnibar.with-detail #detail {
+    flex: 1 1 45%;
+    min-width: 0;
+    border-top: none;
+    border-left: 1px solid #ccc;
+  }
+}
+
 /* The page moves along with the selection in these lists, so it has to be seen. */
 #vomnibar.floating {
   background: rgba(241, 241, 241, 0.86);

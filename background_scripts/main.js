@@ -30,6 +30,7 @@ import { getCommandLabels } from "./command_labels.js";
 import { listTabs } from "./tab_list.js";
 import * as numberedTabs from "./numbered_tabs.js";
 import * as copyHistory from "./copy_history.js";
+import * as peek from "./peek.js";
 
 // Allow Vimium's content scripts to access chrome.storage.session. Otherwise,
 // chrome.storage.session will be null in content scripts.
@@ -848,6 +849,18 @@ const sendRequestHandlers = {
     if (!sender.tab.incognito) {
       await copyHistory.add(text, sender.tab.title);
     }
+  },
+  peek: ({ url }, sender) => peek.getPage(url, sender.tab.incognito),
+  // The text of a tab, or of a page the user has read. It asks no website for anything.
+  async getListDetail({ tabId, url }, sender) {
+    if (tabId != null) {
+      const tab = await chrome.tabs.get(tabId);
+      return tab.incognito && !sender.tab.incognito
+        ? null
+        : { text: (await tabText.readTab(tab)).text, title: tab.title };
+    }
+    const page = await readPages.find(url);
+    return page ? { text: page.text, title: page.title } : null;
   },
   getCopiedTexts: () => copyHistory.list(),
   removeCopiedText: ({ id }) => copyHistory.remove(id),

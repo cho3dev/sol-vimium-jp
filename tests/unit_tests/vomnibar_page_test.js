@@ -151,6 +151,71 @@ context("vomnibar page", () => {
     assert.equal("", ui.countLabel.textContent);
   });
 
+  should("show what's in the selected entry, and ask a site only on Ctrl+O", async () => {
+    const asked = [];
+    const texts = { 1: "x\n".repeat(300) + "You can <b> cancel.", 2: "" };
+    stub(chrome.runtime, "sendMessage", (message) => {
+      asked.push(message.handler);
+      return Promise.resolve({
+        filterCompletions: () => [
+          { tabId: 1, url: "https://a/", description: "tab", html: "" },
+          { tabId: 2, url: "https://b/", description: "tab", html: "" },
+          { url: "https://c/", description: "history", html: "" },
+          { url: "javascript:x", description: "bookmark", html: "" },
+        ],
+        getListDetail: () => message.tabId ? { text: texts[message.tabId], title: "T" } : null,
+        peek: () => ({ html: "<title>Peeked</title><p>From the site</p>" }),
+      }[message.handler]?.());
+    });
+    const wait = () => new Promise((resolve) => setTimeout(resolve, 110));
+    const { DOMParser, Node } = globalThis.window;
+    stub(globalThis, "DOMParser", DOMParser);
+    stub(globalThis, "Node", Node);
+    const down = async () => {
+      await ui.onKeyEvent(newKeyEvent({ key: "j", ctrlKey: true }));
+      await wait();
+    };
+    await vomnibarPage.activate({ completer: "tabText", selectFirst: true, query: "cancel" });
+    await wait();
+    assert.isTrue(ui.isDetailShown());
+    // It starts shortly before the match, and the page's own HTML is only text here.
+    assert.isTrue(/^…(x\n){1,200}You can &lt;b&gt; <span class="match">cancel<\/span>\.$/.test(
+      ui.detail.querySelector(".detail-text").innerHTML,
+    ));
+    await down();
+    assert.equal("This tab's text can't be read", ui.detail.textContent);
+    await down();
+    assert.equal("Ctrl+O shows what's in it", ui.detail.textContent);
+    assert.isTrue(!asked.includes("peek"));
+    await ui.onKeyEvent(newKeyEvent({ key: "o", ctrlKey: true }));
+    await wait();
+    assert.equal("PeekedFrom the site", ui.detail.textContent);
+    await down();
+    assert.isTrue(!ui.isDetailShown());
+    // Going back to an entry shows it at once.
+    asked.length = 0;
+    await ui.onKeyEvent(newKeyEvent({ key: "k", ctrlKey: true }));
+    await wait();
+    assert.equal("PeekedFrom the site", ui.detail.textContent);
+    assert.isTrue(!asked.includes("peek") && !asked.includes("getListDetail"));
+    // The usual list stays as it is until the user asks.
+    await vomnibarPage.activate({ completer: "omni", selectFirst: true, query: "x" });
+    ui.selection = 2;
+    await ui.updateDetail();
+    assert.isTrue(!ui.isDetailShown());
+    const copies = [{ id: 5, text: "a &amp; b", title: "Copied", time: Date.now() }];
+    await vomnibarPage.activate({ completer: "copies", selectFirst: true, copies });
+    await wait();
+    assert.equal("Copieda &amp; b", ui.detail.textContent);
+    ui.hide();
+    assert.isTrue(!ui.isDetailShown());
+    await Settings.set("detailInList", false);
+    await vomnibarPage.activate({ completer: "copies", selectFirst: true, copies });
+    await wait();
+    assert.isTrue(!ui.isDetailShown());
+    await Settings.set("detailInList", true);
+  });
+
   should("have the page move along with the selected heading or sentence", async () => {
     const sent = [];
     stub(chrome.storage.session, "get", () => Promise.resolve({ vimiumSecret: "secret" }));

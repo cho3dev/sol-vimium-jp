@@ -93,7 +93,7 @@ function openPage(html, { settings = {}, respond, url = "https://example.com/" }
     .filter((f) => f !== "content_scripts/vimium_frontend.js");
   w.eval(files.map(read).join("\n;\n") + `
     ;globalThis.windowIsFocused = () => true; globalThis.frameId = 0;
-    Object.assign(globalThis, { FindMode, HUD, PageText, MigemoClient, Settings, FindModeHistory, FilterHints, NormalModeCommands, AlphabetHints, LinkHintsMode, LocalHints, LinkHints, Markdown, ReadPage, ChatText, HintCoordinator, OPEN_BY_TEXT, Headings, KeyGuide, KeyboardUtils, NormalMode, Vomnibar, Marks, FixedElements, CollectedText, MarkdownCopy, Sentences, JumpMode, JapaneseWords, ExpandSelection, ListPreview, CurrentSection, CopyHistory, VisualMode, Mode, COPY_BLOCK_AND_OPEN_CHAT });
+    Object.assign(globalThis, { FindMode, HUD, PageText, MigemoClient, Settings, FindModeHistory, FilterHints, NormalModeCommands, AlphabetHints, LinkHintsMode, LocalHints, LinkHints, Markdown, ReadPage, ChatText, HintCoordinator, OPEN_BY_TEXT, Headings, KeyGuide, KeyboardUtils, NormalMode, Vomnibar, Marks, FixedElements, CollectedText, MarkdownCopy, Sentences, JumpMode, JapaneseWords, ExpandSelection, ListPreview, HtmlText, PeekWindow, CurrentSection, CopyHistory, VisualMode, Mode, COPY_BLOCK_AND_OPEN_CHAT });
     globalThis.isEnabledForUrl = true;
     Settings._settings = Object.assign({}, Settings.defaultOptions, ${JSON.stringify(settings)});
     FindModeHistory.rawQueryList = [];
@@ -1544,6 +1544,100 @@ test("一覧と一緒にページが移り、Escで戻り、Enterで残る", asy
   assert.equal(p.isUsedFor("tabs"), false);
   w.Settings._settings.movePageWithList = false;
   assert.equal(p.isUsedFor("sentences"), false);
+});
+
+const page = `<html><head><title> 解約の
+  手順 </title><meta name="description" content="説明"><script>window.ran = true</script></head><body><header role="banner">サイト名</header><nav>目次</nav>
+  <article><h1>解約の手順</h1><p>更新日の<b>7日前</b>まで。<br>次の行。</p><img src=x onerror="window.ran = true"><ul><li>電話</li><li>窓口</li></ul>
+  <pre>a = 1\nb = 2</pre><table><tr><td>料金</td><td>100円</td></tr></table><p hidden>見えない</p>${"<p>長い文章です。</p>".repeat(40)}</article><footer>会社</footer></body></html>`;
+
+test("リンク先の文章: 本文だけを取り出し、中の仕掛けは動かさない", () => {
+  const { w } = openPage("");
+  const { title, paragraphs } = w.HtmlText.parse(page);
+  assert.equal(title, "解約の 手順");
+  assert.deepEqual([...paragraphs].slice(0, 8).map((p) => p.text), ["解約の手順", "更新日の7日前まで。", "次の行。", "電話", "窓口", "a = 1", "b = 2", "料金 100円"]);
+  assert.deepEqual([...paragraphs].slice(0, 2).map((p) => p.isHeading), [true, false]);
+  assert.equal(w.ran, undefined);
+  // The page is put together by a script.
+  assert.deepEqual([...w.HtmlText.parse('<title>x</title><meta property="og:description" content="説明文"><div id=app></div>').paragraphs].map((p) => p.text), ["説明文"]);
+  assert.equal(w.HtmlText.parse("<title>x</title>").paragraphs.length, 0);
+  assert.ok(w.HtmlText.parse(`<body>${"<p>あいうえお</p>".repeat(20000)}`).paragraphs.length < 5000);
+});
+
+test("gp の小窓: 文章を出し、キーで動かし、開くか閉じる", async () => {
+  const { w, sent } = openPage("<p>x</p>");
+  let answer = { html: page };
+  w.chrome.runtime.sendMessage = async (m) => { sent.push(m); return m.handler === "peek" ? answer : undefined; };
+  w.Element.prototype.scrollBy = function ({ top }) { this.scrolled = (this.scrolled ?? 0) + top; };
+  const press = pressIn(w);
+  let last;
+  // The page can't see into the window.
+  const element = () => {
+    const host = w.document.querySelector(".vimium-peek-host");
+    if (!host) return null;
+    assert.equal(host.shadowRoot, null);
+    assert.ok(!w.document.documentElement.textContent.includes("次の行"));
+    return last.element;
+  };
+  const open = async () => { const mode = last = new w.PeekWindow(); await mode.init("https://example.com/a"); return mode; };
+  let mode = await open();
+  assert.equal(sent.at(-1).url, "https://example.com/a");
+  assert.equal(element().querySelector(".vimium-peek-title").textContent, "解約の 手順");
+  assert.equal(element().querySelectorAll(".vimium-peek-heading").length, 1);
+  press("j"); press("j"); press("k");
+  assert.equal(mode.body.scrolled, w.Settings.get("scrollStepSize"));
+  press("q");
+  assert.equal(element(), null);
+  mode = await open();
+  press("t");
+  assert.deepEqual([sent.at(-1).handler, sent.at(-1).url, element()], ["openUrlInNewTab", "https://example.com/a", null]);
+  await open();
+  press("Enter");
+  assert.equal(sent.at(-1).handler, "openUrlInCurrentTab");
+  for (const [a, message] of [[{ error: "type" }, /isn't a web page/], [{ error: "failed" }, /Couldn't read/], [{ html: "" }, /No text/], [undefined, /Couldn't read/]]) {
+    answer = a;
+    await open();
+    assert.match(element().textContent, message);
+    press("Escape");
+    assert.equal(element(), null);
+  }
+});
+
+test("リンク先を読む: Cookieを送らず、文字コードを見分け、ページ以外は読まない", async () => {
+  const before = globalThis.fetch;
+  const peek = await import(path.join(root, "background_scripts/peek.js"));
+  const asked = [];
+  // 解約 in Shift_JIS.
+  const sjis = Uint8Array.from([0x89, 0xf0, 0x96, 0xf1]);
+  const bodies = { "/meta": [Buffer.concat([Buffer.from('<meta charset="Shift_JIS"><p>'), sjis]), "text/html"], "/header": [sjis, "text/html; charset=shift_jis"],
+    "/utf8": [Buffer.from("<p>解約"), "text/html"], "/pdf": [Buffer.from("x"), "application/pdf"], "/text": [Buffer.from("a <b>"), "text/plain"], "/long": [Buffer.alloc(3e6, "a"), "text/html"] };
+  globalThis.fetch = async (url, options) => {
+    asked.push([url, options.credentials, options.cache]);
+    const [body, type] = bodies[new URL(url).pathname] ?? [];
+    if (!body) return new Response("no", { status: 404, headers: { "content-type": "text/html" } });
+    return new Response(body, { headers: { "content-type": type } });
+  };
+  const get = async (p, incognito) => { const r = await peek.getPage(`https://example.com${p}`, incognito); return r.html ?? r.error; };
+  assert.match(await get("/meta"), /解約/);
+  assert.equal(await get("/header"), "解約");
+  assert.equal(await get("/utf8#part"), "<p>解約");
+  assert.equal(await get("/text"), "<pre>a &lt;b&gt;</pre>");
+  assert.equal(await get("/pdf"), "type");
+  assert.equal(await get("/none"), "failed");
+  assert.ok((await get("/long")).length <= 3e6);
+  assert.deepEqual(asked[2], ["https://example.com/utf8", "omit", "default"]);
+  // Asked for only once, except in incognito windows.
+  const count = asked.length;
+  await get("/utf8");
+  assert.equal(asked.length, count);
+  await get("/utf8", true);
+  assert.deepEqual(asked.at(-1).slice(1), ["omit", "no-store"]);
+  assert.deepEqual(await peek.getPage("file:///etc/passwd"), { error: "type" });
+  for (const url of ["/unsubscribe?u=1", "/logout", "/verify?token=abc", "/mail/opt-out"]) assert.equal(await get(url), "action", url);
+  for (const url of ["/how-to-unsubscribed", "/tokens", "/a?q=code"]) assert.notEqual(await get(url), "action", url);
+  globalThis.fetch = async () => { throw new Error("offline"); };
+  assert.equal(await get("/other"), "failed");
+  globalThis.fetch = before;
 });
 
 // Last, since so many regular expressions make the browser engine slower for the rest of the process.
