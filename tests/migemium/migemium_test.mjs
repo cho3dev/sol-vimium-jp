@@ -13,7 +13,7 @@ const migemo = await import(path.join(root, "background_scripts/migemo.js"));
 const dict = fs.readFileSync(path.join(root, "resources/migemo-dict.bin"));
 migemo.setDictionary(dict.buffer.slice(dict.byteOffset, dict.byteOffset + dict.byteLength));
 const meanings = await import(path.join(root, "background_scripts/meanings.js"));
-meanings.setMeanings(JSON.parse(read("resources/meanings.json")));
+meanings.setMeanings(JSON.parse(read("resources/meanings.json")), read("resources/synonyms.txt"));
 const patterns = (text) => ({ direct: migemo.pattern(text), related: meanings.pattern(text) });
 const re = (q) => new RegExp(migemo.pattern(q), "i");
 
@@ -233,21 +233,17 @@ test("意味: 日本語、ローマ字、英語のどれからでも、同じ意
   for (const [q, w] of [["使う", "user"], ["記事", "store"], ["応募", "apple"], ["入力", "center"], ["比較", "visit"]]) {
     assert.ok(!related(q)?.test(w), `${q} -x-> ${w}`);
   }
-  for (const q of ["ka", "xyzzy", "", "kaiyak", "本日", "a.b("]) assert.equal(meanings.pattern(q), null, q);
+  for (const q of ["ka", "xyzzy", "", "kaiyak", "a.b("]) assert.equal(meanings.pattern(q), null, q);
 });
 
-test("意味の辞書: 全部の行が正しい正規表現になり、広すぎる語がない", () => {
-  const groups = JSON.parse(read("resources/meanings.json"));
-  const common = "the and with this that from have which their about would there were been other into".split(" ");
-  for (const [japanese, english] of groups) {
-    for (const q of [...japanese.map((j) => j[0]), ...english.map((e) => e.replace("*", ""))]) {
-      const p = meanings.pattern(q);
-      if (!p) continue;
-      const r = new RegExp(p, "gi");
-      for (const w of common) assert.ok(!w.match(r), `${q}: ${w}`);
-      assert.ok(!"".match(r), q);
-    }
-  }
+test("Sudachiの辞書: 日本語、ローマ字、英語から引け、活用や語尾の違いも見つかる", () => {
+  for (const [q, words] of Object.entries({
+    arasuji: ["概要", "サマリー", "summary"], 概要: ["あらすじ"], appointment: ["予約", "アポ"], shimekiri: ["〆切"],
+    haraimodoshi: ["払い戻された", "払戻し"], キャンセル: ["取り消された", "取消"], sakujo: ["delete", "Deleted", "デリート"],
+    updates: ["更新"], ゼイジャクセイ: ["vulnerabilities"], resume: ["履歴書|粗筋|概要"],
+  })) for (const w of words) assert.ok(w.split("|").some((x) => related(q)?.test(x)), `${q} -> ${w}`);
+  for (const [q, w] of [["通知", "information"], ["kigen", "ご機嫌"], ["予約", "アポロ"],
+    ["世界保健機関", "who is"], ["情報技術", "it"], ["削除", "消費"]]) assert.ok(!related(q)?.test(w), `${q} -x-> ${w}`);
 });
 
 const mixed = `<main><p>Cancel your plan. 解約の前にお読みください。</p><p>退会すると元に戻せません。</p><p>解約金は無料です。Cancellation is free.</p></main>`;
@@ -408,8 +404,8 @@ const storeChrome = {
   runtime: { getURL: (p) => "ext:" + p, getManifest: () => ({ version: "0.2.0" }) },
 };
 globalThis.chrome = storeChrome;
-const storeFetch = async (u) => u.includes("meanings")
-  ? { json: async () => JSON.parse(read("resources/meanings.json")) }
+const storeFetch = async (u) => /meanings|synonyms/.test(u)
+  ? { json: async () => JSON.parse(read("resources/meanings.json")), text: async () => read("resources/synonyms.txt") }
   : { arrayBuffer: async () => dict.buffer.slice(dict.byteOffset, dict.byteOffset + dict.byteLength) };
 globalThis.fetch = storeFetch;
 const readPages = await import(path.join(root, "background_scripts/read_pages.js"));
@@ -475,5 +471,21 @@ test("読んだページ: 15秒見たページだけを、一度だけ残す。�
     const saved = sent.filter((m) => m.handler === "savePage");
     assert.equal(saved.length, expected);
     if (expected) assert.ok(saved[0].page.text.includes("読んだ文章"));
+  }
+});
+
+// Last, since so many regular expressions make the browser engine slower for the rest of the process.
+test("意味の辞書: 全部の行が正しい正規表現になり、広すぎる語がない", () => {
+  const groups = JSON.parse(read("resources/meanings.json"));
+  const common = "the and with this that from have which their about would there were been other into".split(" ");
+  const own = groups.flatMap(([ja, en]) => [...ja.map((j) => j[0]), ...en.map((e) => e.replace("*", ""))]);
+  const sudachi = read("resources/synonyms.txt").split("\n").filter((l) => l).map((l) => l.split("\t").find((c) => c[0] !== "'")?.replace("?", "").split("=")[0]);
+  assert.ok(sudachi.length > 25000);
+  for (const q of [...own, ...sudachi.filter((q) => q)]) {
+    const p = meanings.pattern(q);
+    if (!p) continue;
+    const r = new RegExp(p, "gi");
+    for (const w of common) assert.ok(!w.match(r), `${q}: ${w}`);
+    assert.ok(!"".match(r), q);
   }
 });

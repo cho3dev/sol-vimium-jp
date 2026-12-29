@@ -92,6 +92,7 @@ const HUD = {
 
   showFindMode(findMode = null) {
     this.findMode = findMode;
+    MigemoClient.warmUp();
     // typeInFindMode waits for this, so that its text reaches the HUD after find mode's input
     // exists.
     this.findModeShown = (async () => {
