@@ -693,6 +693,7 @@ const sendRequestHandlers = {
           : {};
       request.migemoPatterns = patterns("migemo", migemo);
       request.relatedPatterns = patterns("meanings", meanings);
+      request.mayMatchLater = Settings.get("meanings") && meanings.isStartOfWord(words.at(-1));
     }
     HintCoordinator.broadcastLinkHintsMessage(request, sender);
   },

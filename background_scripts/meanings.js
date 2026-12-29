@@ -128,6 +128,33 @@ function findGroups(text) {
   return found;
 }
 
+// Whether `query` is the start of a word in the dictionary, so that typing more of it may lead to
+// something. "sakuj" is, because of 削除.
+export function isStartOfWord(query) {
+  const text = normalize(query);
+  if (!index || text === "") {
+    return false;
+  }
+  index.sortedWords ??= [...index.words.keys()].sort();
+  const starts = [text, toHiragana(text)];
+  if (/^[a-z][a-z'\-]*$/.test(text)) {
+    const { prefix, suffixes } = index.romaji.romajiToHiraganaPredictively(text);
+    starts.push(...suffixes.map((suffix) => prefix + suffix));
+  }
+  return starts.some((start) => {
+    let [low, high] = [0, index.sortedWords.length];
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (index.sortedWords[middle] < start) {
+        low = middle + 1;
+      } else {
+        high = middle;
+      }
+    }
+    return index.sortedWords[low]?.startsWith(start) ?? false;
+  });
+}
+
 function englishPattern(word) {
   // "sign-up" is also written "sign up" and "signup".
   const loose = (s) => s.split(/[ -]/).map(escapeRegex).join("[ -]?");

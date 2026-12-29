@@ -88,7 +88,7 @@ function openPage(html, { settings = {}, respond } = {}) {
     .filter((f) => f !== "content_scripts/vimium_frontend.js");
   w.eval(files.map(read).join("\n;\n") + `
     ;globalThis.windowIsFocused = () => true; globalThis.frameId = 0;
-    Object.assign(globalThis, { FindMode, HUD, PageText, MigemoClient, Settings, FindModeHistory, FilterHints, NormalModeCommands, AlphabetHints, LinkHintsMode, LocalHints, LinkHints, Markdown, ReadPage, ChatText });
+    Object.assign(globalThis, { FindMode, HUD, PageText, MigemoClient, Settings, FindModeHistory, FilterHints, NormalModeCommands, AlphabetHints, LinkHintsMode, LocalHints, LinkHints, Markdown, ReadPage, ChatText, HintCoordinator, OPEN_BY_TEXT });
     globalThis.isEnabledForUrl = true;
     Settings._settings = Object.assign({}, Settings.defaultOptions, ${JSON.stringify(settings)});
     FindModeHistory.rawQueryList = [];
@@ -288,6 +288,68 @@ test("リンク: 意味の一致は、文字どおりの一致より後ろに出
   hints.migemoPatterns = { touroku: migemo.pattern("touroku") };
   hints.relatedPatterns = { touroku: meanings.pattern("touroku") };
   assert.deepEqual([...hints.getMatchingHints(markers, 0).linksMatched.map((m) => m.linkText)], ["新規登録", "Sign up"]);
+});
+
+test("s: 途中でどのリンクにも当たらなくても、意味の一致まで打ち切れる", async () => {
+  // Plays the background page's part.
+  const open = (texts, settings = {}) => {
+    const { w, sent } = openPage(texts.map((t, i) => `<a href="#${i}">${t}</a>`).join(""), { settings });
+    w.eval(`{ let y = 0; DomUtils.getVisibleClientRect = () => ({ top: y += 30, left: 0, width: 50, height: 20 }); }
+      DomUtils.getViewportTopLeft = () => ({ top: 0, left: 0 }); DomUtils.addFlashRect = () => document.createElement("div");
+
+      Element.prototype.getClientRects = () => [];`);
+    let opened = null;
+    w.document.addEventListener("click", (e) => { opened = e.target.textContent; e.preventDefault(); });
+    const hc = w.HintCoordinator;
+    hc.sendMessage = (type, request = {}) => {
+      if (type === "updateKeyState") {
+        const words = request.linkTextKeystrokeQueue.join("").trim().split(/[\s\d]+/);
+        const by = (source) => Object.fromEntries(words.map((x) => [x, source.pattern(x)]).filter(([, p]) => p));
+        Object.assign(request, { hintKeystrokeQueue: [...request.hintKeystrokeQueue], linkTextKeystrokeQueue: [...request.linkTextKeystrokeQueue],
+          migemoPatterns: by(migemo), relatedPatterns: by(meanings), mayMatchLater: meanings.isStartOfWord(words.at(-1)) });
+      }
+      hc[type](request);
+    };
+    const localHints = texts.map((t, i) => ({ element: w.document.querySelectorAll("a")[i], linkText: t, showLinkText: true, rect: { top: i * 30, left: 0, width: 9, height: 9 } }));
+    hc.localHints = localHints;
+    hc.onExit = [];
+    const mode = hc.linkHintsMode = new w.LinkHintsMode(texts.map((t, i) => ({ frameId: 0, localIndex: i, linkText: t })), w.OPEN_BY_TEXT);
+    const press = (keys) => keys.forEach((key) => mode.onKeyDownInMode({ key, code: "", type: "keydown", preventDefault() {}, stopImmediatePropagation() {} }));
+    const typed = () => mode.markerMatcher.linkTextKeystrokeQueue.join("");
+    return { press, typed, mode, opened: () => opened };
+  };
+  // "sa" fits only "Save", and "saku" fits nothing.
+  const a = open(["Save", "Delete", "Help"]);
+  a.press([..."sakujo"]);
+  assert.equal(a.typed(), "sakujo");
+  assert.equal(a.mode.markerMatcher.activeHintMarker.linkText, "Delete");
+  assert.equal(a.opened(), null);
+  a.press(["Enter"]);
+  await tick(20);
+  assert.equal(a.opened(), "Delete");
+  // Typing mistakes are dropped, and what was typed before them stays.
+  const b = open(["Save", "Delete", "Help"]);
+  b.press([..."sakuxqjo"]);
+  assert.equal(b.typed(), "sakujo");
+  const c = open(["検索", "会議", "Help"]);
+  c.press([..."kensaxku"]);
+  assert.equal(c.typed(), "kensaku");
+  c.press(["Backspace"]);
+  assert.equal(c.typed(), "kensak");
+  // Enter with nothing to open does nothing.
+  const d = open(["Save", "Help"]);
+  d.press([..."saku", "Enter"]);
+  await tick(20);
+  assert.equal(d.opened(), null);
+  assert.equal(d.typed(), "saku");
+  // Without waiting for Enter, a pause opens the link, but not in the middle of a word.
+  const e = open(["Save", "Delete", "Help"], { waitForEnterForFilteredHints: false });
+  e.press(["s", "a"]);
+  await tick(300);
+  assert.equal(e.opened(), null);
+  e.press([..."kujo"]);
+  await tick(700);
+  assert.equal(e.opened(), "Delete");
 });
 
 const T = "`".repeat(3);

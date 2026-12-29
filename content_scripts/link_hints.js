@@ -382,7 +382,10 @@ const HintCoordinator = {
     this.linkHintsMode.setOpenLinkMode(availableModes[modeIndex], false);
   },
   activateActiveHintMarker() {
-    this.linkHintsMode.activateLink(this.linkHintsMode.markerMatcher.activeHintMarker);
+    const { activeHintMarker } = this.linkHintsMode.markerMatcher;
+    if (activeHintMarker) {
+      this.linkHintsMode.activateLink(activeHintMarker);
+    }
   },
   getLocalHint(hint) {
     return this.localHints[hint.localIndex];
@@ -550,6 +553,7 @@ class LinkHintsMode {
     this.hintMode.onExit((event) => {
       // If we were mid-confirmation (see beginConfirmation()), clear its pending timer.
       clearTimeout(this.confirmTimerId);
+      clearTimeout(this.openTimerId);
       this.confirming = null;
 
       const hintsWereCancelled = (event?.type === "click") ||
@@ -717,8 +721,10 @@ class LinkHintsMode {
         this.hintMode.exit(event);
       }
     } else if (event.key === "Enter") {
-      // Activate the active hint, if there is one.  Only FilterHints uses an active hint.
-      if (this.markerMatcher.activeHintMarker) {
+      // Activate the active hint, if there is one.  Only FilterHints uses an active hint. When
+      // opening by text, the letters typed last may still be on their way, so the check for whether
+      // there is one comes later, in activateActiveHintMarker().
+      if (this.mode.filterByText || this.markerMatcher.activeHintMarker) {
         HintCoordinator.sendMessage("activateActiveHintMarker");
       }
     } else if (event.key === "Tab") {
@@ -760,6 +766,7 @@ class LinkHintsMode {
   }
 
   updateVisibleMarkers() {
+    clearTimeout(this.openTimerId);
     const { hintKeystrokeQueue, linkTextKeystrokeQueue } = this.markerMatcher;
     return HintCoordinator.sendMessage("updateKeyState", {
       hintKeystrokeQueue,
@@ -769,20 +776,33 @@ class LinkHintsMode {
   }
 
   updateKeyState(
-    { hintKeystrokeQueue, linkTextKeystrokeQueue, tabCount, migemoPatterns, relatedPatterns },
+    {
+      hintKeystrokeQueue,
+      linkTextKeystrokeQueue,
+      tabCount,
+      migemoPatterns,
+      relatedPatterns,
+      mayMatchLater,
+    },
   ) {
     Object.assign(this.markerMatcher, { hintKeystrokeQueue, linkTextKeystrokeQueue });
     // The background page adds these, so that every frame filters its links in the same way.
     this.markerMatcher.migemoPatterns = migemoPatterns ?? {};
     this.markerMatcher.relatedPatterns = relatedPatterns ?? {};
+    // Whether to accept typed text which doesn't match any link yet. "sakujo" finds "Delete", but
+    // "saku" doesn't.
+    const { filterByText } = this.mode;
+    this.markerMatcher.mayMatchLater = Boolean(filterByText && mayMatchLater);
 
     const { linksMatched, userMightOverType } = this.markerMatcher.getMatchingHints(
       this.hintMarkers,
       tabCount,
     );
-    if (linksMatched.length === 0) {
+    const isTypingText = filterByText && linkTextKeystrokeQueue.length > 0 &&
+      hintKeystrokeQueue.length === 0;
+    if (linksMatched.length === 0 && !isTypingText) {
       this.deactivateMode();
-    } else if (linksMatched.length === 1) {
+    } else if (linksMatched.length === 1 && !(isTypingText && userMightOverType)) {
       this.activateLink(linksMatched[0], userMightOverType);
     } else {
       for (const marker of this.hintMarkers) {
@@ -791,9 +811,25 @@ class LinkHintsMode {
       for (const matched of linksMatched) {
         this.showMarker(matched, this.markerMatcher.hintKeystrokeQueue.length);
       }
+      // The user can go on typing even when only one link is left, since the rest of the word may
+      // lead to another one.
+      if (linksMatched.length === 1 && isTypingText) {
+        this.openAfterPause(mayMatchLater);
+      }
     }
 
     return this.setIndicator();
+  }
+
+  // Opens the only link left without waiting for Enter, if the user has chosen that.
+  openAfterPause(mayMatchLater) {
+    clearTimeout(this.openTimerId);
+    if (!Settings.get("waitForEnterForFilteredHints") && windowIsFocused()) {
+      this.openTimerId = Utils.setTimeout(
+        mayMatchLater ? 600 : 200,
+        () => HintCoordinator.sendMessage("activateActiveHintMarker"),
+      );
+    }
   }
 
   markerOverlapsStack(marker, stack) {
@@ -1207,10 +1243,19 @@ class FilterHints {
       (matchingHintMarkers.length === 0) && (this.hintKeystrokeQueue.length === 0) &&
       (this.linkTextKeystrokeQueue.length > 0)
     ) {
-      // We don't accept typed text which doesn't match any hints.
-      this.linkTextKeystrokeQueue.pop();
+      if (this.mayMatchLater) {
+        this.rememberAccepted();
+        return [];
+      }
+      // We don't accept typed text which doesn't match any hints. Go back to what we had before.
+      const { queue = [], migemoPatterns = {}, relatedPatterns = {}, mayMatchLater = false } =
+        this.accepted ?? {};
+      const wasAccepted = queue.length < this.linkTextKeystrokeQueue.length;
+      Object.assign(this, { migemoPatterns, relatedPatterns, mayMatchLater });
+      this.linkTextKeystrokeQueue = wasAccepted ? [...queue] : [];
       return this.filterLinkHints(hintMarkers);
     } else {
+      this.rememberAccepted();
       let linkHintNumber = 1;
       return matchingHintMarkers.map((m) => {
         m.hintString = this.generateHintString(linkHintNumber++);
@@ -1220,6 +1265,15 @@ class FilterHints {
         return m;
       });
     }
+  }
+
+  rememberAccepted() {
+    this.accepted = {
+      queue: [...this.linkTextKeystrokeQueue],
+      migemoPatterns: this.migemoPatterns,
+      relatedPatterns: this.relatedPatterns,
+      mayMatchLater: this.mayMatchLater,
+    };
   }
 
   // Assign a score to a filter match (higher is better). We assign a higher score for matches at
