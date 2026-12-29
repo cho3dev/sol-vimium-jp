@@ -16,6 +16,7 @@ import "../lib/markdown.js";
 
 import "../content_scripts/mode.js";
 import "../content_scripts/ui_component.js";
+import "../content_scripts/collected_text.js";
 import "../content_scripts/link_hints.js";
 import "../content_scripts/headings.js";
 import "../content_scripts/vomnibar.js";
@@ -26,6 +27,7 @@ import "../content_scripts/mode_find.js";
 import "../content_scripts/mode_key_handler.js";
 import "../content_scripts/mode_visual.js";
 import "../content_scripts/hud.js";
+import "../content_scripts/fixed_elements.js";
 import "../content_scripts/key_guide.js";
 import "../content_scripts/mode_normal.js";
 import "../content_scripts/vimium_frontend.js";

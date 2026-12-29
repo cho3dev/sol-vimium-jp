@@ -88,7 +88,7 @@ function openPage(html, { settings = {}, respond } = {}) {
     .filter((f) => f !== "content_scripts/vimium_frontend.js");
   w.eval(files.map(read).join("\n;\n") + `
     ;globalThis.windowIsFocused = () => true; globalThis.frameId = 0;
-    Object.assign(globalThis, { FindMode, HUD, PageText, MigemoClient, Settings, FindModeHistory, FilterHints, NormalModeCommands, AlphabetHints, LinkHintsMode, LocalHints, LinkHints, Markdown, ReadPage, ChatText, HintCoordinator, OPEN_BY_TEXT, Headings, KeyGuide, KeyboardUtils, NormalMode, Vomnibar, Marks });
+    Object.assign(globalThis, { FindMode, HUD, PageText, MigemoClient, Settings, FindModeHistory, FilterHints, NormalModeCommands, AlphabetHints, LinkHintsMode, LocalHints, LinkHints, Markdown, ReadPage, ChatText, HintCoordinator, OPEN_BY_TEXT, Headings, KeyGuide, KeyboardUtils, NormalMode, Vomnibar, Marks, FixedElements, CollectedText, MarkdownCopy, COPY_BLOCK_AND_OPEN_CHAT });
     globalThis.isEnabledForUrl = true;
     Settings._settings = Object.assign({}, Settings.defaultOptions, ${JSON.stringify(settings)});
     FindModeHistory.rawQueryList = [];
@@ -180,7 +180,7 @@ test("設定: 意味の検索は、機能ごとに切れて、初めは全部オ
   const names = ["meaningsInFindMode", "meaningsInLinkHints", "meaningsInVomnibar", "meaningsInReadPages", "meaningsInHeadings", "meaningsInTabText"];
   const users = ["lib/migemo_client.js", "background_scripts/main.js", "background_scripts/completion/completers.js", "background_scripts/read_pages.js", "pages/headings_filter.js", "background_scripts/tab_text.js"];
   const { w } = openPage("<p>x</p>");
-  for (const name of ["japaneseInput", "headingsList", "showNextKeys", "tabTextSearch", "closeDuplicateTabs", "closeTabsInList"]) {
+  for (const name of ["japaneseInput", "headingsList", "showNextKeys", "tabTextSearch", "closeDuplicateTabs", "closeTabsInList", "repeatWithDot", "hideFixedElements", "collectForChat"]) {
     assert.equal(w.Settings.defaultOptions[name], true);
     assert.ok(read("pages/options.html").includes(`name="${name}"`) && read("pages/options.js").includes(`${name}: "boolean"`), name);
   }
@@ -209,7 +209,7 @@ test("公開前の点検: 部品がそろい、外からコードを読まない
   assert.ok(m.name.length <= 75 && m.description.length <= 132, String(m.description.length));
   assert.deepEqual(m.permissions, ["tabs", "bookmarks", "history", "storage", "sessions", "notifications",
     "scripting", "favicon", "webNavigation", "search"]);
-  for (const f of ["background_scripts/migemo.js", "lib/migemo_client.js", "background_scripts/meanings.js", "background_scripts/read_pages.js", "content_scripts/read_page.js", "lib/markdown.js", "lib/kana.js", "content_scripts/headings.js", "content_scripts/key_guide.js", "pages/headings_filter.js", "background_scripts/tab_text.js", "background_scripts/text_search.js", "background_scripts/duplicate_tabs.js", "lib/vendor/jsmigemo.mjs"]) {
+  for (const f of ["background_scripts/migemo.js", "lib/migemo_client.js", "background_scripts/meanings.js", "background_scripts/read_pages.js", "content_scripts/read_page.js", "lib/markdown.js", "lib/kana.js", "content_scripts/headings.js", "content_scripts/key_guide.js", "content_scripts/fixed_elements.js", "content_scripts/collected_text.js", "pages/headings_filter.js", "background_scripts/tab_text.js", "background_scripts/text_search.js", "background_scripts/duplicate_tabs.js", "lib/vendor/jsmigemo.mjs"]) {
     assert.ok(!/\beval\(|new Function|innerHTML|insertAdjacentHTML|https:\/\//.test(read(f)), f);
   }
   for (const f of ["MIT-LICENSE.txt", "THIRD_PARTY_LICENSES.txt"]) assert.ok(read(f).length > 500, f);
@@ -871,6 +871,162 @@ test("全タブの本文: ローマ字と意味で探せ、読めないタブは
     assert.ok(ms < 1500, `${q}: ${ms}ms`);
   }
   globalThis.chrome = before;
+});
+
+// Session storage which every page in a test shares, as Chrome's is.
+const sharedStorage = () => {
+  const data = {};
+  return { data, get: async (key) => ({ [key]: structuredClone(data[key]) }), set: async (o) => void Object.assign(data, structuredClone(o)), remove: async (key) => void delete data[key] };
+};
+
+test(".: 直前の命令を別のタブでも繰り返し、移動は数えず、切ればキーをページに渡す", async () => {
+  const session = sharedStorage();
+  const keyMapping = { ".": { command: "repeatLastCommand", options: {} }, j: { command: "scrollDown", options: {} },
+    x: { command: "removeTab", background: true, options: {} }, z: { i: { command: "zoomIn", background: true, options: {} } } };
+  const open = (settings = {}) => {
+    const { w, sent } = openPage("<p>x</p>", { settings });
+    w.chrome.storage.session = session;
+    w.NormalModeCommands.scrollDown = () => sent.push({ scrolled: true });
+    const mode = new w.NormalMode();
+    mode.init();
+    mode.setKeyMapping(keyMapping);
+    const press = async (keys) => {
+      const results = [];
+      for (const key of keys) {
+        results.push(mode.onKeydown({ key, code: "", type: "keydown", target: w.document.body, preventDefault() {}, stopImmediatePropagation() {} }));
+        await tick(3);
+      }
+      return results;
+    };
+    const run = () => sent.filter((m) => m.handler === "runBackgroundCommand").map((m) => [m.registryEntry.command, m.count]);
+    return { w, sent, mode, press, run };
+  };
+  const a = open();
+  await tick(10);
+  a.mode.setKeyMapping(keyMapping);
+  await a.press(".");
+  assert.match(a.sent.at(-1).hud, /no command/);
+  await a.press("3zi");
+  await a.press("j.");
+  assert.deepEqual(a.run(), [["zoomIn", 3], ["zoomIn", 3]]);
+  await a.press("2..");
+  assert.deepEqual(a.run().slice(2), [["zoomIn", 2], ["zoomIn", 2]]);
+  await a.press("x");
+  const b = open();
+  await tick(10);
+  b.mode.setKeyMapping(keyMapping);
+  await b.press(".");
+  assert.deepEqual(b.run(), [["removeTab", 1]]);
+  const c = open({ repeatWithDot: false });
+  await tick(10);
+  c.mode.setKeyMapping(keyMapping);
+  const [result] = await c.press(".");
+  assert.equal(result, c.mode.continueBubbling);
+  assert.deepEqual(c.run(), []);
+});
+
+test("zx: 固定の帯や覆いだけを消し、もう一度押すと戻す", () => {
+  const { w, sent } = openPage(`<header id="bar" style="position:sticky;color:red"><nav>メニュー</nav></header>
+    <div id="app" style="position:fixed"><main><p>${"本文です。".repeat(50)}</p><div id="inner" style="position:fixed">広告</div></main></div>
+    <div id="cookie" style="position:fixed;display:flex !important">Cookie</div><div id="off" style="position:fixed">画面外</div>
+    <div id="toast" style="position:fixed"></div><div id="gone" style="position:fixed;display:none">x</div><div class="vimium-reset x" style="position:fixed">HUD</div>
+    <dialog id="modal" open style="position:fixed">登録してください</dialog><p id="text">普通の文章</p>`);
+  const byId = (id) => w.document.getElementById(id);
+  w.Element.prototype.getBoundingClientRect = function () {
+    return this.id === "off" ? { top: 9999, bottom: 10099, left: 0, right: 100, width: 100, height: 100 }
+      : this.id === "toast" ? { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 }
+      : { top: 0, bottom: 50, left: 0, right: 100, width: 100, height: 50 };
+  };
+  const matches = w.Element.prototype.matches;
+  w.Element.prototype.matches = function (s) { return s === ":modal" ? this.id === "modal" && this.open : matches.call(this, s); };
+  w.HTMLDialogElement.prototype.close = function () { this.open = false; };
+  w.document.documentElement.style.overflowY = "hidden";
+  w.NormalModeCommands.toggleFixedElements();
+  assert.equal(sent.at(-1).hud, "Hid 4 items. zx brings back what it can");
+  assert.equal(byId("bar").style.position, "static");
+  assert.equal(byId("cookie").style.display, "none");
+  assert.equal(byId("inner").style.display, "none");
+  assert.equal(byId("modal").open, false);
+  for (const id of ["app", "off", "toast", "text"]) assert.notEqual(byId(id).style.display, "none", id);
+  assert.equal(w.document.documentElement.style.overflow, "auto");
+  byId("modal").remove();
+  w.NormalModeCommands.toggleFixedElements();
+  assert.match(sent.at(-1).hud, /^Brought back/);
+  assert.equal(byId("bar").style.position, "sticky");
+  assert.equal(byId("cookie").style.display, "flex");
+  assert.equal(byId("cookie").style.getPropertyPriority("display"), "important");
+  assert.equal(byId("inner").style.display, "");
+  const plain = openPage("<p>x</p>");
+  plain.w.NormalModeCommands.toggleFixedElements();
+  assert.match(plain.sent.at(-1).hud, /^Nothing/);
+});
+
+test("ym を重ねて yc: 別のページの分もまとめて渡し、渡したら空になる", async () => {
+  const session = sharedStorage();
+  const open = (html, settings = {}) => {
+    const { w, sent } = openPage(html, { settings });
+    w.chrome.storage.session = session;
+    w.document.execCommand = () => {
+      const e = new w.Event("copy", { bubbles: true, cancelable: true });
+      e.clipboardData = { setData() {} };
+      w.document.body.dispatchEvent(e);
+      return true;
+    };
+    const copy = async (openChat) => {
+      w.getSelection().selectAllChildren(w.document.querySelector("p"));
+      w.LinkHints.copyBlock(openChat);
+      await tick(20);
+    };
+    const chats = () => sent.filter((m) => m.handler === "openChat").map((m) => m.text);
+    return { w, sent, copy, chats };
+  };
+  const a = open("<p>一つ目</p>");
+  await a.copy(false);
+  assert.equal(a.sent.at(-1).hud, "Copied 3 characters");
+  await a.copy(false);
+  const b = open("<p>二つ目</p>");
+  await b.copy(false);
+  assert.equal(b.sent.at(-1).hud, "Copied 3 characters. 2 for yc");
+  const c = open("<p>三つ目</p>");
+  await c.copy(true);
+  const [text] = c.chats();
+  assert.deepEqual(text.match(/.つ目/g), ["一つ目", "二つ目", "三つ目"]);
+  assert.equal(text.match(/\(https:\/\/example\.com\/\)/g).length, 3);
+  assert.equal(session.data.collectedText, undefined);
+  await c.copy(true);
+  assert.deepEqual(c.chats()[1].match(/.つ目/g), ["三つ目"]);
+
+  // Text from a while ago is left out.
+  await a.copy(false);
+  session.data.collectedText.time -= 31 * 60 * 1000;
+  await c.copy(true);
+  assert.deepEqual(c.chats()[2].match(/.つ目/g), ["三つ目"]);
+
+  // Without choosing anything more, Enter sends what there is, and Backspace discards it.
+  const choose = async (key) => {
+    session.data.collectedText = { time: Date.now(), texts: ["前の文章"] };
+    const d = open("<p>x</p>");
+    await d.w.CollectedText.updateCount();
+    d.w.eval("DomUtils.getViewportTopLeft = () => ({ top: 0, left: 0 });");
+    const exits = [];
+    d.w.HintCoordinator.sendMessage = (type) => exits.push(type);
+    d.w.HintCoordinator.localHints = [0, 1].map(() => ({ element: d.w.document.querySelector("p"), rect: { top: 0, left: 0 } }));
+    const mode = new d.w.LinkHintsMode([0, 1].map((localIndex) => ({ frameId: 0, localIndex, linkText: "" })), d.w.COPY_BLOCK_AND_OPEN_CHAT);
+    assert.match(d.sent.filter((m) => m.hud).at(-1).hud, /^Enter: send 1/);
+    mode.onKeyDownInMode({ key, code: "", type: "keydown", preventDefault() {}, stopImmediatePropagation() {} });
+    await tick(20);
+    return { ...d, exits, mode };
+  };
+  const e = await choose("Enter");
+  assert.deepEqual([e.chats(), e.exits], [["前の文章"], ["exit"]]);
+  assert.equal(session.data.collectedText, undefined);
+  const f = await choose("Backspace");
+  assert.deepEqual([f.chats(), f.exits, session.data.collectedText], [[], [], undefined]);
+  assert.ok(f.mode.hintMode.modeIsActive);
+
+  const g = open("<p>四つ目</p>", { collectForChat: false });
+  await g.copy(false);
+  assert.equal(session.data.collectedText, undefined);
 });
 
 // Last, since so many regular expressions make the browser engine slower for the rest of the process.

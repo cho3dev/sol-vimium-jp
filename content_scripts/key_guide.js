@@ -10,6 +10,13 @@ const KeyGuide = {
     "Vomnibar.activateHeadings": "headingsList",
     "Vomnibar.activateTabText": "tabTextSearch",
     "closeDuplicateTabs": "closeDuplicateTabs",
+    "repeatLastCommand": "repeatWithDot",
+    "toggleFixedElements": "hideFixedElements",
+  },
+
+  isTurnedOff(command) {
+    const setting = this.settings[command];
+    return setting != null && Settings.isLoaded() && !Settings.get(setting);
   },
 
   showAfterPause(nextKeys) {
@@ -30,9 +37,8 @@ const KeyGuide = {
 
   async show(nextKeys) {
     const { timerId } = this;
-    const keys = Object.entries(nextKeys).filter(([_, { command }]) =>
-      !this.settings[command] || Settings.get(this.settings[command])
-    );
+    const keys = Object.entries(nextKeys)
+      .filter(([_, { command }]) => !this.isTurnedOff(command));
     const commands = keys.map(([_, { command }]) => command).filter((command) => command);
     if (commands.some((command) => !this.labels[command])) {
       try {

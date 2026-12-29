@@ -38,7 +38,25 @@ class NormalMode extends KeyHandlerMode {
     }
   }
 
+  // Keys for commands which have been turned off go to the page, if they're only one key long.
+  isMappedKey(keyChar) {
+    const { command } = this.keyMapping[keyChar] ?? {};
+    if (command && this.isInResetState() && KeyGuide.isTurnedOff(command)) {
+      return false;
+    }
+    return super.isMappedKey(keyChar);
+  }
+
   commandHandler({ command: registryEntry, count }) {
+    if (KeyGuide.isTurnedOff(registryEntry.command)) {
+      return;
+    }
+    if (registryEntry.command === "repeatLastCommand") {
+      LastCommand.repeat(this, count);
+      return;
+    }
+    LastCommand.remember(registryEntry, count);
+
     if (registryEntry.command === "Vomnibar.activateCommandSelection") {
       // Store the raw count so the Vomnibar can propagate it to the selected command.
       registryEntry.options.prefixCount = count;
@@ -90,6 +108,36 @@ class NormalMode extends KeyHandlerMode {
     }
   }
 }
+
+// The command which "." repeats. It's kept where every tab can read it, since a command such as "x"
+// takes the user to another one.
+const LastCommand = {
+  // Moving around on the page and entering modes doesn't count, so that "." can repeat what came
+  // before it.
+  isRepeatable(command) {
+    return !/^(?:scroll|enter)|^(?:passNextKey|showHelp|Vomnibar\.activateCommandSelection)$/
+      .test(command);
+  },
+
+  remember(registryEntry, count) {
+    if (this.isRepeatable(registryEntry.command)) {
+      chrome.storage.session.set({ lastCommand: { registryEntry, count } });
+    }
+  },
+
+  // A count typed before "." replaces the one that the command had.
+  async repeat(mode, count) {
+    const { lastCommand } = await chrome.storage.session.get("lastCommand");
+    if (lastCommand) {
+      mode.commandHandler({
+        command: lastCommand.registryEntry,
+        count: count ?? lastCommand.count,
+      });
+    } else {
+      HUD.show("There's no command to repeat yet", 2000);
+    }
+  },
+};
 
 function enterNormalMode(count) {
   const mode = new NormalMode();
@@ -270,6 +318,9 @@ const NormalModeCommands = {
   },
 
   // Misc.
+  toggleFixedElements() {
+    FixedElements.toggle();
+  },
   mainFrame() {
     return focusThisFrame({ highlight: true, forceFocusThisFrame: true });
   },

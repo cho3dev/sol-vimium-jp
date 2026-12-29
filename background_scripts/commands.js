@@ -498,6 +498,7 @@ const defaultKeyMappings = {
   "zi": "zoomIn",
   "zo": "zoomOut",
   "z0": "zoomReset",
+  "zx": "toggleFixedElements",
 
   // Marks
   "m": "Marks.activateCreateMode",
@@ -505,6 +506,7 @@ const defaultKeyMappings = {
 
   // Misc
   "?": "showHelp",
+  ".": "repeatLastCommand",
   "gs": "toggleViewSource",
 };
 

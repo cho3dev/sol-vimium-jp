@@ -692,6 +692,20 @@ const list = [
   //
 
   {
+    name: "repeatLastCommand",
+    desc: "Repeat the last command, other than scrolling",
+    group: "misc",
+  },
+
+  {
+    name: "toggleFixedElements",
+    desc: "Hide bars, banners and dialogs which stay in place, or bring them back",
+    group: "misc",
+    topFrame: true,
+    noRepeat: true,
+  },
+
+  {
     name: "toggleViewSource",
     desc: "View page source",
     group: "misc",

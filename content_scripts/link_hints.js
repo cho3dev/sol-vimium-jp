@@ -417,18 +417,39 @@ const MarkdownCopy = {
   async copy(markdown, openChat) {
     const title = document.title.replace(/[\[\]\n]/g, " ").trim() || location.host;
     const text = `${markdown}\n\n[${title}](${location.href})\n`;
+    if (openChat) {
+      await this.openChat(text);
+      return;
+    }
     const copying = HUD.copyToClipboard(text);
     // Showing a message right away also makes sure that the HUD's frame gets hidden again.
-    HUD.show(openChat ? "Opening the AI chat" : "Copying", 2000);
-    const copied = await copying;
-    if (openChat) {
-      // The chat page gets the text from the background page, so this works even if copying failed.
-      chrome.runtime.sendMessage({ handler: "openChat", text });
-    } else {
-      HUD.show(
-        copied ? `Copied ${markdown.length} characters as Markdown` : "Couldn't copy the text",
-        2000,
-      );
+    HUD.show("Copying", 2000);
+    // The text is collected even if copying failed, since `yc` doesn't need the clipboard.
+    const [copied, count] = await Promise.all([copying, CollectedText.add(text).catch(() => 0)]);
+    const result = copied
+      ? `Copied ${markdown.length} characters`
+      : "Couldn't copy the text";
+    HUD.show(count > 1 ? `${result}. ${count} for yc` : result, 2000);
+  },
+
+  // Opens the AI chat with what has been collected, and then `text` if there is any.
+  async openChat(text) {
+    const collected = await CollectedText.read().catch(() => []);
+    const texts = text ? [...collected.filter((other) => other !== text), text] : collected;
+    if (texts.length === 0) {
+      return;
+    }
+    const all = texts.join(CollectedText.separator);
+    const copying = HUD.copyToClipboard(all);
+    HUD.show(
+      texts.length > 1 ? `Opening the AI chat with ${texts.length} texts` : "Opening the AI chat",
+      2000,
+    );
+    await copying;
+    // The chat page gets the text from the background page, so this works even if copying failed.
+    chrome.runtime.sendMessage({ handler: "openChat", text: all });
+    if (collected.length > 0) {
+      await CollectedText.clear();
     }
   },
 };
@@ -481,11 +502,14 @@ const LinkHints = {
     this.activateMode(count, { mode: OPEN_BY_TEXT_IN_NEW_TAB });
   },
   // If some text is selected, copies that, without showing any hints.
-  copyBlock(openChat) {
+  async copyBlock(openChat) {
     const selection = Markdown.fromSelection(globalThis.getSelection());
     if (selection) {
       MarkdownCopy.copy(selection, openChat);
     } else {
+      if (openChat) {
+        await CollectedText.updateCount().catch(() => {});
+      }
       this.activateMode(1, { mode: openChat ? COPY_BLOCK_AND_OPEN_CHAT : COPY_BLOCK });
     }
   },
@@ -525,6 +549,10 @@ class LinkHintsMode {
     //   "timeout" - waiting for a pause in typing before confirming.
     this.confirming = null;
 
+    if (hintDescriptors.length === 0 && this.hasCollectedText() && windowIsFocused()) {
+      MarkdownCopy.openChat();
+      return;
+    }
     if (hintDescriptors.length === 0) {
       HUD.show("No links to select.", 2000);
       return;
@@ -566,6 +594,11 @@ class LinkHintsMode {
 
     this.renderHints();
     this.setIndicator();
+  }
+
+  // Whether `yc` has text to put into the chat already, so that the user needn't choose any here.
+  hasCollectedText() {
+    return this.mode === COPY_BLOCK_AND_OPEN_CHAT && CollectedText.count > 0;
   }
 
   renderHints() {
@@ -630,6 +663,10 @@ class LinkHintsMode {
       const typedCharacters = this.markerMatcher.linkTextKeystrokeQueue
         ? this.markerMatcher.linkTextKeystrokeQueue.join("")
         : "";
+      if (this.hasCollectedText() && !typedCharacters) {
+        this.hintMode.setIndicator(`Enter: send ${CollectedText.count}. Backspace: discard`);
+        return;
+      }
       const indicator = this.mode.filterByText && typedCharacters
         ? this.describeTypedText(typedCharacters)
         : this.mode.indicator + (typedCharacters ? `: \"${typedCharacters}\"` : "") + ".";
@@ -686,6 +723,18 @@ class LinkHintsMode {
     }
     if (event.repeat) {
       return;
+    }
+
+    if (this.hasCollectedText() && this.hasTypedNothing()) {
+      if (event.key === "Enter") {
+        HintCoordinator.sendMessage("exit", { isSuccess: false });
+        MarkdownCopy.openChat();
+        return handlerStack.suppressEvent;
+      } else if (KeyboardUtils.isBackspace(event)) {
+        CollectedText.clear();
+        this.setIndicator();
+        return handlerStack.suppressEvent;
+      }
     }
 
     // NOTE(smblott) The modifier behaviour here applies only to alphabet hints.
@@ -767,6 +816,11 @@ class LinkHintsMode {
     }
 
     return handlerStack.suppressEvent;
+  }
+
+  hasTypedNothing() {
+    const { hintKeystrokeQueue, linkTextKeystrokeQueue } = this.markerMatcher;
+    return hintKeystrokeQueue.length === 0 && !(linkTextKeystrokeQueue?.length > 0);
   }
 
   onKeyPressInMode() {

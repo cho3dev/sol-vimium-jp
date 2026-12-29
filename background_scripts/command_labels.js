@@ -33,6 +33,7 @@ const japaneseLabels = {
   "zoomIn": "拡大する",
   "zoomOut": "縮小する",
   "zoomReset": "元の大きさに戻す",
+  "toggleFixedElements": "邪魔な固定表示を消す・戻す",
   "toggleViewSource": "ソースを見る",
 };
 

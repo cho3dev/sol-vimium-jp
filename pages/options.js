@@ -13,7 +13,9 @@ const options = {
   migemo: "boolean",
   closeDuplicateTabs: "boolean",
   closeTabsInList: "boolean",
+  collectForChat: "boolean",
   headingsList: "boolean",
+  hideFixedElements: "boolean",
   japaneseInput: "boolean",
   meaningsInFindMode: "boolean",
   meaningsInHeadings: "boolean",
@@ -31,6 +33,7 @@ const options = {
   openVomnibarOnNewTabPage: "boolean",
   previousPatterns: "string",
   regexFindMode: "boolean",
+  repeatWithDot: "boolean",
   scrollStepSize: "number",
   searchEngines: "string",
   settingsVersion: "string", // This is a hidden field.
