@@ -320,6 +320,10 @@ const NormalModeCommands = {
     });
   },
 
+  startPaceReading() {
+    return PaceMode.start();
+  },
+
   toggleCurrentSection() {
     return CurrentSection.toggle();
   },
@@ -491,6 +495,7 @@ const NormalModeCommands = {
   "LinkHints.activateModeWithQueue": LinkHints.activateModeWithQueue.bind(LinkHints),
   "LinkHints.activateModeToOpenIncognito": LinkHints.activateModeToOpenIncognito.bind(LinkHints),
   "LinkHints.activateModeToDownloadLink": LinkHints.activateModeToDownloadLink.bind(LinkHints),
+  "LinkHints.writeNote": LinkHints.writeNote.bind(LinkHints),
   "LinkHints.activateModeToPeek": LinkHints.activateModeToPeek.bind(LinkHints),
   "LinkHints.activateModeToCopyLinkUrl": LinkHints.activateModeToCopyLinkUrl.bind(LinkHints),
 
@@ -499,6 +504,7 @@ const NormalModeCommands = {
   "Vomnibar.activateTabSelection": Vomnibar.activateTabSelection.bind(Vomnibar),
   "Vomnibar.activateBookmarks": Vomnibar.activateBookmarks.bind(Vomnibar),
   "Vomnibar.activateBookmarksInNewTab": Vomnibar.activateBookmarksInNewTab.bind(Vomnibar),
+  "Vomnibar.activateNotes": Vomnibar.activateNotes.bind(Vomnibar),
   "Vomnibar.activateReadPages": Vomnibar.activateReadPages.bind(Vomnibar),
   "Vomnibar.activateTabText": Vomnibar.activateTabText.bind(Vomnibar),
   "Vomnibar.activateHeadings": Vomnibar.activateHeadings.bind(Vomnibar),

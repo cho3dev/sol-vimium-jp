@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta name="color-scheme" content="light dark">
+    <meta charset="UTF-8">
+    <link rel="stylesheet" type="text/css" href="../content_scripts/vimium.css" />
+    <link rel="stylesheet" type="text/css" href="translation_page.css" />
+    <script src="translation_page.js" type="module"></script>
+  </head>
+  <body>
+    <div id="translation">
+      <div id="languages"></div>
+      <div id="text" lang=""></div>
+      <div id="status"></div>
+      <div id="keys" data-i18n="translation_keys">j k d u: scroll   y: copy   q: close</div>
+    </div>
+    <script src="../lib/i18n.js"></script>
+    <script src="fill_in_language.js"></script>
+  </body>
+</html>

@@ -176,8 +176,8 @@ class VomnibarUI {
     if (!completion) {
       return null;
     }
-    const { headingIndex, sentenceIndex, copyId, tabId, url } = completion;
-    return { headingIndex, sentenceIndex, copyId, tabId, url };
+    const { headingIndex, sentenceIndex, copyId, noteId, tabId, url } = completion;
+    return { headingIndex, sentenceIndex, copyId, noteId, tabId, url };
   }
 
   select(key) {
@@ -477,8 +477,8 @@ class VomnibarUI {
   }
 
   canRemoveSelected() {
-    const { tabId, copyId } = this.completions[this.selection] ?? {};
-    return copyId != null || (Settings.get("closeTabsInList") && tabId != null);
+    const { tabId, copyId, noteId } = this.completions[this.selection] ?? {};
+    return copyId != null || noteId != null || (Settings.get("closeTabsInList") && tabId != null);
   }
 
   // Closes the selected tab, or forgets the selected text. The list stays open so that the user can go
@@ -490,10 +490,12 @@ class VomnibarUI {
     this.isRemoving = true;
     const { selection } = this;
     try {
-      const { tabId, copyId } = this.completions[selection];
+      const { tabId, copyId, noteId } = this.completions[selection];
       if (copyId != null) {
         await chrome.runtime.sendMessage({ handler: "removeCopiedText", id: copyId });
         this.pageItems = this.pageItems.filter(({ id }) => id !== copyId);
+      } else if (noteId != null) {
+        await chrome.runtime.sendMessage({ handler: "removeNote", id: noteId });
       } else {
         await chrome.runtime.sendMessage({ handler: "closeTab", id: tabId });
       }
@@ -740,6 +742,8 @@ class VomnibarUI {
       });
     } else if (completion.copyId != null) {
       UIComponentMessenger.postMessage({ name: "copyAgain", id: completion.copyId });
+    } else if (completion.noteId != null) {
+      chrome.runtime.sendMessage({ handler: "goToNote", id: completion.noteId, openInNewTab });
     } else if (this.completerName === "tabText") {
       chrome.runtime.sendMessage({ handler: "goToTabText", id: completion.tabId, query });
     } else if (completion.description == "tab") {

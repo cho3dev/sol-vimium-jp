@@ -220,7 +220,13 @@ const OPEN_BY_TEXT_IN_NEW_TAB = Object.assign({}, OPEN_IN_NEW_BG_TAB, {
   filterByText: true,
 });
 
-// These two put hints on blocks of text rather than on links.
+// These three put hints on blocks of text rather than on links.
+const WRITE_NOTE = {
+  name: "write-note",
+  indicator: "hints_writeNote",
+  blocks: true,
+  linkActivator: (block) => Notes.write(block),
+};
 const COPY_BLOCK = {
   name: "copy-block",
   indicator: "hints_copyMarkdown",
@@ -252,6 +258,7 @@ const availableModes = [
   COPY_BLOCK,
   COPY_BLOCK_AND_OPEN_CHAT,
   PEEK,
+  WRITE_NOTE,
 ];
 
 const HintCoordinator = {
@@ -527,6 +534,19 @@ const LinkHints = {
         await CollectedText.updateCount().catch(() => {});
       }
       this.activateMode(1, { mode: openChat ? COPY_BLOCK_AND_OPEN_CHAT : COPY_BLOCK });
+    }
+  },
+  // If some text is selected, the note goes on its paragraph, without showing any hints.
+  writeNote() {
+    if (!Settings.get("notes")) {
+      return;
+    }
+    const selection = globalThis.getSelection();
+    if (selection.type === "Range") {
+      const { startContainer, startOffset } = selection.getRangeAt(0);
+      Notes.write(startContainer.childNodes[startOffset] ?? startContainer);
+    } else {
+      this.activateMode(1, { mode: WRITE_NOTE });
     }
   },
   activateModeWithQueue() {

@@ -38,6 +38,19 @@ export function onKeyEvent(event) {
     return null;
   }
 
+  const textInput = document.querySelector("#hud-text-input");
+  if (textInput) {
+    const isEnter = event.key === "Enter";
+    if (isEnter || KeyboardUtils.isEscape(event)) {
+      const text = isEnter ? textInput.value : null;
+      textInput.remove();
+      UIComponentMessenger.postMessage({ name: "textEntered", text });
+      DomUtils.suppressEvent(event);
+      return false;
+    }
+    return;
+  }
+
   const inputEl = document.querySelector("#hud-find-input");
   // Don't do anything if we're not in find mode.
   if (inputEl == null) {
@@ -104,7 +117,7 @@ export const handlers = {
     el.textContent = data.text;
     el.classList.add("vimium-ui-component-visible");
     el.classList.remove("vimium-ui-component-hidden");
-    el.classList.remove("hud-find");
+    el.classList.remove("hud-find", "hud-text");
     setMessageName(el, data.messageName);
   },
 
@@ -115,7 +128,26 @@ export const handlers = {
     el.textContent = "";
     el.classList.add("vimium-ui-component-hidden");
     el.classList.remove("vimium-ui-component-visible");
+    el.classList.remove("hud-text");
     setMessageName(el, null);
+  },
+
+  // Lets the user type a line of text. See HUD.askForText.
+  askForText({ prompt, text }) {
+    const hudEl = document.querySelector("#hud");
+    hudEl.textContent = prompt;
+    hudEl.classList.add("hud-find", "hud-text");
+    const inputEl = document.createElement("input");
+    inputEl.id = "hud-text-input";
+    inputEl.maxLength = 300;
+    inputEl.value = text;
+    hudEl.appendChild(inputEl);
+    Utils.setTimeout(TIME_TO_WAIT_FOR_IPC_MESSAGES, () => {
+      if (Utils.isFirefox()) {
+        globalThis.focus();
+      }
+      inputEl.focus();
+    });
   },
 
   showFindMode({ reverse } = {}) {

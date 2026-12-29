@@ -31,6 +31,7 @@ import { listTabs } from "./tab_list.js";
 import * as numberedTabs from "./numbered_tabs.js";
 import * as copyHistory from "./copy_history.js";
 import * as peek from "./peek.js";
+import * as notes from "./notes.js";
 
 // Allow Vimium's content scripts to access chrome.storage.session. Otherwise,
 // chrome.storage.session will be null in content scripts.
@@ -52,6 +53,7 @@ const completionSources = {
   domains: new completers.Domain(),
   tabs: new completers.Tab(),
   pages: new completers.ReadPages(),
+  notes: new completers.Notes(),
   tabText: new completers.TabText(),
   searchEngines: new completers.SearchEngine(),
 };
@@ -68,6 +70,7 @@ const completersByName = {
   commands: new completers.Multi([completionSources.commands]),
   tabs: new completers.Multi([completionSources.tabs]),
   pages: new completers.Multi([completionSources.pages]),
+  notes: new completers.Multi([completionSources.notes]),
   tabText: new completers.Multi([completionSources.tabText]),
 };
 
@@ -684,6 +687,9 @@ const HintCoordinator = {
 // The text which the chat page we're opening should start with.
 let chatToFill = null;
 
+// The note to go to once the page has loaded: tab ID -> note ID.
+const notesToShow = new Map();
+
 const sendRequestHandlers = {
   runBackgroundCommand(request, sender) {
     return BackgroundCommands[request.registryEntry.command](request, sender);
@@ -848,6 +854,39 @@ const sendRequestHandlers = {
   async addCopiedText({ text }, sender) {
     if (!sender.tab.incognito) {
       await copyHistory.add(text, sender.tab.title);
+    }
+  },
+  // `idToShow` is the note which the user chose from the list, if that's why this page was opened.
+  async getNotes({ url }, sender) {
+    const list = await notes.listForPage(url);
+    const idToShow = notesToShow.get(sender.tab.id);
+    if (list.some(({ id }) => id === idToShow)) {
+      notesToShow.delete(sender.tab.id);
+      return { notes: list, idToShow };
+    }
+    return { notes: list };
+  },
+  saveNote({ note }, sender) {
+    if (!sender.tab.incognito) {
+      return notes.save(note);
+    }
+  },
+  removeNote: ({ id }) => notes.remove(id),
+  async goToNote({ id, openInNewTab }, sender) {
+    const note = await notes.find(id);
+    if (!note) {
+      return;
+    }
+    if (!openInNewTab && notes.normalizeUrl(sender.tab.url) === note.url) {
+      await chrome.tabs.sendMessage(sender.tab.id, { handler: "showNote", id }, { frameId: 0 });
+      return;
+    }
+    const tab = openInNewTab
+      ? await chrome.tabs.create({ url: note.url, openerTabId: sender.tab.id })
+      : sender.tab;
+    notesToShow.set(tab.id, id);
+    if (!openInNewTab) {
+      await chrome.tabs.update(tab.id, { url: note.url });
     }
   },
   peek: ({ url }, sender) => peek.getPage(url, sender.tab.incognito),

@@ -263,6 +263,32 @@ context("wiring", () => {
     assert.equal("", unknown.join());
   });
 
+  should("keep notes, list them, and go to the page of one", async () => {
+    await chrome.storage.local.remove?.("notes");
+    const note = { url: "https://b/x#y", title: "Two", text: "check this", quote: "You can" };
+    await send({ handler: "saveNote", note });
+    await send({ handler: "saveNote", note }, { tab: { id: 9, url: "https://a/", incognito: true } });
+    const [found] = await send({
+      handler: "filterCompletions",
+      completerName: "notes",
+      queryTerms: ["check"],
+      query: "check",
+    });
+    assert.equal("check this — Two", found.title);
+    await send({ handler: "goToNote", id: found.noteId });
+    assert.equal("select,1", sent.at(-1).join());
+    const get = (url) => send({ handler: "getNotes", url });
+    assert.equal(0, (await get("https://a/")).notes.length);
+    const { notes, idToShow } = await get("https://b/x");
+    assert.equal("1,true", [notes.length, idToShow === found.noteId].join());
+    assert.equal(undefined, (await get("https://b/x")).idToShow);
+    // Already there.
+    await send({ handler: "goToNote", id: found.noteId }, { tab: { id: 2, url: "https://b/x#z" } });
+    assert.equal("showNote,2", sent.at(-1).slice(0, 2).join());
+    await send({ handler: "removeNote", id: found.noteId });
+    assert.equal(0, (await get("https://b/x")).notes.length);
+  });
+
   should("handle each message which pages and content scripts send", () => {
     const directories = ["content_scripts", "pages", "lib"];
     const files = JSON.parse(readText("manifest.json")).content_scripts[0].js.concat([
@@ -272,6 +298,8 @@ context("wiring", () => {
       "pages/action.js",
       "pages/help_dialog_page.js",
       "pages/hud_page.js",
+      "pages/list_detail.js",
+      "pages/translation_page.js",
     ]);
     assert.isTrue(files.every((f) => directories.includes(f.split("/")[0])));
     const background = readText("background_scripts/main.js");

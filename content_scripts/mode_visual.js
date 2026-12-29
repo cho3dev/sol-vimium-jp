@@ -582,6 +582,12 @@ VisualMode.prototype.movements = {
       });
     }
   },
+  "t"() {
+    if (Settings.get("translateSelection")) {
+      const range = this.selection.rangeCount > 0 ? this.selection.getRangeAt(0) : null;
+      return Translation.show(this.selection.toString(), range);
+    }
+  },
   // Makes the selection wider: the word, the sentence, the paragraph and so on.
   "+"(count) {
     this.changeWidth(() => ExpandSelection.expand(), count, I18n.get("expand_widest"));

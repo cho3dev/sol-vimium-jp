@@ -93,7 +93,7 @@ function openPage(html, { settings = {}, respond, url = "https://example.com/" }
     .filter((f) => f !== "content_scripts/vimium_frontend.js");
   w.eval(files.map(read).join("\n;\n") + `
     ;globalThis.windowIsFocused = () => true; globalThis.frameId = 0;
-    Object.assign(globalThis, { FindMode, HUD, PageText, MigemoClient, Settings, FindModeHistory, FilterHints, NormalModeCommands, AlphabetHints, LinkHintsMode, LocalHints, LinkHints, Markdown, ReadPage, ChatText, HintCoordinator, OPEN_BY_TEXT, Headings, KeyGuide, KeyboardUtils, NormalMode, Vomnibar, Marks, FixedElements, CollectedText, MarkdownCopy, Sentences, JumpMode, JapaneseWords, ExpandSelection, ListPreview, HtmlText, PeekWindow, CurrentSection, CopyHistory, VisualMode, Mode, COPY_BLOCK_AND_OPEN_CHAT });
+    Object.assign(globalThis, { FindMode, HUD, PageText, MigemoClient, Settings, FindModeHistory, FilterHints, NormalModeCommands, AlphabetHints, LinkHintsMode, LocalHints, LinkHints, Markdown, ReadPage, ChatText, HintCoordinator, OPEN_BY_TEXT, Headings, KeyGuide, KeyboardUtils, NormalMode, Vomnibar, Marks, FixedElements, CollectedText, MarkdownCopy, Sentences, JumpMode, JapaneseWords, ExpandSelection, ListPreview, HtmlText, PeekWindow, PaceMode, Notes, Translation, CurrentSection, CopyHistory, VisualMode, Mode, COPY_BLOCK_AND_OPEN_CHAT });
     globalThis.isEnabledForUrl = true;
     Settings._settings = Object.assign({}, Settings.defaultOptions, ${JSON.stringify(settings)});
     FindModeHistory.rawQueryList = [];
@@ -1638,6 +1638,176 @@ test("リンク先を読む: Cookieを送らず、文字コードを見分け、
   globalThis.fetch = async () => { throw new Error("offline"); };
   assert.equal(await get("/other"), "failed");
   globalThis.fetch = before;
+});
+
+test("速読: 日本語は文節に近いまとまり、英語は2〜3語ずつに分ける", () => {
+  const { w } = openPage("");
+  const split = (text) => [...w.PaceMode.split(text)].map((u) => u.text);
+  assert.deepEqual(split("更新日の7日前までに、「解約」の手続きをしてください。返金は、ありません。"), ["更新日の", "7日前までに、", "「解約」の", "手続きを", "してください。", "返金は、", "ありません。"]);
+  assert.deepEqual(split("You can cancel your plan at any time. It's 3.5 dollars."), ["You can cancel", "your plan at", "any time.", "It's 3.5 dollars."]);
+  // Nothing is left out, and the places are right.
+  for (const text of ["Chromeの設定（詳細）を開き、OKを押す!? はい……", "――はじめに。", "A", "1. 注意：・火気 厳禁"]) {
+    const units = [...w.PaceMode.split(text)];
+    assert.ok(units.every((u) => text.slice(u.start, u.end) === u.text), text);
+    const letters = (s) => s.replace(/[^\p{L}\p{N}]/gu, "");
+    assert.equal(letters(units.map((u) => u.text).join("")), letters(text));
+  }
+  const time = (text, speed) => w.PaceMode.getTime(text, speed);
+  assert.equal(time("更新日の", 600), 400);
+  assert.equal(time("更新日の", 300), 800);
+  assert.ok(time("です。", 600) > time("です", 600));
+  assert.ok(time("cancel", 600) < time("解約解約解約", 600));
+});
+
+test("速読: 順に光り、キーで止めたり移ったりでき、続きから始まる", async () => {
+  const { w, sent, highlights } = openPage("<nav>最初のメニューの項目がここにたくさん並んでいます。</nav><p>短い</p><p>更新日の7日前までに解約の手続きをしてください。返金はありません。</p><p>次の段落の文章です。</p>");
+  const saved = {};
+  w.chrome.storage.local = { get: async () => ({ readingSpeed: 3000 }), set: async (o) => Object.assign(saved, o) };
+  const press = pressIn(w);
+  const now = (name = "vimium-pace") => [...(highlights.get(name) ?? [])][0]?.toString();
+  let mode = await w.NormalModeCommands.startPaceReading();
+  assert.equal(now(), "更新日の");
+  assert.equal(now("vimium-pace-sentence"), "更新日の7日前までに解約の手続きをしてください。");
+  await tick(560);
+  assert.notEqual(now(), "更新日の");
+  press(" ");
+  assert.ok(mode.isPaused);
+  const stopped = now();
+  await tick(200);
+  assert.equal(now(), stopped);
+  press("k"); assert.equal(now(), "更新日の");
+  press("w"); assert.equal(now(), "7日前までに");
+  press("b"); assert.equal(now(), "更新日の");
+  press(")"); assert.equal(now(), "返金は");
+  press("w"); press("("); assert.equal(now(), "返金は");
+  press("("); assert.equal(now(), "更新日の");
+  press("j"); assert.equal(now(), "次の");
+  press("k"); assert.equal(now(), "更新日の");
+  press("-"); assert.equal(saved.readingSpeed, 2500);
+  press("+"); press("+"); assert.equal(saved.readingSpeed, 3000);
+  press("w");
+  press("q");
+  assert.ok(!mode.modeIsActive && !highlights.has("vimium-pace") && !highlights.has("vimium-pace-sentence"));
+  mode = await w.NormalModeCommands.startPaceReading();
+  assert.equal(now(), "7日前までに");
+  press("j");
+  await tick(1200);
+  assert.ok(!mode.modeIsActive);
+  assert.match(sent.at(-1).hud, /reached the end/);
+  // From the selection.
+  const text = w.document.querySelectorAll("p")[1].firstChild;
+  w.getSelection().setBaseAndExtent(text, text.data.indexOf("解約"), text, text.data.indexOf("手続き"));
+  mode = await w.NormalModeCommands.startPaceReading();
+  assert.equal(now(), "解約の");
+  press("Escape");
+  w.Settings._settings.paceReading = false;
+  assert.equal(await w.NormalModeCommands.startPaceReading(), undefined);
+});
+
+test("付箋: このパソコンだけに残し、ローマ字で探せる", async () => {
+  const before = globalThis.chrome;
+  const store = {};
+  globalThis.chrome = { ...before, storage: { ...before?.storage, local: { get: async (k) => ({ [k]: store[k] }), set: async (o) => Object.assign(store, o) } } };
+  const notes = await import(path.join(root, "background_scripts/notes.js"));
+  const url = "https://example.com/a?utm_source=x&id=1#part";
+  await Promise.all([
+    notes.save({ url, title: "規約", text: " 要確認 ", quote: "解約は", occurrence: 0 }),
+    notes.save({ url: "https://example.com/b", title: "料金", text: "高い", quote: "月額" }),
+  ]);
+  const [note] = await notes.listForPage("https://example.com/a?id=1");
+  assert.deepEqual([note.text, note.url, (await notes.list()).length], ["要確認", "https://example.com/a?id=1", 2]);
+  assert.equal((await notes.listForPage("https://example.com/a?id=2")).length, 0);
+  await notes.save({ ...note, text: "確認した" });
+  assert.deepEqual((await notes.list()).map((n) => n.text), ["確認した", "高い"]);
+  const texts = async (...terms) => (await notes.search(terms)).map(({ note }) => note.text);
+  assert.deepEqual(await texts(), ["確認した", "高い"]);
+  assert.deepEqual(await texts("kakunin"), ["確認した"]);
+  assert.deepEqual(await texts("getsugaku"), ["高い"]);
+  await notes.save({ ...note, text: "  " });
+  await notes.remove((await notes.list())[0].id);
+  assert.deepEqual(await notes.list(), []);
+  globalThis.chrome = before;
+});
+
+test("付箋: 段落の横に出て、文が少し変わっても見つかり、書き直せる", async () => {
+  const { w, sent } = openPage("<p>同じ文です。</p><p>同じ文です。</p><p id=a>更新日の8日前までに、解約の手続きをしてください。</p><p>まったく別の内容の段落です。</p>");
+  let notes = [
+    { id: 1, text: "<b>要確認</b>", quote: "更新日の7日前までに、解約の手続きをしてください。", occurrence: 0 },
+    { id: 2, text: "二つ目", quote: "同じ文です。", occurrence: 1 },
+    { id: 3, text: "迷子", quote: "もうこのページにはない段落の文章です。", occurrence: 0 },
+  ];
+  w.chrome.runtime.sendMessage = async (m) => { sent.push(m); return m.handler === "getNotes" ? { notes, idToShow: 1 } : undefined; };
+  let shown = 0;
+  w.Marks.setPreviousPosition = () => shown++;
+  await w.Notes.load();
+  assert.deepEqual([...w.Notes.placed].map(({ note, run }) => [note.id, run.text]), [[1, "更新日の8日前までに、解約の手続きをしてください。"], [2, "同じ文です。"]]);
+  assert.equal(w.Notes.placed[1].run.pieces[0].node.parentElement, w.document.querySelectorAll("p")[1]);
+  // It's text only, out of the page's reach, and the page goes to the one chosen from the list.
+  assert.equal(w.Notes.placed[0].element.textContent, "<b>要確認</b>");
+  const host = w.document.querySelector(".vimium-notes");
+  assert.equal(host.shadowRoot, null);
+  assert.ok(!w.document.documentElement.textContent.includes("要確認"));
+  assert.equal(shown, 1);
+  let asked;
+  w.HUD.askForText = async (prompt, text) => { asked = text; return "直した"; };
+  await w.Notes.write(w.document.querySelector("#a"));
+  assert.equal(asked, "<b>要確認</b>");
+  const saved = sent.findLast((m) => m.handler === "saveNote").note;
+  assert.deepEqual([saved.id, saved.text, saved.quote, saved.occurrence, saved.url], [1, "直した", "更新日の8日前までに、解約の手続きをしてください。", 0, "https://example.com/"]);
+  w.getSelection().selectAllChildren(w.document.querySelectorAll("p")[1]);
+  w.HUD.askForText = async (prompt, text) => { asked = text; return null; };
+  const count = sent.filter((m) => m.handler === "saveNote").length;
+  w.LinkHints.writeNote();
+  await tick();
+  assert.equal(asked, "二つ目");
+  assert.equal(sent.filter((m) => m.handler === "saveNote").length, count);
+  // The page adds a paragraph later.
+  const late = w.document.createElement("p");
+  late.textContent = notes[2].quote;
+  w.document.body.append(late);
+  await tick(800);
+  assert.equal(w.Notes.placed.length, 3);
+  notes = [];
+  await w.Notes.load();
+  assert.equal(w.document.querySelector(".vimium-notes"), null);
+  w.chrome.extension.inIncognitoContext = true;
+  await w.Notes.write(late);
+  assert.match(sent.at(-1).hud, /incognito/);
+});
+
+test("付箋の入力: 枠で打った文を受け取り、Escでやめられる", async () => {
+  const { w, sent } = openPage("<p>x</p>");
+  w.HUD.hudUI.show = async (m) => sent.push(m);
+  let answer = w.HUD.askForText("Note:", "old");
+  await tick();
+  assert.deepEqual([sent.at(-1).name, sent.at(-1).text], ["askForText", "old"]);
+  w.HUD.handleUIComponentMessage({ data: { name: "textEntered", text: "new" } });
+  assert.equal(await answer, "new");
+  assert.ok(!w.Mode.singletons["ask-for-text"]);
+  answer = w.HUD.askForText("Note:", "");
+  await tick();
+  pressIn(w)("Escape");
+  assert.equal(await answer, null);
+});
+
+test("翻訳: 選択中の t で、選んだ所だけを拡張の小窓に渡す", async () => {
+  const { w, sent } = openPage("<p>You can cancel.</p>");
+  addModify(w);
+  const shown = [];
+  w.Translation.ui = { iframeElement: w.document.createElement("iframe"), show: async (...args) => shown.push(args) };
+  const text = w.document.querySelector("p").firstChild;
+  w.getSelection().setBaseAndExtent(text, 4, text, 14);
+  new w.VisualMode().init();
+  const press = pressIn(w);
+  press("t");
+  assert.deepEqual([shown[0][0].text, shown[0][0].isCut, shown[0][1].focus], ["can cancel", false, true]);
+  w.Translation.show("あ".repeat(6000));
+  assert.deepEqual([shown[1][0].text.length, shown[1][0].isCut], [5000, true]);
+  w.Translation.show("  ");
+  assert.match(sent.at(-1).hud, /Select/);
+  w.Settings._settings.translateSelection = false;
+  press("t");
+  assert.equal(shown.length, 2);
 });
 
 // Last, since so many regular expressions make the browser engine slower for the rest of the process.

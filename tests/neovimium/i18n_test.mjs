@@ -14,7 +14,7 @@ const messagesIn = Object.fromEntries(
 );
 const { en } = messagesIn;
 const others = languages.filter((l) => l !== "en");
-const pages = ["options", "action", "help_dialog_page", "command_listing", "doc_search_completion"];
+const pages = ["options", "action", "help_dialog_page", "command_listing", "doc_search_completion", "translation_page"];
 const sources = ["background_scripts", "background_scripts/completion", "content_scripts", "pages", "lib"]
   .flatMap((d) => fs.readdirSync(path.join(root, d)).filter((f) => f.endsWith(".js")).map((f) => `${d}/${f}`));
 const isPlural = (key) => /_(zero|one|two|few|many|other)$/.test(key) && `${key.replace(/_[a-z]+$/, "")}_other` in en;
@@ -181,7 +181,7 @@ test("数で変わる文を、言語ごとに選ぶ", () => {
 test("右下の1行に収まる長さ", () => {
   // About how wide the text is, in units of a full-width letter. The HUD has room for 314px of 14px text.
   const width = (text) => [...text].reduce((sum, c) => sum + (c.codePointAt(0) < 0x2000 ? 0.55 : 1), 0);
-  const shown = /^(hints_|markdown_|chat_|headings_gone|walk_|section_|jump_|expand_|vomnibar_noCopies|numbers_|vomnibar_nothingToResume|sentences_gone|vomnibar_noSentences|fixed_|mark_|tabs_|mode_|visual_|copy_|find_no|noInputs|repeat_nothing|readPages_on|vomnibar_noHeadings)/;
+  const shown = /^(hints_|pace_|notes_|translation_noText|markdown_|chat_|headings_gone|walk_|section_|jump_|expand_|vomnibar_noCopies|numbers_|vomnibar_nothingToResume|sentences_gone|vomnibar_noSentences|fixed_|mark_|tabs_|mode_|visual_|copy_|find_no|noInputs|repeat_nothing|readPages_on|vomnibar_noHeadings)/;
   for (const language of others) {
     const tooLong = Object.entries(messagesIn[language])
       .filter(([key, { message }]) => shown.test(key) && width(message) > 22.4).map(([key, { message }]) => `${key}: ${message} ${width(message)}`);

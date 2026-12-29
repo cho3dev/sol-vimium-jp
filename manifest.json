@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Neovimium",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "__MSG_extensionDescription__",
   "default_locale": "en",
   "icons": {
@@ -72,6 +72,9 @@
         "content_scripts/jump_mode.js",
         "content_scripts/copy_history.js",
         "content_scripts/current_section.js",
+        "content_scripts/pace_mode.js",
+        "content_scripts/notes.js",
+        "content_scripts/translation.js",
         "content_scripts/hud.js",
         "content_scripts/fixed_elements.js",
         "content_scripts/key_guide.js",
@@ -113,6 +116,7 @@
         "content_scripts/vimium.css",
         "pages/hud_page.html",
         "pages/help_dialog_page.html",
+        "pages/translation_page.html",
         "pages/doc_search_completion.html",
         "pages/command_listing.html",
         "resources/tlds.txt",

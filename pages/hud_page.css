@@ -56,6 +56,23 @@ span#hud-find-input.reverse:before {
   content: "?";
 }
 
+#hud.hud-text {
+  display: flex;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+#hud-text-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
 span#hud-match-count {
   color: #aaa;
   font-size: 12px;

@@ -167,6 +167,7 @@ function installModes() {
   FindModeHistory.init();
   CopyHistory.init();
   CurrentSection.init();
+  Notes.init();
   new InsertMode({ permanent: true });
   if (isEnabledForUrl) {
     new GrabBackFocus();
@@ -191,6 +192,7 @@ const checkEnabledAfterURLChange = forTrusted(function (_request) {
   }
   // The URL changing feels like navigation to the user, so reset the scroller (see #3119).
   Scroller.reset();
+  Notes.load();
   if (windowIsFocused()) {
     checkIfEnabledForUrl();
   }
@@ -400,6 +402,9 @@ const messageHandlers = {
     }
     Marks.setPreviousPosition();
     return await FindMode.goToMatch(query, (matches) => fromEnd ? matches.length - 1 : 0);
+  },
+  showNote({ id }) {
+    Notes.showById(id);
   },
   showMessage(request) {
     HUD.show(request.message, 2000);

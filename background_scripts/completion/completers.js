@@ -17,6 +17,7 @@ import * as userSearchEngines from "../user_search_engines.js";
 import * as ranking from "./ranking.js";
 import * as migemo from "../migemo.js";
 import * as meanings from "../meanings.js";
+import * as notes from "../notes.js";
 import * as readPages from "../read_pages.js";
 import * as tabText from "../tab_text.js";
 import "../../lib/settings.js";
@@ -53,6 +54,8 @@ export class Suggestion {
   isRelated = false;
   // The tab represented by this suggestion. Populated by TabCompleter.
   tabId;
+  // The note represented by this suggestion.
+  noteId;
   // Whether this is a suggestion provided by a user's custom search engine.
   isCustomSearch;
   // Set by CommandCompleter.
@@ -527,6 +530,24 @@ export class ReadPages {
         description: "read",
         url: page.url,
         title: snippet ? `${page.title} — ${snippet}` : page.title,
+        relevancy: score,
+      })
+    );
+  }
+}
+
+// The notes on all pages. See notes.js.
+export class Notes {
+  async filter({ queryTerms }) {
+    const results = await notes.search(queryTerms);
+    return results.map(({ note, score }) =>
+      new Suggestion({
+        queryTerms,
+        description: "note",
+        url: note.url,
+        title: `${note.text} — ${note.title}`,
+        noteId: note.id,
+        deDuplicate: false,
         relevancy: score,
       })
     );

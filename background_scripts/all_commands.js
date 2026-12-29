@@ -275,6 +275,21 @@ const list = [
   },
 
   {
+    name: "startPaceReading",
+    desc: "Read the page with each phrase lit up in turn",
+    group: "navigation",
+    advanced: true,
+    noRepeat: true,
+  },
+
+  {
+    name: "LinkHints.writeNote",
+    desc: "Put a note on a paragraph",
+    group: "misc",
+    noRepeat: true,
+  },
+
+  {
     name: "LinkHints.activateModeToPeek",
     desc: "Look into the page of a link without opening it",
     group: "navigation",
@@ -397,6 +412,14 @@ const list = [
     options: {
       query: "The text to prefill the Vomnibar with.",
     },
+    topFrame: true,
+    noRepeat: true,
+  },
+
+  {
+    name: "Vomnibar.activateNotes",
+    desc: "List your notes on all pages",
+    group: "vomnibar",
     topFrame: true,
     noRepeat: true,
   },

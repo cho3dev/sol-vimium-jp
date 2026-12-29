@@ -26,7 +26,8 @@ class UIComponent {
   // - iframeUrl:
   // - className: the CSS class to add to the iframe.
   // - messageHandler: optional; a function to handle messages from the iframe's page.
-  async load(iframeUrl, className, messageHandler) {
+  // - allow: optional; what the iframe's page may use, for its "allow" attribute.
+  async load(iframeUrl, className, messageHandler, allow = "clipboard-read; clipboard-write") {
     if (this.iframeFrameElement) {
       throw new Error("init should only be called once.");
     }
@@ -41,7 +42,7 @@ class UIComponent {
     // console error "Potential permissions policy violation: clipboard-read is not allowed in this
     // document."
     if (!Utils.isFirefox()) {
-      this.iframeElement.allow = "clipboard-read; clipboard-write";
+      this.iframeElement.allow = allow;
     }
 
     const styleSheet = DomUtils.createElement("style");

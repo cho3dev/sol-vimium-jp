@@ -151,6 +151,25 @@ context("vomnibar page", () => {
     assert.equal("", ui.countLabel.textContent);
   });
 
+  should("go to a note, and remove one", async () => {
+    const sent = [];
+    let list = [1, 2].map((noteId) => ({ noteId, url: "https://a/", description: "note", html: "" }));
+    stub(chrome.runtime, "sendMessage", (message) => {
+      sent.push(message);
+      if (message.handler === "removeNote") {
+        list = list.filter(({ noteId }) => noteId !== message.id);
+      }
+      return Promise.resolve(message.handler === "filterCompletions" ? list : null);
+    });
+    await vomnibarPage.activate({ completer: "notes", selectFirst: true });
+    assert.isTrue(ui.canRemoveSelected());
+    await ui.removeSelected();
+    assert.equal("2", ui.completions.map(({ noteId }) => noteId).join());
+    ui.openCompletion(ui.completions[0], true);
+    const { handler, id, openInNewTab } = sent.at(-1);
+    assert.equal("goToNote,2,true", [handler, id, openInNewTab].join());
+  });
+
   should("show what's in the selected entry, and ask a site only on Ctrl+O", async () => {
     const asked = [];
     const texts = { 1: "x\n".repeat(300) + "You can <b> cancel.", 2: "" };

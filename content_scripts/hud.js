@@ -29,6 +29,7 @@ const HUD = {
       clipboardResult: this.clipboardResult,
       pasteResponse: this.pasteResponse,
       showClipboardUnavailableMessage: this.showClipboardUnavailableMessage,
+      textEntered: this.textEntered,
     };
     const handler = handlers[data.name];
     if (handler) {
@@ -102,6 +103,37 @@ const HUD = {
       this.tween.fade(1.0, 150);
     })();
     return this.findModeShown;
+  },
+
+  // Has the user type a line of text into the HUD, where the page can't see it. Returns the text, or
+  // null if the user gives up.
+  async askForText(prompt, text) {
+    const mode = new Mode();
+    const result = new Promise((resolve) => {
+      this.onTextEntered = resolve;
+      mode.init({
+        name: "ask-for-text",
+        indicator: false,
+        singleton: "ask-for-text",
+        exitOnEscape: true,
+        exitOnClick: true,
+        suppressAllKeyboardEvents: true,
+      });
+      mode.onExit(() => resolve(null));
+    });
+    await DomUtils.documentComplete();
+    await this.init();
+    await this.hudUI.show({ name: "askForText", prompt, text });
+    this.tween.fade(1.0, 150);
+    const entered = await result;
+    globalThis.focus();
+    mode.exit();
+    return entered;
+  },
+
+  textEntered({ text }) {
+    this.onTextEntered?.(text);
+    this.onTextEntered = null;
   },
 
   // Passes the HUD text which the user typed into the page before find mode's input had the

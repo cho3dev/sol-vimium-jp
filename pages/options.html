@@ -193,6 +193,24 @@ b: http://b.com/?q=%s description
         <div class="example" data-i18n="options_jumpToSelect_help">In visual mode, <tt>s</tt> extends the selection to the text you type.</div>
 
         <label class="boolean-label">
+          <input name="paceReading" type="checkbox" />
+          <span data-i18n="options_paceReading">Light up each phrase in turn with <tt>gr</tt>, to read faster</span>
+        </label>
+        <div class="example" data-i18n="options_paceReading_help"><tt>Space</tt> pauses, <tt>+</tt> and <tt>-</tt> change the speed, and <tt>w</tt> and <tt>b</tt> move by phrase.</div>
+
+        <label class="boolean-label">
+          <input name="notes" type="checkbox" />
+          <span data-i18n="options_notes">Put notes on paragraphs with <tt>gm</tt></span>
+        </label>
+        <div class="example" data-i18n="options_notes_help">They show up again the next time you open the page, and <tt>gM</tt> lists them all. They're kept on this computer only.</div>
+
+        <label class="boolean-label">
+          <input name="translateSelection" type="checkbox" />
+          <span data-i18n="options_translateSelection">Translate the selected text with <tt>t</tt> in visual mode</span>
+        </label>
+        <div class="example" data-i18n="options_translateSelection_help">Chrome translates it on this computer (Chrome 138 or later). The first time, Chrome fetches the language data.</div>
+
+        <label class="boolean-label">
           <input name="peekLink" type="checkbox" />
           <span data-i18n="options_peekLink">Look into the page of a link with <tt>gp</tt></span>
         </label>

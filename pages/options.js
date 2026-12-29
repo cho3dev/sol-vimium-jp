@@ -46,6 +46,8 @@ const options = {
   previousPatterns: "string",
   regexFindMode: "boolean",
   repeatWithDot: "boolean",
+  notes: "boolean",
+  paceReading: "boolean",
   peekLink: "boolean",
   resumeList: "boolean",
   scrollStepSize: "number",
@@ -54,6 +56,7 @@ const options = {
   settingsVersion: "string", // This is a hidden field.
   smoothScroll: "boolean",
   tabTextSearch: "boolean",
+  translateSelection: "boolean",
   userDefinedLinkHintCss: "string",
   waitForEnterForFilteredHints: "boolean",
   walkTabMatches: "boolean",

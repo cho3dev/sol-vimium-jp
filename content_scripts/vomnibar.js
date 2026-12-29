@@ -37,6 +37,13 @@ const Vomnibar = {
     this.open(sourceFrameId, { completer: "pages", selectFirst: true });
   },
 
+  // Lists the notes on all pages.
+  activateNotes(sourceFrameId) {
+    if (Settings.get("notes")) {
+      this.open(sourceFrameId, { completer: "notes", selectFirst: true });
+    }
+  },
+
   // Searches the text of the open tabs.
   activateTabText(sourceFrameId) {
     if (Settings.get("tabTextSearch")) {
