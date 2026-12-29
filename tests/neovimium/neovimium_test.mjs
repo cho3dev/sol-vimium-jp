@@ -1,4 +1,4 @@
-// Tests for what this fork adds to Vimium. Run with: node --js-regexp-modifiers --test tests/migemium/
+// Tests for what this fork adds to Vimium. Run with: node --js-regexp-modifiers --test tests/neovimium/
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";

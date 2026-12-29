@@ -908,9 +908,9 @@ async function showUpgradeMessageIfNecessary(onInstalledDetails) {
     {
       type: "basic",
       iconUrl: chrome.runtime.getURL("icons/icon128.png"),
-      title: "Vimium Upgrade",
+      title: "Neovimium Upgrade",
       message:
-        `Vimium has been upgraded to version ${currentVersion}. Click here for more information.`,
+        `Neovimium has been upgraded to version ${currentVersion}. Click here for more information.`,
       isClickable: true,
     },
   );
