@@ -1,6 +1,7 @@
 // Utilities which help us compute a relevancy score for a given item.
 
 import * as migemo from "../migemo.js";
+import * as meanings from "../meanings.js";
 
 // Whether the given things (usually URLs or titles) match any one of the query terms.
 // This is used to prune out irrelevant suggestions before we try to rank them, and for
@@ -19,6 +20,17 @@ export function matches(queryTerms, ...things) {
     }
   }
   return true;
+}
+
+// Whether the given things only match the query because of other words with the same meaning.
+export function matchesOnlyByMeaning(queryTerms, ...things) {
+  if (!RegexpCache.useMeanings) {
+    return false;
+  }
+  const matchesAny = (regexp) => things.some((thing) => thing && regexp.test(thing));
+  return queryTerms.some((term) =>
+    !matchesAny(RegexpCache.getLiteral(term)) && matchesAny(RegexpCache.get(term))
+  );
 }
 
 // Weights used for scoring matches.
@@ -137,6 +149,7 @@ function normalizeDifference(a, b) {
 export const RegexpCache = {
   // Set by the completers from the user's settings.
   useMigemo: false,
+  useMeanings: false,
 
   init() {
     this.initialized = true;
@@ -158,6 +171,15 @@ export const RegexpCache = {
   //     a word)
   // TODO: `prefix` and `suffix` might be useful in richer word-relevancy scoring.
   get(string, prefix, suffix) {
+    return this.create(string, prefix, suffix, this.useMeanings);
+  },
+
+  // The same, but without other words with the same meaning.
+  getLiteral(string) {
+    return this.create(string, "", "", false);
+  },
+
+  create(string, prefix, suffix, useMeanings) {
     if (prefix == null) {
       prefix = "";
     }
@@ -169,9 +191,14 @@ export const RegexpCache = {
     }
     // Search for the Japanese which `string` could stand for too. Leave word boundaries alone, since
     // they mean nothing in Japanese text, and leave short terms alone, since they'd match too much.
-    const useMigemo = this.useMigemo && string.length >= 3 && prefix !== "\\b" && suffix !== "\\b";
+    const isWholeText = prefix !== "\\b" && suffix !== "\\b";
+    const useMigemo = this.useMigemo && string.length >= 3 && isWholeText;
     let regexpString = (useMigemo ? migemo.pattern(string) : null) ??
       Utils.escapeRegexSpecialCharacters(string);
+    const related = useMeanings && isWholeText ? meanings.pattern(string) : null;
+    if (related) {
+      regexpString = `(?:${regexpString}|${related})`;
+    }
     // Avoid cost of constructing new strings if prefix/suffix are empty (which is expected to be a
     // common case).
     if (prefix) {

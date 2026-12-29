@@ -16,6 +16,7 @@ import * as completionSearch from "./search_wrapper.js";
 import * as userSearchEngines from "../user_search_engines.js";
 import * as ranking from "./ranking.js";
 import * as migemo from "../migemo.js";
+import * as meanings from "../meanings.js";
 import * as readPages from "../read_pages.js";
 import "../../lib/settings.js";
 import * as allCommands from "../all_commands.js";
@@ -47,6 +48,8 @@ export class Suggestion {
   // This controls whether this suggestion is a candidate for deduplication after simplifying
   // its URL.
   deDuplicate = true;
+  // Whether this only matches because of other words with the same meaning.
+  isRelated = false;
   // The tab represented by this suggestion. Populated by TabCompleter.
   tabId;
   // Whether this is a suggestion provided by a user's custom search engine.
@@ -797,9 +800,11 @@ export class Multi {
 
     await Settings.onLoaded();
     ranking.RegexpCache.useMigemo = Boolean(Settings.get("migemo"));
-    if (ranking.RegexpCache.useMigemo) {
-      await migemo.load();
-    }
+    ranking.RegexpCache.useMeanings = Boolean(Settings.get("meanings"));
+    await Promise.all([
+      ranking.RegexpCache.useMigemo && migemo.load(),
+      ranking.RegexpCache.useMeanings && meanings.load(),
+    ]);
     ranking.RegexpCache.clear();
 
     const promises = completers.map((c) => c.filter(request));
@@ -812,8 +817,12 @@ export class Multi {
   postProcessSuggestions(request, queryTerms, suggestions) {
     for (const s of suggestions) {
       s.computeRelevancy(queryTerms);
+      // Pages the user has read are ranked by their text, which isn't here.
+      s.isRelated = s.description !== "read" &&
+        ranking.matchesOnlyByMeaning(queryTerms, s.url, s.title);
     }
-    suggestions.sort((a, b) => b.relevancy - a.relevancy);
+    // Words with the same meaning come after all of the matches for the text itself.
+    suggestions.sort((a, b) => (a.isRelated - b.isRelated) || (b.relevancy - a.relevancy));
 
     const seenUrls = new Set();
     const dedupedSuggestions = [];

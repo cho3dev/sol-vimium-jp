@@ -212,12 +212,34 @@ test("タブ検索: ローマ字で日本語のタブが見つかり、一致し
   const bgUtils = await import(path.join(root, "background_scripts/bg_utils.js"));
   bgUtils.tabRecency?.init && (bgUtils.tabRecency.recencyScore = () => 0.5);
   const old = globalThis.fetch;
-  globalThis.fetch = async () => ({ arrayBuffer: async () => dict.buffer.slice(dict.byteOffset, dict.byteOffset + dict.byteLength) });
+  globalThis.fetch = async () => ({ arrayBuffer: async () => dict.buffer.slice(dict.byteOffset, dict.byteOffset + dict.byteLength), text: async () => read("resources/synonyms.txt") });
   try {
     const multi = new completers.Multi([new completers.Tab()]);
     const found = await multi.filter({ query: "kaigi", queryTerms: ["kaigi"] });
     assert.deepEqual(found.map((s) => s.tabId), [1]);
     assert.match(found[0].html, /第3四半期の<span class='match'>会議<\/span>資料/);
+    // Words with the same meaning come after the others, even in newer tabs.
+    const query = async (q) => (await multi.filter({ query: q, queryTerms: q.split(" ") })).map((s) => s.title);
+    const oldQuery = globalThis.chrome.tabs.query;
+    globalThis.chrome.tabs.query = async () => ["ノートPCの選び方", "パソコン教室", "PCR検査", "Delete your account", "天気"]
+      .map((title, id) => ({ id, title, url: `https://t.example/${id}` }));
+    assert.deepEqual(await query("pasokon"), ["パソコン教室", "ノートPCの選び方"]);
+    assert.deepEqual(await query("sakujo"), ["Delete your account"]);
+    assert.deepEqual(await query("pasokon kyoushitsu"), ["パソコン教室"]);
+    assert.match((await multi.filter({ query: "sakujo", queryTerms: ["sakujo"] }))[0].html, /<span class='match'>Delete<\/span>/);
+    await Settings.onLoaded();
+    const settings = Settings._settings.meanings;
+    Settings._settings.meanings = false;
+    assert.deepEqual(await query("pasokon"), ["パソコン教室"]);
+    Settings._settings.meanings = settings;
+    globalThis.chrome.tabs.query = oldQuery;
+    // 20,000 history entries, as many as Vimium keeps.
+    const ranking = await import(path.join(root, "background_scripts/completion/ranking.js"));
+    ranking.RegexpCache.useMeanings = true; ranking.RegexpCache.clear();
+    const start = performance.now();
+    for (let i = 0; i < 20000; i++) ranking.matches(["kakaku"], `https://www.example.com/articles/2026/12/${i}/index.html?ref=top`, `今日の話題 ${i} | 検索と会議のまとめサイト`);
+    console.log(`履歴2万件の検索: ${Math.round(performance.now() - start)}ms`);
+    assert.ok(performance.now() - start < 500);
   } finally { globalThis.fetch = old; }
 });
 
