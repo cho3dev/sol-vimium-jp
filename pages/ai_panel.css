@@ -1,0 +1,18 @@
+:root { font: 14px/1.6 system-ui, sans-serif; --line: light-dark(#d5d5d5, #4a4a4a);
+  --muted: light-dark(#555, #b5b5b5); --mark: light-dark(#ffe08a, #6b5200); }
+body { margin: 12px; }
+input { box-sizing: border-box; width: 100%; padding: 8px; border: 1px solid var(--line);
+  border-radius: 6px; font: inherit; }
+button { padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; font: inherit;
+  cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 2px solid #3b82f6; outline-offset: 1px; }
+.buttons { display: flex; gap: 8px; margin-top: 8px; }
+#status, #note, #settings-help { color: var(--muted); font-size: 13px; }
+#status:empty, #note:empty { display: none; }
+#answer { white-space: pre-wrap; overflow-wrap: anywhere; margin: 12px 0; }
+#refs { list-style: none; padding: 0; margin: 0; }
+#refs button { display: block; width: 100%; margin-bottom: 6px; text-align: left;
+  overflow-wrap: anywhere; }
+#refs button.active { background: var(--mark); }
+details { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 8px; }
+label { display: block; margin: 8px 0; }

@@ -1,5 +1,7 @@
 // Utilities which help us compute a relevancy score for a given item.
 
+import * as migemo from "../migemo.js";
+
 // Whether the given things (usually URLs or titles) match any one of the query terms.
 // This is used to prune out irrelevant suggestions before we try to rank them, and for
 // calculating word relevancy. Every term must match at least one thing.
@@ -133,6 +135,9 @@ function normalizeDifference(a, b) {
 // We cache regexps because we use them frequently when comparing a query to history entries and
 // bookmarks, and we don't want to create fresh objects for every comparison.
 export const RegexpCache = {
+  // Set by the completers from the user's settings.
+  useMigemo: false,
+
   init() {
     this.initialized = true;
     this.clear();
@@ -162,7 +167,11 @@ export const RegexpCache = {
     if (!this.initialized) {
       this.init();
     }
-    let regexpString = Utils.escapeRegexSpecialCharacters(string);
+    // Search for the Japanese which `string` could stand for too. Leave word boundaries alone, since
+    // they mean nothing in Japanese text, and leave short terms alone, since they'd match too much.
+    const useMigemo = this.useMigemo && string.length >= 3 && prefix !== "\\b" && suffix !== "\\b";
+    let regexpString = (useMigemo ? migemo.pattern(string) : null) ??
+      Utils.escapeRegexSpecialCharacters(string);
     // Avoid cost of constructing new strings if prefix/suffix are empty (which is expected to be a
     // common case).
     if (prefix) {

@@ -203,6 +203,20 @@ const FOCUS_LINK = {
   },
 };
 
+// These two always filter the links by their text, whatever the filterLinkHints setting is.
+const OPEN_BY_TEXT = Object.assign({}, OPEN_IN_CURRENT_TAB, {
+  name: "open-by-text",
+  indicator: "Type the link's text (romaji works for Japanese)",
+  filterByText: true,
+});
+const OPEN_BY_TEXT_IN_NEW_TAB = Object.assign({}, OPEN_IN_NEW_BG_TAB, {
+  name: "open-by-text-in-new-tab",
+  indicator: "Type the link's text to open it in a new tab (romaji works for Japanese)",
+  filterByText: true,
+});
+
+const filtersByText = (mode) => Boolean(mode?.filterByText || Settings.get("filterLinkHints"));
+
 const availableModes = [
   OPEN_IN_CURRENT_TAB,
   OPEN_IN_NEW_BG_TAB,
@@ -214,6 +228,8 @@ const availableModes = [
   COPY_LINK_TEXT,
   HOVER_LINK,
   FOCUS_LINK,
+  OPEN_BY_TEXT,
+  OPEN_BY_TEXT_IN_NEW_TAB,
 ];
 
 const HintCoordinator = {
@@ -292,7 +308,10 @@ const HintCoordinator = {
     if (requestedByHelpDialog && !globalThis.isVimiumHelpDialog) {
       this.localHints = [];
     } else {
-      this.localHints = LocalHints.getLocalHints(requireHref);
+      this.localHints = LocalHints.getLocalHints(
+        requireHref,
+        filtersByText(availableModes[modeIndex]),
+      );
     }
     this.localHintDescriptors = this.localHints.map(({ linkText }, localIndex) => (
       new HintDescriptor({
@@ -328,7 +347,7 @@ const HintCoordinator = {
     }
     this.linkHintsMode = new LinkHintsMode(hintDescriptors, availableModes[modeIndex]);
     // Replay keydown events which we missed (but for filtered hints only).
-    if (Settings.get("filterLinkHints" && this.cacheAllKeydownEvents)) {
+    if (filtersByText(availableModes[modeIndex]) && this.cacheAllKeydownEvents) {
       this.cacheAllKeydownEvents.replayKeydownEvents();
     }
     this.cacheAllKeydownEvents = null;
@@ -414,6 +433,12 @@ const LinkHints = {
   activateModeToCopyLinkUrl(count) {
     this.activateMode(count, { mode: COPY_LINK_URL });
   },
+  activateModeByText(count) {
+    this.activateMode(count, { mode: OPEN_BY_TEXT });
+  },
+  activateModeByTextInNewTab(count) {
+    this.activateMode(count, { mode: OPEN_BY_TEXT_IN_NEW_TAB });
+  },
   activateModeWithQueue() {
     this.activateMode(1, { mode: OPEN_WITH_QUEUE });
   },
@@ -459,7 +484,7 @@ class LinkHintsMode {
     // stable.
     this.stableSortCount = 0;
     this.hintMarkers = hintDescriptors.map((desc) => this.createMarkerFor(desc));
-    this.markerMatcher = Settings.get("filterLinkHints") ? new FilterHints() : new AlphabetHints();
+    this.markerMatcher = filtersByText(mode) ? new FilterHints() : new AlphabetHints();
     this.markerMatcher.fillInMarkers(this.hintMarkers);
 
     this.hintMode = new Mode();
@@ -604,7 +629,7 @@ class LinkHintsMode {
 
     // NOTE(smblott) The modifier behaviour here applies only to alphabet hints.
     if (
-      ["Control", "Shift"].includes(event.key) && !Settings.get("filterLinkHints") &&
+      ["Control", "Shift"].includes(event.key) && !filtersByText(this.mode) &&
       [OPEN_IN_CURRENT_TAB, OPEN_WITH_QUEUE, OPEN_IN_NEW_BG_TAB, OPEN_IN_NEW_FG_TAB].includes(
         this.mode,
       )
@@ -660,7 +685,7 @@ class LinkHintsMode {
       HintCoordinator.sendMessage("rotateHints");
     } else {
       if (!event.repeat) {
-        let keyChar = Settings.get("filterLinkHints")
+        let keyChar = filtersByText(this.mode)
           ? KeyboardUtils.getKeyChar(event)
           : KeyboardUtils.getKeyChar(event).toLowerCase();
         if (keyChar) {
@@ -696,8 +721,10 @@ class LinkHintsMode {
     });
   }
 
-  updateKeyState({ hintKeystrokeQueue, linkTextKeystrokeQueue, tabCount }) {
+  updateKeyState({ hintKeystrokeQueue, linkTextKeystrokeQueue, tabCount, migemoPatterns }) {
     Object.assign(this.markerMatcher, { hintKeystrokeQueue, linkTextKeystrokeQueue });
+    // The background page adds these, so that every frame filters its links in the same way.
+    this.markerMatcher.migemoPatterns = migemoPatterns ?? {};
 
     const { linksMatched, userMightOverType } = this.markerMatcher.getMatchingHints(
       this.hintMarkers,
@@ -1014,6 +1041,8 @@ class FilterHints {
     this.hintKeystrokeQueue = [];
     this.linkTextKeystrokeQueue = [];
     this.activeHintMarker = null;
+    // { word: pattern } for the typed words which are romaji.
+    this.migemoPatterns = {};
     // The regexp for splitting typed text and link texts. We split on sequences of non-word
     // characters and link-hint numbers.
     this.splitRegexp = new RegExp(
@@ -1145,6 +1174,9 @@ class FilterHints {
   // the start of a word, and a considerably higher score still for matches which are whole words.
   scoreLinkHint(linkSearchString) {
     const searchWords = linkSearchString.trim().toLowerCase().split(this.splitRegexp);
+    const migemoRegexps = searchWords.map((word) =>
+      this.migemoPatterns[word] ? new RegExp(this.migemoPatterns[word], "i") : null
+    );
     return (linkMarker) => {
       if (!(searchWords.length > 0)) {
         return 0;
@@ -1160,7 +1192,7 @@ class FilterHints {
 
       const linkWords = linkMarker.linkWords;
 
-      const searchWordScores = searchWords.map((searchWord) => {
+      const searchWordScores = searchWords.map((searchWord, searchWordIndex) => {
         const linkWordScores = linkWords.map((linkWord, idx) => {
           const position = linkWord.indexOf(searchWord);
           if (position < 0) {
@@ -1182,7 +1214,12 @@ class FilterHints {
           }
         }); // 0 < position; other match.
 
-        return Math.max(...linkWordScores);
+        // Japanese text has no word boundaries, so match against the whole text. A match at its
+        // start scores as high as one at the start of an English link's first word.
+        const position = linkMarker.linkText.search(migemoRegexps[searchWordIndex] ?? /$^/);
+        const migemoScore = position < 0 ? 0 : (position === 0 ? 6 : 2);
+
+        return Math.max(0, migemoScore, ...linkWordScores);
       });
 
       if (searchWordScores.includes(0)) {
@@ -1490,7 +1527,7 @@ const LocalHints = {
   // rects for the whole element.
   // - requireHref: true if the hintable element must have an href, because an href is required for
   //   commands like "LinkHints.activateModeToCopyLinkUrl".
-  getLocalHints(requireHref) {
+  getLocalHints(requireHref, withText) {
     // We need documentElement to be ready in order to find links.
     if (!document.documentElement) {
       return [];
@@ -1614,7 +1651,7 @@ const LocalHints = {
       hint.rect.left += left;
     }
 
-    if (Settings.get("filterLinkHints")) {
+    if (withText ?? Settings.get("filterLinkHints")) {
       for (const hint of nonOverlappingHints) {
         Object.assign(hint, this.generateLinkText(hint));
       }

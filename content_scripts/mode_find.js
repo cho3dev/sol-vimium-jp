@@ -192,8 +192,10 @@ class FindMode extends Mode {
     this.query.isRegex = Settings.get("regexFindMode");
     // As in Vim, \c ignores case and \C matches it, overriding smartcase.
     let ignoreCase;
+    // \M searches for the text exactly as typed, without treating it as romaji.
+    let useMigemo = true;
     this.query.parsedQuery = this.query.rawQuery.replace(
-      /(\\{1,2})([rRcC]?)/g,
+      /(\\{1,2})([rRcCmM]?)/g,
       (match, slashes, flag) => {
         if ((flag === "") || (slashes.length !== 1)) {
           return match;
@@ -212,6 +214,12 @@ class FindMode extends Mode {
           case "C":
             ignoreCase = false;
             break;
+          case "m":
+            useMigemo = true;
+            break;
+          case "M":
+            useMigemo = false;
+            break;
         }
         return "";
       },
@@ -222,7 +230,8 @@ class FindMode extends Mode {
 
     const regexPattern = this.query.isRegex
       ? this.query.parsedQuery
-      : Utils.escapeRegexSpecialCharacters(this.query.parsedQuery);
+      : (useMigemo ? MigemoClient.get(this.query.parsedQuery) : null) ??
+        Utils.escapeRegexSpecialCharacters(this.query.parsedQuery);
 
     // Find every match up front, so we can show the number of results.
     try {
@@ -805,5 +814,91 @@ function revealMatch(range, element) {
   }
 }
 
+// Text shown on the page, for the AI panel: one string per block, in document order.
+const PageText = {
+  maxLength: 60000,
+
+  // The page's menus and footers, which would crowd out the text the user is reading.
+  isBoilerplate(run) {
+    return run.pieces[0]?.node.parentElement?.closest(
+      "nav, footer, aside, [role=navigation], [role=contentinfo], [role=complementary]",
+    ) != null;
+  },
+
+  runs() {
+    return getTextRuns().filter((run) => run.pieces.length > 0 && run.text.trim().length > 1);
+  },
+
+  read() {
+    const all = this.runs();
+    const main = all.filter((run) => !this.isBoilerplate(run));
+    const length = (runs) => runs.reduce((sum, run) => sum + run.text.length, 0);
+    const paragraphs = [];
+    let total = 0;
+    let truncated = false;
+    for (const run of length(main) >= 200 ? main : all) {
+      const text = run.text.trim();
+      if (total + text.length > this.maxLength) {
+        truncated = true;
+        break;
+      }
+      total += text.length;
+      paragraphs.push(text);
+    }
+    return { title: document.title, url: location.href, paragraphs, truncated };
+  },
+
+  // Highlights the given paragraphs, and scrolls to the one at `active`. n and N then move between
+  // them, as they do between the matches of a search. Returns how many are still on the page.
+  reveal(texts, active) {
+    const byText = new Map();
+    for (const run of this.runs()) {
+      const text = run.text.trim();
+      if (!byText.has(text)) {
+        byText.set(text, run);
+      }
+    }
+    const found = texts.map((text) => byText.get(text));
+    const matches = [];
+    let activeMatchIndex = 0;
+    found.forEach((run, i) => {
+      if (!run) {
+        return;
+      }
+      const start = run.text.length - run.text.trimStart().length;
+      const end = run.text.trimEnd().length;
+      const startPiece = findPiece(run.pieces, start, false);
+      const endPiece = findPiece(run.pieces, end, true);
+      if (i === active) {
+        activeMatchIndex = matches.length;
+      }
+      matches.push({
+        text: run.text.slice(start, end),
+        startNode: startPiece.node,
+        startOffset: nodeOffset(startPiece, start, false),
+        endNode: endPiece.node,
+        endOffset: nodeOffset(endPiece, end, true),
+      });
+    });
+    if (matches.length === 0 || !found[active]) {
+      return 0;
+    }
+    Marks.setPreviousPosition();
+    FindMode.query = {
+      // n and N search again if this differs from the last search, so say that it doesn't.
+      rawQuery: FindModeHistory.getQuery(),
+      parsedQuery: "",
+      ignoreCase: true,
+      backwards: false,
+      matches,
+      activeMatchIndex,
+      matchCount: matches.length,
+    };
+    FindMode.query.hasResults = FindMode.execute(FindMode.getActiveMatchText());
+    return matches.length;
+  },
+};
+
+globalThis.PageText = PageText;
 globalThis.PostFindMode = PostFindMode;
 globalThis.FindMode = FindMode;

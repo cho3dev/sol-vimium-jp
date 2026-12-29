@@ -113,7 +113,21 @@ const HUD = {
     this.findMode?.onInputFocused();
   },
 
+  // The search for the latest text typed into find mode. Finding out which Japanese the text could
+  // stand for takes a message to the background page, so a search may finish after the next one
+  // starts; only the latest one counts.
   search(data) {
+    this.latestSearch = data;
+    return this.pendingSearch = (async () => {
+      const findMode = this.findMode;
+      await MigemoClient.prepare(data.query);
+      if (this.latestSearch === data && this.findMode === findMode && findMode.modeIsActive) {
+        this.runSearch(data);
+      }
+    })();
+  },
+
+  runSearch(data) {
     // NOTE(mrmr1993): On Firefox, window.find moves the window focus away from the HUD. We use
     // postFindFocus to put it back, so the user can continue typing.
     this.findMode.findInPlace(data.query, {
@@ -154,7 +168,12 @@ const HUD = {
   },
 
   // These parameters describe the reason find mode is exiting, and come from the HUD UI component.
-  hideFindMode({ exitEventIsEnter, exitEventIsEscape }) {
+  async hideFindMode({ exitEventIsEnter, exitEventIsEscape }) {
+    // Enter can arrive before the search for the last letter typed has finished.
+    await this.pendingSearch;
+    if (!this.findMode.modeIsActive) {
+      return;
+    }
     let postExit;
     this.findMode.checkReturnToViewPort();
 

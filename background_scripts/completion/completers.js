@@ -15,6 +15,8 @@ import * as bgUtils from "./../bg_utils.js";
 import * as completionSearch from "./search_wrapper.js";
 import * as userSearchEngines from "../user_search_engines.js";
 import * as ranking from "./ranking.js";
+import * as migemo from "../migemo.js";
+import "../../lib/settings.js";
 import * as allCommands from "../all_commands.js";
 import * as commands from "../commands.js";
 
@@ -776,6 +778,11 @@ export class Multi {
       ? [searchEngineCompleter]
       : this.completers.filter((c) => c != searchEngineCompleter);
 
+    await Settings.onLoaded();
+    ranking.RegexpCache.useMigemo = Boolean(Settings.get("migemo"));
+    if (ranking.RegexpCache.useMigemo) {
+      await migemo.load();
+    }
     ranking.RegexpCache.clear();
 
     const promises = completers.map((c) => c.filter(request));

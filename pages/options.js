@@ -10,6 +10,7 @@ const options = {
   hideUpdateNotifications: "boolean",
   ignoreKeyboardLayout: "boolean",
   keyMappings: "string",
+  migemo: "boolean",
   linkHintCharacters: "string",
   linkHintNumbers: "string",
   newTabCustomUrl: "string",

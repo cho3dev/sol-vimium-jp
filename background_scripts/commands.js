@@ -448,6 +448,12 @@ const defaultKeyMappings = {
   "F": "LinkHints.activateModeToOpenInNewTab",
   "<a-f>": "LinkHints.activateModeWithQueue",
   "yf": "LinkHints.activateModeToCopyLinkUrl",
+  "s": "LinkHints.activateModeByText",
+  "S": "LinkHints.activateModeByTextInNewTab",
+
+  // AI
+  "aa": "AI.ask",
+  "as": "AI.summarize",
 
   // Using find
   "/": "enterFindMode",

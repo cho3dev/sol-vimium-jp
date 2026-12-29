@@ -239,13 +239,15 @@ const NormalModeCommands = {
   },
 
   // Find.
-  performFind(count) {
+  async performFind(count) {
+    await MigemoClient.prepare(FindModeHistory.getQuery());
     for (let i = 0, end = count; i < end; i++) {
       FindMode.findNext(false);
     }
   },
 
-  performBackwardsFind(count) {
+  async performBackwardsFind(count) {
+    await MigemoClient.prepare(FindModeHistory.getQuery());
     for (let i = 0, end = count; i < end; i++) {
       FindMode.findNext(true);
     }
@@ -374,10 +376,17 @@ const NormalModeCommands = {
   "LinkHints.activateModeToOpenInNewTab": LinkHints.activateModeToOpenInNewTab.bind(LinkHints),
   "LinkHints.activateModeToOpenInNewForegroundTab": LinkHints.activateModeToOpenInNewForegroundTab
     .bind(LinkHints),
+  "LinkHints.activateModeByText": LinkHints.activateModeByText.bind(LinkHints),
+  "LinkHints.activateModeByTextInNewTab": LinkHints.activateModeByTextInNewTab.bind(LinkHints),
   "LinkHints.activateModeWithQueue": LinkHints.activateModeWithQueue.bind(LinkHints),
   "LinkHints.activateModeToOpenIncognito": LinkHints.activateModeToOpenIncognito.bind(LinkHints),
   "LinkHints.activateModeToDownloadLink": LinkHints.activateModeToDownloadLink.bind(LinkHints),
   "LinkHints.activateModeToCopyLinkUrl": LinkHints.activateModeToCopyLinkUrl.bind(LinkHints),
+
+  // The background page must open the panel while the key press still counts as a user gesture, so
+  // these send their message at once.
+  "AI.ask": () => chrome.runtime.sendMessage({ handler: "openAiPanel", task: "ask" }),
+  "AI.summarize": () => chrome.runtime.sendMessage({ handler: "openAiPanel", task: "summarize" }),
 
   "Vomnibar.activate": Vomnibar.activate.bind(Vomnibar),
   "Vomnibar.activateInNewTab": Vomnibar.activateInNewTab.bind(Vomnibar),

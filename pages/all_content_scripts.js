@@ -11,6 +11,7 @@ import "../lib/rect.js";
 import "../lib/handler_stack.js";
 import "../lib/settings.js";
 import "../lib/find_mode_history.js";
+import "../lib/migemo_client.js";
 
 import "../content_scripts/mode.js";
 import "../content_scripts/ui_component.js";

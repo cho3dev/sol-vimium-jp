@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8">
+    <meta name="color-scheme" content="light dark">
+    <title>Migemium AI</title>
+    <link rel="stylesheet" href="ai_panel.css">
+    <script src="ai_panel.js" type="module"></script>
+  </head>
+  <body>
+    <form id="ask">
+      <input id="question" type="text" autocomplete="off" maxlength="300">
+      <div class="buttons">
+        <button id="submit" type="submit"></button>
+        <button id="summarize" type="button"></button>
+      </div>
+    </form>
+    <p id="status" role="status"></p>
+    <button id="download" type="button" hidden></button>
+    <div id="answer" aria-live="polite"></div>
+    <ol id="refs"></ol>
+    <p id="note"></p>
+    <details>
+      <summary id="settings-title"></summary>
+      <form id="settings">
+        <p id="settings-help"></p>
+        <label><span id="url-label"></span>
+          <input id="url" type="text" placeholder="http://localhost:11434/v1"></label>
+        <label><span id="model-label"></span>
+          <input id="model" type="text"></label>
+        <button id="save" type="submit"></button>
+        <span id="settings-status" role="status"></span>
+      </form>
+    </details>
+  </body>
+</html>

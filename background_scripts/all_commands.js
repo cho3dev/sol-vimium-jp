@@ -197,6 +197,18 @@ const list = [
   },
 
   {
+    name: "LinkHints.activateModeByText",
+    desc: "Open a link by typing its text (romaji finds Japanese)",
+    group: "navigation",
+  },
+
+  {
+    name: "LinkHints.activateModeByTextInNewTab",
+    desc: "Open a link in a new tab by typing its text",
+    group: "navigation",
+  },
+
+  {
     name: "LinkHints.activateModeToOpenInNewTab",
     desc: "Open a link in a new tab",
     group: "navigation",
@@ -632,6 +644,20 @@ const list = [
   //
   // Misc
   //
+
+  {
+    name: "AI.ask",
+    desc: "Ask about the page, and jump to where the answer is",
+    group: "misc",
+    noRepeat: true,
+  },
+
+  {
+    name: "AI.summarize",
+    desc: "Summarize the page with on-device AI",
+    group: "misc",
+    noRepeat: true,
+  },
 
   {
     name: "toggleViewSource",

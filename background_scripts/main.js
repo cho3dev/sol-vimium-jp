@@ -20,6 +20,27 @@ import * as completers from "./completion/completers.js";
 // conversion.
 
 import * as TabOperations from "./tab_operations.js";
+import * as migemo from "./migemo.js";
+
+// Opens the AI panel. This has its own listener, since chrome.sidePanel.open() fails unless it's
+// called while the message from the user's key press is being handled, before anything is awaited.
+chrome.runtime.onMessage.addListener((request, sender) => {
+  if (request.handler !== "openAiPanel" || !sender.tab) {
+    return false;
+  }
+  chrome.sidePanel.open({ tabId: sender.tab.id }).catch((error) => {
+    console.error("Could not open the AI panel", error);
+  });
+  chrome.storage.session.set({
+    aiRequest: {
+      task: request.task,
+      tabId: sender.tab.id,
+      windowId: sender.tab.windowId,
+      id: crypto.randomUUID(), // So that asking for the same thing twice counts as a change.
+    },
+  });
+  return false;
+});
 
 // Allow Vimium's content scripts to access chrome.storage.session. Otherwise,
 // chrome.storage.session will be null in content scripts.
@@ -666,7 +687,18 @@ const sendRequestHandlers = {
     const options = request.frameId != null ? { frameId: request.frameId } : {};
     chrome.tabs.sendMessage(sender.tab.id, newRequest, options);
   },
-  broadcastLinkHintsMessage(request, sender) {
+  async broadcastLinkHintsMessage(request, sender) {
+    // Every message waits here, not only those which need the dictionary, so that Enter can't overtake
+    // the letters typed before it while the dictionary loads.
+    if (Settings.get("migemo")) {
+      await migemo.load();
+    }
+    if (request.messageType === "updateKeyState" && Settings.get("migemo")) {
+      const words = (request.linkTextKeystrokeQueue ?? []).join("").trim().split(/[\s\d]+/);
+      request.migemoPatterns = Object.fromEntries(
+        words.map((word) => [word, migemo.pattern(word)]).filter(([_, pattern]) => pattern),
+      );
+    }
     HintCoordinator.broadcastLinkHintsMessage(request, sender);
   },
   prepareToActivateLinkHintsMode(request, sender) {
@@ -723,6 +755,11 @@ const sendRequestHandlers = {
     }, enabledState);
 
     return response;
+  },
+
+  async getMigemoPattern({ text }) {
+    await migemo.load();
+    return migemo.pattern(text);
   },
 
   async getBrowserInfo() {
