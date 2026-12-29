@@ -176,6 +176,27 @@ test("設定画面: 記録の削除は裏側に任せる（裏側の控えも消
   assert.ok(read("background_scripts/main.js").includes("clearReadPages: () => readPages.clear()"));
 });
 
+test("設定: 意味の検索は、機能ごとに切れて、初めは全部オン", async () => {
+  const names = ["meaningsInFindMode", "meaningsInLinkHints", "meaningsInVomnibar", "meaningsInReadPages"];
+  const users = ["lib/migemo_client.js", "background_scripts/main.js", "background_scripts/completion/completers.js", "background_scripts/read_pages.js"];
+  const { w } = openPage("<p>x</p>");
+  names.forEach((name, i) => {
+    assert.equal(w.Settings.defaultOptions[name], true);
+    assert.ok(read("pages/options.html").includes(`name="${name}"`) && read("pages/options.js").includes(`${name}: "boolean"`), name);
+    assert.ok(read(users[i]).includes(`"${name}"`), name);
+  });
+  assert.ok(![...users, "lib/settings.js"].some((f) => /["']meanings["']|\bmeanings: /.test(read(f))));
+  // Each switch leaves the other features alone.
+  const q = "削除";
+  const html = "<main><p>You can delete your data.</p></main>";
+  for (const name of names) {
+    const { w, sent } = openPage(html, { settings: { [name]: false } });
+    new w.FindMode();
+    await w.HUD.search({ query: q });
+    assert.equal(sent.filter((m) => m.name === "updateMatchesCount").at(-1).relatedCount, name === "meaningsInFindMode" ? 0 : 1, name);
+  }
+});
+
 test("公開前の点検: 部品がそろい、外からコードを読まない", () => {
   const m = JSON.parse(read("manifest.json"));
   const files = [m.background.service_worker, m.options_ui.page, m.action.default_popup,
@@ -228,10 +249,10 @@ test("タブ検索: ローマ字で日本語のタブが見つかり、一致し
     assert.deepEqual(await query("pasokon kyoushitsu"), ["パソコン教室"]);
     assert.match((await multi.filter({ query: "sakujo", queryTerms: ["sakujo"] }))[0].html, /<span class='match'>Delete<\/span>/);
     await Settings.onLoaded();
-    const settings = Settings._settings.meanings;
-    Settings._settings.meanings = false;
+    const settings = Settings._settings.meaningsInVomnibar;
+    Settings._settings.meaningsInVomnibar = false;
     assert.deepEqual(await query("pasokon"), ["パソコン教室"]);
-    Settings._settings.meanings = settings;
+    Settings._settings.meaningsInVomnibar = settings;
     globalThis.chrome.tabs.query = oldQuery;
     // 20,000 history entries, as many as Vimium keeps.
     const ranking = await import(path.join(root, "background_scripts/completion/ranking.js"));
@@ -285,7 +306,7 @@ test("意味の検索: 文字どおりの一致を先に回り、そのあと意
 
 test("意味の検索: 英語だけのページを日本語で探せて、設定で止められる", async () => {
   const html = "<main><p>You can delete your data within 30 days.</p></main>";
-  for (const [settings, expected] of [[{}, 1], [{ meanings: false }, 0]]) {
+  for (const [settings, expected] of [[{}, 1], [{ meaningsInFindMode: false }, 0]]) {
     const { w, sent } = openPage(html, { settings });
     new w.FindMode();
     await w.HUD.search({ query: "削除" });
@@ -512,6 +533,9 @@ test("読んだページ: オフの間は何も残さず、オンにすると内
   assert.deepEqual(await urls("hare"), ["https://c.example/"]);
   assert.deepEqual(await urls("sonzaishinai"), []);
   assert.match((await readPages.search(["kaiyaku"]))[0].snippet, /解約はいつでも/);
+  Settings._settings.meaningsInReadPages = false;
+  assert.deepEqual(await urls("kaiyaku"), ["https://b.example/"]);
+  Settings._settings.meaningsInReadPages = true;
   await readPages.remove(["https://b.example/#top"]);
   assert.deepEqual(await urls("kaiyaku"), ["https://a.example/plan"]);
   await readPages.clear();

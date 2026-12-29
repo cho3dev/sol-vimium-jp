@@ -800,7 +800,10 @@ export class Multi {
 
     await Settings.onLoaded();
     ranking.RegexpCache.useMigemo = Boolean(Settings.get("migemo"));
-    ranking.RegexpCache.useMeanings = Boolean(Settings.get("meanings"));
+    const isReadPagesCompleter = this.completers.some((c) => c instanceof ReadPages);
+    ranking.RegexpCache.useMeanings = Boolean(
+      Settings.get(isReadPagesCompleter ? "meaningsInReadPages" : "meaningsInVomnibar"),
+    );
     await Promise.all([
       ranking.RegexpCache.useMigemo && migemo.load(),
       ranking.RegexpCache.useMeanings && meanings.load(),

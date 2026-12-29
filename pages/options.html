@@ -143,20 +143,32 @@ b: http://b.com/?q=%s description
           with <tt>\M</tt> to search for just the letters you type.
         </div>
 
-        <h2></h2>
+        <h2>Also search by meaning in</h2>
         <label class="boolean-label">
-          <input name="meanings" type="checkbox" />
-          Also search by meaning
+          <input name="meaningsInFindMode" type="checkbox" />
+          <span>Find mode (<tt>/</tt>)</span>
+        </label>
+        <label class="boolean-label">
+          <input name="meaningsInLinkHints" type="checkbox" />
+          <span>Opening links by text (<tt>s</tt> and <tt>S</tt>)</span>
+        </label>
+        <label class="boolean-label">
+          <input name="meaningsInVomnibar" type="checkbox" />
+          <span>Tabs, history and bookmarks (<tt>T</tt>, <tt>o</tt> and <tt>b</tt>)</span>
+        </label>
+        <label class="boolean-label">
+          <input name="meaningsInReadPages" type="checkbox" />
+          <span>Pages you've read (<tt>gh</tt>)</span>
         </label>
         <div class="example">
-          <tt>pasokon</tt> also finds "PC", and <tt>delete</tt> finds 削除. Words with the same meaning are shown in blue,
-          and come after the others.
+          <tt>pasokon</tt> also finds "PC", and <tt>delete</tt> finds 削除. These come after the
+          matches for the text itself. In find mode they are shown in blue.
         </div>
 
         <h2>Pages you've read</h2>
         <label class="boolean-label">
           <input id="remember-pages" type="checkbox" />
-          Keep the text of pages you read, so that <tt>gh</tt> can search it
+          <span>Keep the text of pages you read, so that <tt>gh</tt> can search it</span>
         </label>
         <div class="example">
           Pages you look at for 15 seconds or more are kept on this computer for 90 days, and aren't

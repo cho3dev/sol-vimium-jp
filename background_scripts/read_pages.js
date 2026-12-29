@@ -103,7 +103,7 @@ export async function search(queryTerms) {
   const terms = queryTerms.map((term) => {
     const literal = Utils.escapeRegexSpecialCharacters(term);
     const direct = Settings.get("migemo") && term.length >= 3 ? migemo.pattern(term) : null;
-    const related = Settings.get("meanings") ? meanings.pattern(term) : null;
+    const related = Settings.get("meaningsInReadPages") ? meanings.pattern(term) : null;
     return {
       direct: new RegExp(direct ?? literal, "i"),
       related: related && new RegExp(related, "i"),
