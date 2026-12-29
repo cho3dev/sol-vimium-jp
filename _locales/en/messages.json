@@ -398,5 +398,7 @@
   "jump_typed": {"message": "Go to: $1 ($2)"},
   "command_Vomnibar_activateCopies": {"message": "List what you've copied, to copy it again"},
   "command_enterVisualModeAtText": {"message": "Start selecting at the text you type"},
-  "command_toggleCurrentSection": {"message": "Show or hide the current section's heading at the top"}
+  "command_toggleCurrentSection": {"message": "Show or hide the current section's heading at the top"},
+  "options_japaneseWords": {"message": "In visual mode, move by word in Japanese too"},
+  "options_japaneseWords_help": {"message": "<tt>w</tt>, <tt>e</tt> and <tt>b</tt> move by word. <tt>W</tt>, <tt>E</tt> and <tt>B</tt> take in the particles after it."}
 }

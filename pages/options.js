@@ -12,6 +12,7 @@ const options = {
   hideHud: "boolean",
   hideUpdateNotifications: "boolean",
   ignoreKeyboardLayout: "boolean",
+  japaneseWords: "boolean",
   jumpToSelect: "boolean",
   keyMappings: "string",
   meaningsInCopies: "boolean",

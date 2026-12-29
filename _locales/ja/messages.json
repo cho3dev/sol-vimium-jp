@@ -398,5 +398,7 @@
   "jump_typed": {"message": "移る所: $1（$2件）"},
   "command_Vomnibar_activateCopies": {"message": "コピーの履歴の一覧"},
   "command_enterVisualModeAtText": {"message": "打った文字の所から選択を始める"},
-  "command_toggleCurrentSection": {"message": "いまの章の見出しを出す・消す"}
+  "command_toggleCurrentSection": {"message": "いまの章の見出しを出す・消す"},
+  "options_japaneseWords": {"message": "選択モードで、日本語も単語ごとに動く"},
+  "options_japaneseWords_help": {"message": "<tt>w</tt>、<tt>e</tt>、<tt>b</tt>は単語、<tt>W</tt>、<tt>E</tt>、<tt>B</tt>は助詞までのまとまりで動きます。"}
 }

@@ -93,7 +93,7 @@ function openPage(html, { settings = {}, respond, url = "https://example.com/" }
     .filter((f) => f !== "content_scripts/vimium_frontend.js");
   w.eval(files.map(read).join("\n;\n") + `
     ;globalThis.windowIsFocused = () => true; globalThis.frameId = 0;
-    Object.assign(globalThis, { FindMode, HUD, PageText, MigemoClient, Settings, FindModeHistory, FilterHints, NormalModeCommands, AlphabetHints, LinkHintsMode, LocalHints, LinkHints, Markdown, ReadPage, ChatText, HintCoordinator, OPEN_BY_TEXT, Headings, KeyGuide, KeyboardUtils, NormalMode, Vomnibar, Marks, FixedElements, CollectedText, MarkdownCopy, Sentences, JumpMode, CurrentSection, CopyHistory, VisualMode, Mode, COPY_BLOCK_AND_OPEN_CHAT });
+    Object.assign(globalThis, { FindMode, HUD, PageText, MigemoClient, Settings, FindModeHistory, FilterHints, NormalModeCommands, AlphabetHints, LinkHintsMode, LocalHints, LinkHints, Markdown, ReadPage, ChatText, HintCoordinator, OPEN_BY_TEXT, Headings, KeyGuide, KeyboardUtils, NormalMode, Vomnibar, Marks, FixedElements, CollectedText, MarkdownCopy, Sentences, JumpMode, JapaneseWords, CurrentSection, CopyHistory, VisualMode, Mode, COPY_BLOCK_AND_OPEN_CHAT });
     globalThis.isEnabledForUrl = true;
     Settings._settings = Object.assign({}, Settings.defaultOptions, ${JSON.stringify(settings)});
     FindModeHistory.rawQueryList = [];
@@ -1404,6 +1404,53 @@ test("コピーの履歴: Ctrl+Cで写した文章を残し、パスワード欄
   w.Settings._settings.copyHistory = false;
   await w.HUD.copyToClipboard("y");
   assert.equal(copied().length, 5);
+});
+
+test("日本語の単語と文節の区切り", () => {
+  const { w } = openPage("");
+  const cut = (text, byPhrase) => {
+    const parts = [];
+    for (let i = 0, end; (end = w.JapaneseWords.getEnd(text, i, byPhrase)) != null; i = end) parts.push(text.slice(i, end));
+    return parts.join("|");
+  };
+  assert.equal(cut("解約は更新日の7日前までに"), "解約|は|更新|日|の|7|日前|まで|に");
+  const phrases = ["解約は|更新日の|7日前までに|お申し出ください", "利用規約の|変更について", "インストールしてから", "Chromeを|再起動してください",
+    "東京都渋谷区で|開催される|AIカンファレンスに|参加しました", "提供することは|ありません", "お客様の|同意が|必要と|なる|場合が|あります", "2026年1月17日から|新しい|規約が|適用されます"];
+  assert.deepEqual(phrases.map((p) => cut(p.replaceAll("|", ""), true)), phrases);
+  // Going back stops at the same places.
+  for (const byPhrase of [false, true]) {
+    const text = "解約は更新日の7日前までにお申し出ください";
+    const parts = [];
+    for (let i = text.length, start; i > 0; i = start) parts.unshift(text.slice(start = w.JapaneseWords.getStart(text, i, byPhrase), i));
+    assert.equal(parts.join("|"), cut(text, byPhrase));
+  }
+  assert.equal(w.JapaneseWords.getEnd("plain English", 0), null);
+  assert.equal(w.JapaneseWords.getStart("plain English", 5), null);
+  assert.equal(w.JapaneseWords.getEnd("解約。次", 2), null);
+  assert.equal(w.JapaneseWords.getStart("解約。 ", 4), 0);
+});
+
+test("選択モードの w e b W B aw: 日本語は単語ごと、英語は前と同じ", async () => {
+  const html = "<p>解約は<b>更新</b>日の7日前まで。次に<rt hidden>x</rt>進む</p><p>plain English words</p>";
+  const run = (settings, node, offset, keys) => {
+    const { w } = openPage(html, { settings });
+    addModify(w);
+    const s = w.getSelection();
+    s.setBaseAndExtent(node(w), offset, node(w), offset + 1);
+    new w.VisualMode().init({ userLaunchedMode: true });
+    const press = pressIn(w);
+    const seen = [];
+    for (const key of keys) { press(key); seen.push(s.toString()); }
+    return seen;
+  };
+  const first = (w) => w.document.querySelector("p").firstChild;
+  const english = (w) => w.document.querySelectorAll("p")[1].firstChild;
+  assert.deepEqual(run({}, first, 0, "wwwwb"), ["解約", "解約は", "解約は更新", "解約は更新日", "解約は更新"]);
+  assert.deepEqual(run({}, first, 0, "WWWBB"), ["解約は", "解約は更新日の", "解約は更新日の7日前まで。", "解約は更新日の", "解約は"]);
+  assert.deepEqual(run({}, first, 0, "EEE").at(-1), "解約は更新日の7日前まで");
+  assert.deepEqual(run({}, english, 0, "wwe"), ["plain ", "plain English ", "plain English words"]);
+  assert.deepEqual(run({}, english, 0, "W"), ["plain "]);
+  assert.deepEqual(run({ japaneseWords: false }, first, 0, "w"), ["解約は"]);
 });
 
 // Last, since so many regular expressions make the browser engine slower for the rest of the process.

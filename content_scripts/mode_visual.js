@@ -52,21 +52,28 @@ class Movement {
   //
   // The granularities are word, "character", "line", "lineboundary", "sentence" and "paragraph". In
   // addition, we implement the pseudo granularity "vimword", which implements vim-like word
-  // movement (e.g. "w").
+  // movement (e.g. "w"). "phrase" and "vimphrase" are the same as "word" and "vimword", except that
+  // in Japanese they take in the particles after the word. See japanese_words.js.
   //
   runMovement(...args) {
     // Normalize the various argument forms.
-    const [direction, granularity] = (typeof (args[0]) === "string") && (args.length === 1)
+    let [direction, granularity] = (typeof (args[0]) === "string") && (args.length === 1)
       ? args[0].trim().split(/\s+/)
       : (args.length === 1 ? args[0] : args.slice(0, 2));
+    const byPhrase = granularity === "phrase" || granularity === "vimphrase";
+    if (byPhrase) {
+      granularity = granularity === "phrase" ? word : vimword;
+    }
 
     // Native word movements behave differently on Linux and Windows, see #1441. So we implement
     // some of them character-by-character.
     if ((granularity === vimword) && (direction === forward)) {
       // Extend selection to the end of the 'vimword'.
-      while (this.nextCharacterIsWordCharacter()) {
-        if (this.extendByOneCharacter(forward) === 0) {
-          return;
+      if (!this.extendToEndOfJapaneseWord(byPhrase)) {
+        while (this.nextCharacterIsWordCharacter()) {
+          if (this.extendByOneCharacter(forward) === 0) {
+            return;
+          }
         }
       }
       // Extend selection after the 'vimword' to position before next word.
@@ -92,9 +99,11 @@ class Movement {
         }
       }
       // Extend selection to the end of the 'word'.
-      while (this.nextCharacterIsWordCharacter()) {
-        if (this.extendByOneCharacter(forward) === 0) {
-          return;
+      if (!this.extendToEndOfJapaneseWord(byPhrase)) {
+        while (this.nextCharacterIsWordCharacter()) {
+          if (this.extendByOneCharacter(forward) === 0) {
+            return;
+          }
         }
       }
       // In Caret Mode collapse selection to the end.
@@ -102,10 +111,47 @@ class Movement {
         this.selection.collapseToEnd();
       }
       return;
+    } else if (granularity === word && this.moveToStartOfJapaneseWord(byPhrase)) {
+      return;
     } else {
       this.selection.modify(this.alterMethod, direction, granularity);
       return;
     }
+  }
+
+  // Returns the text around the focus, or null if Japanese words aren't to be looked for there.
+  getParagraph() {
+    const { focusNode, focusOffset } = this.selection;
+    return Settings.get("japaneseWords") ? ParagraphText.around(focusNode, focusOffset) : null;
+  }
+
+  // Returns false if the text after the focus isn't Japanese.
+  extendToEndOfJapaneseWord(byPhrase) {
+    const paragraph = this.getParagraph();
+    const end = paragraph &&
+      JapaneseWords.getEnd(paragraph.text, paragraph.position, byPhrase);
+    if (end == null) {
+      return false;
+    }
+    this.selection.extend(...paragraph.locate(end, true));
+    return true;
+  }
+
+  // Returns false if the text before the focus isn't Japanese.
+  moveToStartOfJapaneseWord(byPhrase) {
+    const paragraph = this.getParagraph();
+    const start = paragraph &&
+      JapaneseWords.getStart(paragraph.text, paragraph.position, byPhrase);
+    if (start == null) {
+      return false;
+    }
+    const place = paragraph.locate(start, false);
+    if (this.alterMethod === "move") {
+      this.selection.collapse(...place);
+    } else {
+      this.selection.extend(...place);
+    }
+    return true;
   }
 
   // Swap the anchor node/offset and the focus node/offset. This allows us to work with both ends of
@@ -268,8 +314,6 @@ class VisualMode extends KeyHandlerMode {
 
     // Aliases and complex bindings.
     Object.assign(keyMapping, {
-      "B": keyMapping.b,
-      "W": keyMapping.w,
       "<c-e>": {
         command(count) {
           return Scroller.scrollBy("y", count * Settings.get("scrollStepSize"), 1, false);
@@ -462,6 +506,9 @@ VisualMode.prototype.movements = {
   "e": "forward word",
   "b": "backward word",
   "w": "forward vimword",
+  "E": "forward phrase",
+  "B": "backward phrase",
+  "W": "forward vimphrase",
   ")": "forward sentence",
   "(": "backward sentence",
   "}": "forward paragraph",
