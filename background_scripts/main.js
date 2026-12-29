@@ -899,22 +899,18 @@ const sendRequestHandlers = {
       .catch(() => {});
   },
   takeTabPicture: (_request, sender) => tabPictures.take(sender.tab),
-  // The text and picture of a tab, or the text of a page the user has read. It asks no website for
-  // anything. Every request has the sender's tab as `tabId`, so the tab in the list is `listedTabId`.
-  async getListDetail({ listedTabId, url }, sender) {
-    if (listedTabId != null) {
-      const tab = await chrome.tabs.get(listedTabId).catch(() => null);
-      if (!tab || (tab.incognito && !sender.tab.incognito)) {
-        return null;
-      }
-      const [{ text }, picture] = await Promise.all([
-        tabText.readTab(tab),
-        Settings.get("tabPictures") ? tabPictures.get(tab) : null,
-      ]);
-      return { text, picture, title: tab.title };
+  // The text and picture of a tab. Every request has the sender's tab as `tabId`, so the tab in the
+  // list is `listedTabId`.
+  async getTabDetail({ listedTabId, withText }, sender) {
+    const tab = await chrome.tabs.get(listedTabId).catch(() => null);
+    if (!tab || (tab.incognito && !sender.tab.incognito)) {
+      return null;
     }
-    const page = await readPages.find(url);
-    return page ? { text: page.text, title: page.title } : null;
+    const [read, picture] = await Promise.all([
+      withText ? tabText.readTab(tab) : null,
+      Settings.get("tabPictures") ? tabPictures.get(tab) : null,
+    ]);
+    return { text: read?.text ?? "", picture, title: tab.title };
   },
   getCopiedTexts: () => copyHistory.list(),
   removeCopiedText: ({ id }) => copyHistory.remove(id),

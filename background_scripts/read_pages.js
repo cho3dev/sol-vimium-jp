@@ -78,13 +78,6 @@ export async function clear() {
   pagesInMemory = null;
 }
 
-// Returns the page, or undefined if it isn't kept.
-export async function find(url) {
-  return await isEnabled()
-    ? (await getPages()).find((page) => page.url === url.replace(/#.*$/, ""))
-    : undefined;
-}
-
 export async function count() {
   return await withStore("readonly", (store) => store.count());
 }

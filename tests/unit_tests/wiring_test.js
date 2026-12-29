@@ -289,50 +289,119 @@ context("wiring", () => {
     assert.equal(0, (await get("https://b/x")).notes.length);
   });
 
-  should("show each entry's own text next to the lists", async () => {
+  should("show each entry's own page or text next to the lists", async () => {
     await testHelper.jsdomStub("pages/vomnibar_page.html");
+    stub(globalThis, "DOMParser", globalThis.window.DOMParser);
+    stub(globalThis, "Node", globalThis.window.Node);
+    await chrome.storage.local.remove("showsPagesInLists");
     const vomnibarPage = await import("../../pages/vomnibar_page.js");
     // As in the browser, the messages go through the background page.
     stub(chrome.runtime, "sendMessage", async (message) => {
       const answer = await send(JSON.parse(JSON.stringify(message)));
       return answer === undefined ? undefined : JSON.parse(JSON.stringify(answer));
     });
-    vomnibarPage.reset();
-    const wait = () => new Promise((resolve) => setTimeout(resolve, 200));
-    const listTexts = async (options) => {
-      await vomnibarPage.activate({ selectFirst: true, ...options });
-      const { ui } = vomnibarPage;
-      const texts = {};
-      for (const { tabId, url } of ui.completions) {
-        await wait();
-        texts[tabId ?? url] = ui.detail.textContent;
-        ui.selection += 1;
-        if (ui.selection < ui.completions.length) {
-          ui.updateSelection();
-        }
+    const asked = [];
+    const realFetch = globalThis.fetch;
+    stub(globalThis, "fetch", (url, options) => {
+      if (String(url).startsWith("https://extension.test/")) {
+        return realFetch(url);
       }
-      return texts;
-    };
-    let texts = await listTexts({ completer: "tabs" });
-    assert.equal("OneFirst page.", texts[1]);
-    assert.equal("TwoYou can cancel at any time.", texts[2]);
-    assert.equal("TwoHello", texts[3]);
-    assert.equal("This tab's text can't be read", texts[4]);
+      asked.push(url);
+      const headers = { "content-type": "text/html" };
+      if (url.includes("refused")) {
+        headers["x-frame-options"] = "DENY";
+      }
+      const html = '<title>R</title><meta property="og:image" content="/c.png"><p>Secret text</p>';
+      return Promise.resolve(new Response(html, { headers }));
+    });
+    chrome.history ??= {};
+    stub(chrome.history, "search", testHelper.withPromise(() => []));
+    stub(chrome.history, "onVisited", event);
+    stub(chrome.history, "onVisitRemoved", event);
+    stub(chrome.bookmarks ??= {}, "getTree", testHelper.withPromise(() => [
+      {
+        title: "",
+        children: [
+          { title: "Fine page", url: "https://fine.example/" },
+          { title: "Fine refused", url: "https://refused.example/" },
+        ],
+      },
+    ]));
     await chrome.storage.session.set({
       tabPictures: { 2: { url: "https://b/", time: 1, length: 9 } },
       "tabPicture:2": "data:image/webp;base64,AA",
     });
-    assert.equal(
-      "data:image/webp;base64,AA",
-      (await send({ handler: "getListDetail", listedTabId: 2 })).picture,
-    );
-    tabs[1].url = "https://b/other";
-    assert.equal(null, (await send({ handler: "getListDetail", listedTabId: 2 })).picture);
-    assert.equal(null, await send({ handler: "getListDetail", listedTabId: 99 }));
-    texts = await listTexts({ completer: "tabText", query: "can" });
-    assert.equal("TwoYou can cancel at any time.", texts[2]);
-    // It isn't the text of the tab which the list is in.
-    assert.equal(null, await send({ handler: "getListDetail", url: "https://c/" }));
+    vomnibarPage.reset();
+    const wait = (ms = 200) => new Promise((resolve) => setTimeout(resolve, ms));
+    const press = async (key) => {
+      await vomnibarPage.ui.onKeyEvent({
+        type: "keydown",
+        key,
+        code: "",
+        ctrlKey: true,
+        preventDefault() {},
+        stopImmediatePropagation() {},
+      });
+      await wait();
+    };
+    const shown = {};
+    const list = async (options) => {
+      await vomnibarPage.activate({ selectFirst: true, ...options });
+      const { ui } = vomnibarPage;
+      for (const { tabId } of ui.completions) {
+        await wait();
+        shown[`${options.completer} ${tabId}`] = [
+          ui.detail.textContent,
+          ui.detail.querySelector("img")?.src,
+        ].join();
+        await press("j");
+      }
+    };
+    // Tabs show what they look like, and never their text.
+    await list({ completer: "tabs" });
+    const notSeen = I18n.get("detail_notSeen");
+    assert.equal(`One${notSeen},`, shown["tabs 1"]);
+    assert.equal("Two,data:image/webp;base64,AA", shown["tabs 2"]);
+    assert.equal(`Two${notSeen},`, shown["tabs 3"]);
+    assert.equal(`Settings${I18n.get("detail_noPicture")},`, shown["tabs 4"]);
+    await list({ completer: "tabText", query: "can" });
+    assert.equal("TwoYou can cancel at any time.,data:image/webp;base64,AA", shown["tabText 2"]);
+    assert.equal(0, asked.length);
+
+    // Bookmarks and the like ask their sites only once the user has pressed Ctrl+O.
+    await vomnibarPage.activate({ completer: "omni", query: "fine" });
+    const { ui } = vomnibarPage;
+    await wait();
+    assert.equal(2, ui.completions.length);
+    assert.equal(-1, ui.selection);
+    assert.equal(I18n.get("detail_hint"), ui.hint.textContent);
+    assert.isTrue(!ui.isDetailShown());
+    await press("o");
+    assert.equal(0, ui.selection);
+    assert.equal("", ui.hint.textContent);
+    const isFirst = ui.completions[0].url === "https://fine.example/";
+    if (!isFirst) {
+      await press("j");
+      await wait(500);
+    }
+    assert.equal("https://fine.example/", ui.detail.querySelector("iframe").src);
+    // Then it's enough to stop at an entry.
+    const { length } = asked;
+    await press("j");
+    assert.equal(length, asked.length);
+    await wait(500);
+    assert.equal(`R${I18n.get("peek_onlyPicture")}`, ui.detail.textContent);
+    assert.equal("https://refused.example/c.png", ui.detail.querySelector("img").src);
+    // It stays that way for other lists, and Ctrl+O turns it off again.
+    ui.hide();
+    await vomnibarPage.activate({ completer: "bookmarks", selectFirst: true, query: "fine" });
+    await wait(700);
+    assert.isTrue(ui.isDetailShown());
+    await press("o");
+    assert.isTrue(!ui.isDetailShown());
+    assert.equal(I18n.get("detail_hint"), ui.hint.textContent);
+    ui.hide();
+    assert.equal(null, await send({ handler: "getTabDetail", listedTabId: 99 }));
   });
 
   should("handle each message which pages and content scripts send", () => {

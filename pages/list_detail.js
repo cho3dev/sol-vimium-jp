@@ -1,39 +1,38 @@
-// What an entry in the Vomnibar's list holds: the text of the tab, of the page or of what was copied.
+// What an entry in the Vomnibar's list holds: what its page looks like, or its text.
 import { getRegexps, getTerms, toHtml } from "./page_list_filter.js";
 
 const maxLength = 4000;
 
-// These show it at once. In the others it takes Ctrl+O.
-export const listsWithDetail = ["tabs", "tabText", "pages", "copies"];
+// These show the text, since that's what the user is looking for. The others show the page.
+const listsWithText = ["tabText", "copies"];
 
 const meaningsSettings = {
   copies: "meaningsInCopies",
-  pages: "meaningsInReadPages",
   tabText: "meaningsInTabText",
 };
+
+export const showsText = (completerName) => listsWithText.includes(completerName);
+
+// Whether the entry is a tab, or a page on the web.
+export const isPage = ({ url }) => /^https?:/i.test(url ?? "");
 
 export function canHaveDetail(completerName, completion) {
   return Settings.get("detailInList") && completion != null && completion.command == null &&
     completion.headingIndex == null && completion.sentenceIndex == null &&
     !completion.isCustomSearch &&
-    (completerName === "copies" || completion.tabId != null ||
-      /^https?:/i.test(completion.url ?? ""));
+    (completerName === "copies" || completion.tabId != null || isPage(completion));
 }
 
-// Returns { text, title, picture }, { canPeek: true } if the site would have to be asked, or { error }.
-export async function getDetail(completion, copies) {
-  if (completion.copyId != null) {
-    const copy = copies.find(({ id }) => id === completion.copyId);
+// Returns { text, title, picture }. The picture is what the tab looked like when the user saw it
+// last. Either can be missing. This asks no website for anything.
+export async function getDetail(completerName, { copyId, tabId }, copies) {
+  if (copyId != null) {
+    const copy = copies.find(({ id }) => id === copyId);
     return { text: copy?.text ?? "", title: copy?.title };
   }
-  const { tabId, url } = completion;
-  const detail = await chrome.runtime
-    .sendMessage({ handler: "getListDetail", listedTabId: tabId, url })
-    .catch(() => null);
-  if (detail?.text || detail?.picture) {
-    return detail;
-  }
-  return tabId != null ? { error: I18n.get("detail_noTabText") } : { canPeek: true };
+  return await chrome.runtime
+    .sendMessage({ handler: "getTabDetail", listedTabId: tabId, withText: showsText(completerName) })
+    .catch(() => null) ?? {};
 }
 
 // Returns the HTML of the text, from just before the first match if the list is for searching texts.

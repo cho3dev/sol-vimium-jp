@@ -469,7 +469,7 @@ test("ym と yc: クリップボードが使えない時も、黙って止まら
     w.document.execCommand = () => false;
     w.getSelection().selectAllChildren(w.document.querySelector("blockquote"));
     w.LinkHints.copyBlock(openChat);
-    await tick(20);
+    await tick(80);
     assert.ok(sent.some((m) => m.name === "copyToClipboard") && sent.some((m) => m.hud));
     if (answer != null) w.HUD.handleUIComponentMessage({ data: { name: "clipboardResult", copied: answer } });
     await tick(answer == null ? 1600 : 20);

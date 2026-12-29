@@ -13,10 +13,12 @@ export class PeekView {
   // container: what to show the page in.
   // options.keepFocus: a function which puts the focus back to where the user types.
   // options.onEscape: called when the user presses Escape after clicking on the page.
-  constructor(container, { keepFocus, onEscape }) {
+  // options.withoutText: whether to show only a picture from the page if it can't be in a frame.
+  constructor(container, { keepFocus, onEscape, withoutText = false }) {
     this.container = container;
     this.keepFocus = keepFocus;
     this.onEscape = onEscape;
+    this.withoutText = withoutText;
     this.request = null;
     chrome.runtime.onMessage?.addListener((message, sender) => this.onMessage(message, sender));
     // A page can take the focus by itself while it loads. If the mouse is on it, the user clicked.
@@ -154,24 +156,39 @@ export class PeekView {
   }
 
   showText({ html, url }) {
-    const { title, blocks } = HtmlText.parse(html, url);
+    const { title, blocks, cover } = HtmlText.parse(html, url);
+    if (this.withoutText) {
+      this.showPicture(title, cover ?? blocks.find(({ type }) => type === "image")?.src);
+      return;
+    }
     if (blocks.length === 0) {
       this.setNote(I18n.get("peek_noText"));
       return;
     }
-    const elements = blocks.map(({ type, text, src }) => {
-      if (type !== "image") {
-        return this.create("div", `peek-${type}`, text);
-      }
-      const image = this.create("img", "peek-image");
-      image.alt = text;
-      image.loading = "lazy";
-      image.referrerPolicy = "no-referrer";
-      image.addEventListener("error", () => image.remove());
-      image.src = src;
-      return image;
-    });
+    const elements = blocks.map(({ type, text, src }) =>
+      type === "image" ? this.createImage(src, text) : this.create("div", `peek-${type}`, text)
+    );
     this.container.replaceChildren(this.create("div", "peek-title", title), ...elements);
+    this.container.scrollTop = 0;
+  }
+
+  createImage(src, text = "") {
+    const image = this.create("img", "peek-image");
+    image.alt = text;
+    image.loading = "lazy";
+    image.referrerPolicy = "no-referrer";
+    image.addEventListener("error", () => image.remove());
+    image.src = src;
+    return image;
+  }
+
+  // src: the picture which the site itself chose for the page, or the first one in it, if any.
+  showPicture(title, src) {
+    this.container.replaceChildren(
+      this.create("div", "peek-title", title),
+      ...(src ? [this.createImage(src)] : []),
+      this.create("div", "peek-note", I18n.get("peek_onlyPicture")),
+    );
     this.container.scrollTop = 0;
   }
 }

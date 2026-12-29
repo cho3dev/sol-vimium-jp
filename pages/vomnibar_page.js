@@ -19,9 +19,16 @@ import {
   filterSentences,
   maxSentences,
 } from "./page_list_filter.js";
-import { canHaveDetail, detailToHtml, getDetail, listsWithDetail } from "./list_detail.js";
+import { canHaveDetail, detailToHtml, getDetail, isPage, showsText } from "./list_detail.js";
 import { PeekView } from "./peek_view.js";
 import * as userSearchEngines from "../background_scripts/user_search_engines.js";
+
+// Whether the user has turned on showing pages next to the lists, with Ctrl+O.
+const showsPagesKey = "showsPagesInLists";
+const readShowsPages = async () =>
+  Boolean((await chrome.storage.local.get(showsPagesKey))[showsPagesKey]);
+// Pages which the user only passes by aren't asked for.
+const pauseBeforePage = 500;
 
 // An instance of VomnibarUI. Exported for use by tests.
 export let ui;
@@ -216,7 +223,10 @@ class VomnibarUI {
     this.hasMoved = false;
     this.previewedIndex = null;
     this.details = new Map();
-    this.isDetailWanted = false;
+    // Whether to show pages next to the lists. It may have changed in another tab.
+    this.showsPages = null;
+    this.isPagesKeyPressed = false;
+    this.hint.textContent = "";
     this.hideDetail();
   }
 
@@ -227,26 +237,34 @@ class VomnibarUI {
     this.box.classList.remove("with-detail", "with-page");
   }
 
-  // Shows what's in the selected entry next to the list. This asks a website for its page only if
-  // `peek` is set, which is when the user presses Ctrl+O.
-  async updateDetail(peek = false) {
+  // Shows what's in the selected entry next to the list.
+  async updateDetail() {
     const completion = this.completions[this.selection];
-    this.isDetailWanted ||= peek;
+    const { completerName } = this;
+    const isPressed = this.isPagesKeyPressed;
+    this.isPagesKeyPressed = false;
     this.peekView?.clear();
-    if (
-      this.isFloating || !canHaveDetail(this.completerName, completion) ||
-      // Most of the time, the user of the other lists only wants to go somewhere.
-      !(this.isDetailWanted || listsWithDetail.includes(this.completerName))
-    ) {
-      this.hideDetail();
-      return;
-    }
     const id = this.detailId = Utils.createUniqueId();
     const isCurrent = () => this.detailId === id;
-    if (peek && completion.tabId == null && completion.copyId == null) {
-      await this.peek(completion.url);
+    const canShowPages = !this.isFloating && !showsText(completerName) &&
+      this.completions.some((completion) => canHaveDetail(completerName, completion));
+    this.showsPages ??= await readShowsPages();
+    if (!isCurrent()) {
       return;
     }
+    this.hint.textContent = canShowPages && !this.showsPages ? I18n.get("detail_hint") : "";
+    if (this.isFloating || !canHaveDetail(completerName, completion)) {
+      this.hideDetail();
+    } else if (showsText(completerName)) {
+      await this.updateText(completion, isCurrent);
+    } else if (completion.tabId != null || this.showsPages) {
+      await this.updatePage(completion, isCurrent, isPressed);
+    } else {
+      this.hideDetail();
+    }
+  }
+
+  async updateText(completion, isCurrent) {
     const query = this.input.value;
     // Without this, what's in the last entry would seem to be in this one.
     const timerId = setTimeout(() => {
@@ -254,43 +272,85 @@ class VomnibarUI {
         this.showDetail({ note: I18n.get("peek_loading") });
       }
     }, 150);
-    const detail = await this.readDetail(completion);
+    const detail = await this.readDetail(completion, isCurrent);
     const html = detail?.text
       ? await detailToHtml(detail.text, query, this.completerName)
       : null;
     clearTimeout(timerId);
     // The user may have gone on meanwhile.
-    if (!isCurrent()) {
-      return;
+    if (isCurrent()) {
+      const { title, picture } = detail;
+      this.showDetail({ title, picture, html, note: I18n.get("detail_noTabText") });
     }
-    const { title, picture, error, canPeek } = detail;
-    const note = canPeek ? I18n.get("detail_canPeek") : error;
-    this.showDetail({ title, picture, html, note });
+  }
+
+  // Shows what the page looks like. A tab which the user has seen has a picture. Otherwise the site is
+  // asked for the page, once the user has stopped at the entry.
+  async updatePage(completion, isCurrent, isPressed) {
+    const { tabId, url, title } = completion;
+    if (tabId != null) {
+      const detail = await this.readDetail(completion, isCurrent);
+      if (!isCurrent()) {
+        return;
+      }
+      if (detail.picture) {
+        this.showDetail(detail);
+        return;
+      }
+      if (!this.showsPages || !isPage(completion)) {
+        const note = isPage(completion) ? I18n.get("detail_notSeen") : I18n.get("detail_noPicture");
+        this.showDetail({ title: detail.title ?? title, note });
+        return;
+      }
+    }
+    if (!isPressed) {
+      this.showDetail({ title, note: I18n.get("peek_loading") });
+      await new Promise((resolve) => setTimeout(resolve, pauseBeforePage));
+    }
+    if (isCurrent()) {
+      await this.peek(url);
+    }
   }
 
   // Returns null if the user has gone on before this started. Reading a long page takes a while, so
   // this waits until the user stops at an entry, and keeps the texts until the list closes.
-  async readDetail(completion) {
-    const { copyId, tabId, url } = completion;
-    const key = copyId ?? tabId ?? url;
+  async readDetail(completion, isCurrent) {
+    const { copyId, tabId } = completion;
+    const key = copyId ?? tabId;
     if (this.details.has(key)) {
       return this.details.get(key);
     }
-    const id = this.detailId;
     if (copyId == null) {
       await new Promise((resolve) => setTimeout(resolve, 80));
-      if (this.detailId !== id) {
+      if (!isCurrent()) {
         return null;
       }
     }
-    const detail = await getDetail(completion, this.pageItems);
+    const detail = await getDetail(this.completerName, completion, this.pageItems);
     if (detail.text || detail.picture) {
       this.details.set(key, detail);
     }
     return detail;
   }
 
-  // Shows the page itself.
+  // Turns on showing pages next to the lists, or turns it off. It stays that way until the user
+  // presses the key again.
+  async togglePages() {
+    if (this.completions.length === 0 || this.isFloating || showsText(this.completerName)) {
+      return;
+    }
+    this.showsPages ??= await readShowsPages();
+    this.showsPages = !(this.showsPages && this.isDetailShown());
+    chrome.storage.local.set({ [showsPagesKey]: this.showsPages });
+    this.isPagesKeyPressed = this.showsPages;
+    // Nothing is selected at first when the user types an address or a search.
+    if (this.selection < 0) {
+      this.selection = 0;
+    }
+    this.updateSelection();
+  }
+
+  // Shows the page itself, or a picture from it.
   peek(url) {
     this.peekView ??= new PeekView(document.createElement("div"), {
       keepFocus: () => {
@@ -298,6 +358,7 @@ class VomnibarUI {
         this.input.focus();
       },
       onEscape: () => this.input.focus(),
+      withoutText: true,
     });
     this.peekView.container.classList.add("peek-view");
     this.detail.replaceChildren(this.peekView.container);
@@ -496,7 +557,7 @@ class VomnibarUI {
         return; // Do not suppress event.
       }
     } else if (action === "peek") {
-      this.updateDetail(true);
+      await this.togglePages();
     } else if (action === "detail-down" || action === "detail-up") {
       const direction = action === "detail-down" ? 0.5 : -0.5;
       if (this.peekView?.isActive()) {
@@ -815,6 +876,7 @@ class VomnibarUI {
     this.input.addEventListener("keypress", this.onKeyEvent);
     this.completionList = this.box.querySelector("ul");
     this.detail = this.box.querySelector("#detail");
+    this.hint = this.box.querySelector("#hint");
     this.completionList.style.display = "";
 
     globalThis.addEventListener("focus", () => this.input.focus());
