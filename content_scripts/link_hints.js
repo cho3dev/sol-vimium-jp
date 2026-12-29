@@ -411,20 +411,22 @@ const HintCoordinator = {
 };
 
 const MarkdownCopy = {
-  copy(markdown, openChat) {
+  async copy(markdown, openChat) {
     const title = document.title.replace(/[\[\]\n]/g, " ").trim() || location.host;
     const text = `${markdown}\n\n[${title}](${location.href})\n`;
-    HUD.copyToClipboard(text, () => {
-      if (openChat) {
-        chrome.runtime.sendMessage({
-          handler: "openUrlInNewTab",
-          url: Settings.get("aiChatUrl"),
-          count: 1,
-        });
-      } else {
-        HUD.show(`Copied ${markdown.length} characters as Markdown`, 2000);
-      }
-    });
+    const copying = HUD.copyToClipboard(text);
+    // Showing a message right away also makes sure that the HUD's frame gets hidden again.
+    HUD.show(openChat ? "Opening the AI chat" : "Copying", 2000);
+    const copied = await copying;
+    if (openChat) {
+      // The chat page gets the text from the background page, so this works even if copying failed.
+      chrome.runtime.sendMessage({ handler: "openChat", text });
+    } else {
+      HUD.show(
+        copied ? `Copied ${markdown.length} characters as Markdown` : "Couldn't copy the text",
+        2000,
+      );
+    }
   },
 };
 

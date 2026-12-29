@@ -88,7 +88,7 @@ function openPage(html, { settings = {}, respond } = {}) {
     .filter((f) => f !== "content_scripts/vimium_frontend.js");
   w.eval(files.map(read).join("\n;\n") + `
     ;globalThis.windowIsFocused = () => true; globalThis.frameId = 0;
-    Object.assign(globalThis, { FindMode, HUD, PageText, MigemoClient, Settings, FindModeHistory, FilterHints, NormalModeCommands, AlphabetHints, LinkHintsMode, LocalHints, LinkHints, Markdown, ReadPage });
+    Object.assign(globalThis, { FindMode, HUD, PageText, MigemoClient, Settings, FindModeHistory, FilterHints, NormalModeCommands, AlphabetHints, LinkHintsMode, LocalHints, LinkHints, Markdown, ReadPage, ChatText });
     globalThis.isEnabledForUrl = true;
     Settings._settings = Object.assign({}, Settings.defaultOptions, ${JSON.stringify(settings)});
     FindModeHistory.rawQueryList = [];
@@ -329,16 +329,74 @@ test("ym と yc: まとまりに印を付け、写し終わってからチャッ
   assert.ok(!names.includes("LI") && names.includes("H2") && names.includes("PRE") && names.includes("DIV"));
   assert.equal(names.filter((n) => n === "UL").length, 1);
   w.getSelection().selectAllChildren(w.document.querySelector("blockquote"));
+  // The page itself can copy.
+  let clip = null;
+  w.document.execCommand = (name) => {
+    const e = new w.Event("copy", { bubbles: true, cancelable: true });
+    e.clipboardData = { setData: (_t, v) => clip = v };
+    w.document.body.dispatchEvent(e);
+    return name === "copy" && e.defaultPrevented;
+  };
   w.LinkHints.copyBlock(true);
   await tick(20);
-  const copy = sent.find((m) => m.name === "copyToClipboard");
-  assert.ok(copy.data.startsWith("引用\n\n二段目"));
-  assert.ok(copy.data.includes("](https://example.com/)"));
-  assert.ok(!sent.some((m) => m.handler === "openUrlInNewTab"));
-  w.HUD.clipboardWritten();
-  assert.equal(sent.find((m) => m.handler === "openUrlInNewTab").url, "https://claude.ai/new");
-  w.HUD.clipboardWritten();
-  assert.equal(sent.filter((m) => m.handler === "openUrlInNewTab").length, 1);
+  assert.ok(clip.startsWith("引用\n\n二段目") && clip.includes("](https://example.com/)"));
+  assert.equal(sent.find((m) => m.handler === "openChat").text, clip);
+  assert.ok(!sent.some((m) => m.name === "copyToClipboard"));
+  w.LinkHints.copyBlock(false);
+  await tick(20);
+  assert.match(sent.at(-1).hud, /^Copied/);
+});
+
+test("ym と yc: クリップボードが使えない時も、黙って止まらない", async () => {
+  for (const [openChat, answer] of [[true, false], [true, null], [false, false], [false, true]]) {
+    const { w, sent } = openPage(doc);
+    w.document.execCommand = () => false;
+    w.getSelection().selectAllChildren(w.document.querySelector("blockquote"));
+    w.LinkHints.copyBlock(openChat);
+    await tick(20);
+    assert.ok(sent.some((m) => m.name === "copyToClipboard") && sent.some((m) => m.hud));
+    if (answer != null) w.HUD.handleUIComponentMessage({ data: { name: "clipboardResult", copied: answer } });
+    await tick(answer == null ? 1600 : 20);
+    if (openChat) assert.ok(sent.some((m) => m.handler === "openChat"));
+    else assert.match(sent.at(-1).hud, answer ? /^Copied/ : /^Couldn't/);
+  }
+});
+
+test("yc: 開いたチャットの入力欄に入れ、送信はしない", async () => {
+  const setUp = (html, handlesPaste) => {
+    const page = openPage(html);
+    const { w } = page;
+    w.Element.prototype.getClientRects = function () { return this.closest("[hidden]") ? [] : [1]; };
+    w.DataTransfer = class { setData(_t, v) { this.v = v; } getData() { return this.v; } };
+    w.ClipboardEvent = class extends w.Event { constructor(t, o) { super(t, o); this.clipboardData = o.clipboardData; } };
+    page.got = [];
+    w.document.addEventListener("paste", (e) => {
+      if (handlesPaste) { e.preventDefault(); page.got.push([e.target.id, e.clipboardData.getData()]); }
+    });
+    w.document.execCommand = (n, _u, v) => { page.got.push([w.document.activeElement.id, n, v]); return true; };
+    w.ChatText.interval = 10;
+    return page;
+  };
+  const box = '<div id="e" contenteditable="true" tabindex="0"></div>';
+  const a = setUp(`<div hidden><div id="h" contenteditable="true"></div></div><textarea id="t"></textarea>`, true);
+  setTimeout(() => a.w.document.body.insertAdjacentHTML("beforeend", box), 60);
+  assert.equal(await a.w.ChatText.insertWhenReady("# 見出し"), true);
+  assert.deepEqual(a.got, [["e", "# 見出し"]]);
+  // An editor which is replaced while the page starts gets the text again.
+  const b = setUp(box, true);
+  setTimeout(() => b.w.document.getElementById("e").outerHTML = box.replace('"e"', '"e2"'), 100);
+  assert.equal(await b.w.ChatText.insertWhenReady("x"), true);
+  assert.deepEqual(b.got.map((g) => g[0]), ["e", "e2"]);
+  const c = setUp('<textarea id="t"></textarea>', false);
+  c.w.ChatText.timeToPreferEditor = 50;
+  assert.equal(await c.w.ChatText.insertWhenReady("x"), true);
+  assert.deepEqual(c.got, [["t", "insertText", "x"]]);
+  const d = setUp("<p>ログイン</p>", true);
+  d.w.ChatText.timeToWaitForBox = 50;
+  assert.equal(await d.w.ChatText.insertWhenReady("x"), false);
+  assert.ok(d.sent.some((m) => m.hud));
+  // Only the page set as the AI chat asks for the text.
+  assert.equal(d.w.ChatText.isChatPage(), false);
 });
 
 // The page store, on a pretend IndexedDB.

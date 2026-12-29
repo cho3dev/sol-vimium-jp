@@ -28,3 +28,4 @@ import "../content_scripts/hud.js";
 import "../content_scripts/mode_normal.js";
 import "../content_scripts/vimium_frontend.js";
 import "../content_scripts/read_page.js";
+import "../content_scripts/chat_text.js";

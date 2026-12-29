@@ -612,6 +612,9 @@ const HintCoordinator = {
   },
 };
 
+// The text which the chat page we're opening should start with.
+let chatToFill = null;
+
 const sendRequestHandlers = {
   runBackgroundCommand(request, sender) {
     return BackgroundCommands[request.registryEntry.command](request, sender);
@@ -754,6 +757,19 @@ const sendRequestHandlers = {
     return { direct: migemo.pattern(text), related: meanings.pattern(text) };
   },
 
+  // Opens the AI chat page, and keeps the text for it until the page asks. See chat_text.js.
+  async openChat({ text, tab }) {
+    const opening = TabOperations.openUrlInNewTab({ tab, url: Settings.get("aiChatUrl") });
+    chatToFill = { opening, text };
+    await opening;
+  },
+  async takeChatText({ tabId }) {
+    const chat = chatToFill;
+    if (chat && (await chat.opening).id === tabId && chatToFill === chat) {
+      chatToFill = null;
+      return chat.text;
+    }
+  },
   countReadPages: () => readPages.count(),
   clearReadPages: () => readPages.clear(),
   savePage({ page }, sender) {

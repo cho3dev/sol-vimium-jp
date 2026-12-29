@@ -223,14 +223,20 @@ export const handlers = {
 
       // Replace nbsp; characters with space. See #2217.
       const value = message.data.replace(/\xa0/g, " ");
-      await navigator.clipboard.writeText(value);
+      let copied = true;
+      try {
+        await navigator.clipboard.writeText(value);
+      } catch (error) {
+        console.error("Vimium couldn't write to the clipboard:", error);
+        copied = false;
+      }
 
       if (focusedElement != null) {
         focusedElement.focus();
       }
       globalThis.parent.focus();
       UIComponentMessenger.postMessage({ name: "unfocusIfFocused" });
-      UIComponentMessenger.postMessage({ name: "clipboardWritten" });
+      UIComponentMessenger.postMessage({ name: "clipboardResult", copied });
     });
   },
 
