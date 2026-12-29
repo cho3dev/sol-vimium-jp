@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
   "name": "Neovimium",
-  "version": "0.5.1",
-  "description": "Keyboard browsing for Japanese: search by romaji or by meaning, copy as Markdown, find pages you've read. Based on Vimium.",
+  "version": "0.6.0",
+  "description": "__MSG_extensionDescription__",
+  "default_locale": "en",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
@@ -40,6 +41,7 @@
       ],
       "js": [
         "lib/types.js",
+        "lib/i18n.js",
         "lib/utils.js",
         "lib/keyboard_utils.js",
         "lib/dom_utils.js",

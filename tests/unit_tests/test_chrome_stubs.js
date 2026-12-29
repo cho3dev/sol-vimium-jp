@@ -1,5 +1,6 @@
 // This file contains stubs for a number of browser and chrome APIs which are missing in Deno.
 import JSON5 from "json5";
+import { createI18n } from "../fake_i18n.js";
 
 // Wraps `fn` so it always returns a Promise, matching the contract of the real (async) chrome.* API
 // being stubbed, without needing to declare `fn` itself `async` (which will trigger a deno lint
@@ -107,6 +108,8 @@ globalThis.chrome = {
       addListener() {},
     },
   },
+
+  i18n: createI18n(JSON.parse(Deno.readTextFileSync("./_locales/en/messages.json"))),
 
   extension: {
     getURL(path) {

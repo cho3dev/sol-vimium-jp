@@ -284,7 +284,7 @@ class VisualMode extends KeyHandlerMode {
 
     super.init(Object.assign(options, {
       name: options.name != null ? options.name : "visual",
-      indicator: options.indicator != null ? options.indicator : "Visual mode",
+      indicator: options.indicator != null ? options.indicator : I18n.get("mode_visual"),
       // Visual mode, visual-line mode and caret mode each displace each other.
       singleton: "visual-mode-group",
       exitOnEscape: true,
@@ -371,7 +371,7 @@ class VisualMode extends KeyHandlerMode {
 
       if ((this.selection.type !== "Range") && (this.name !== "caret")) {
         new CaretMode().init();
-        return HUD.show("No usable selection, entering caret mode...", 2500);
+        return HUD.show(I18n.get("visual_noSelection"), 2500);
       }
     }
   }
@@ -399,12 +399,12 @@ class VisualMode extends KeyHandlerMode {
     for (let i = 0, end = count; i < end; i++) {
       const nextQuery = FindMode.getQuery(backwards);
       if (!nextQuery) {
-        HUD.show("No query to find.", 1000);
+        HUD.show(I18n.get("find_noQuery"), 1000);
         return;
       }
       if (!FindMode.execute(nextQuery, { colorSelection: false, backwards })) {
         this.movement.setSelectionRange(initialRange);
-        HUD.show(`No matches for '${FindMode.query.rawQuery}'`, 1000);
+        HUD.show(I18n.get("find_noMatchesFor", FindMode.query.rawQuery), 1000);
         return;
       }
     }
@@ -431,8 +431,7 @@ class VisualMode extends KeyHandlerMode {
     if (15 < this.yankedText.length) {
       message = message.slice(0, 12) + "...";
     }
-    const plural = this.yankedText.length === 1 ? "" : "s";
-    HUD.show(`Yanked ${this.yankedText.length} character${plural}: \"${message}\".`, 2500);
+    HUD.show(I18n.count("copied_text", this.yankedText.length, message), 2500);
 
     return this.yankedText;
   }
@@ -514,7 +513,7 @@ class VisualLineMode extends VisualMode {
     if (options == null) {
       options = {};
     }
-    super.init(Object.assign(options, { name: "visual/line", indicator: "Visual mode (line)" }));
+    super.init(Object.assign(options, { name: "visual/line", indicator: I18n.get("mode_visualLine") }));
     return this.extendSelection();
   }
 
@@ -571,7 +570,7 @@ class CaretMode extends VisualMode {
       options = {};
     }
     super.init(
-      Object.assign(options, { name: "caret", indicator: "Caret mode", alterMethod: "move" }),
+      Object.assign(options, { name: "caret", indicator: I18n.get("mode_caret"), alterMethod: "move" }),
     );
 
     // Establish the initial caret.
@@ -580,7 +579,7 @@ class CaretMode extends VisualMode {
         this.establishInitialSelectionAnchor();
         if (this.selection.type === "None") {
           this.exit();
-          HUD.show("Create a selection before entering visual mode.", 2500);
+          HUD.show(I18n.get("visual_selectFirst"), 2500);
           return;
         }
         break;

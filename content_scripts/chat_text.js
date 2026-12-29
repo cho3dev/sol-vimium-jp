@@ -55,12 +55,7 @@ const ChatText = {
       }
       await pause(this.interval);
     }
-    HUD.show(
-      navigator.language?.startsWith("ja")
-        ? "入力欄に入れられませんでした。写してあるので、貼り付けてください"
-        : "Couldn't fill in the message box. The text is copied, so paste it",
-      6000,
-    );
+    HUD.show(I18n.get("chat_failed"), 6000);
     return false;
   },
 

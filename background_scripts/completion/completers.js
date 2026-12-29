@@ -87,6 +87,10 @@ export class Suggestion {
     const relevancyHtml = showRelevancy
       ? `<span class='relevancy'>${this.computeRelevancy()}</span>`
       : "";
+    // A custom search engine has the description which the user gave it.
+    const source = this.isCustomSearch
+      ? this.description
+      : I18n.get(`source_${this.description}`) || this.description;
     const insertTextClass = this.insertText ? "" : "no-insert-text";
     const insertTextIndicator = "&#8618;"; // A right hooked arrow.
     if (this.insertText && this.isCustomSearch) {
@@ -102,7 +106,7 @@ export class Suggestion {
     if (this.isCustomSearch) {
       this.html = `\
 <div class="top-half">
-   <span class="source ${insertTextClass}">${insertTextIndicator}</span><span class="source">${this.description}</span>
+   <span class="source ${insertTextClass}">${insertTextIndicator}</span><span class="source">${source}</span>
    <span class="title">${this.highlightQueryTerms(Utils.escapeHtml(this.title))}</span>
    ${relevancyHtml}
  </div>\
@@ -128,7 +132,7 @@ export class Suggestion {
     } else {
       this.html = `\
 <div class="top-half">
-   <span class="source ${insertTextClass}">${insertTextIndicator}</span><span class="source">${this.description}</span>
+   <span class="source ${insertTextClass}">${insertTextIndicator}</span><span class="source">${source}</span>
    <span class="title">${this.highlightQueryTerms(Utils.escapeHtml(this.title))}</span>
  </div>
  <div class="bottom-half">
@@ -414,7 +418,9 @@ export class Command {
       });
     };
 
-    const matchingCommands = allCommands.list.filter((c) => ranking.matches(queryTerms, c.desc));
+    const matchingCommands = allCommands.list.filter((c) =>
+      ranking.matches(queryTerms, c.desc, c.englishDesc)
+    );
 
     const suggestions = [];
     for (const commandInfo of matchingCommands) {

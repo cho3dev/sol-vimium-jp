@@ -1,4 +1,5 @@
 import "../lib/chrome_api_stubs.js";
+import "../lib/i18n.js";
 import "../lib/utils.js";
 import "../lib/dom_utils.js";
 import "../lib/settings.js";
@@ -203,12 +204,12 @@ export const handlers = {
       document.querySelector("#hud-find-input").focus();
     }
     // relatedCount is how many words with the same meaning there are, besides the matches.
-    const countText = matchCount > 0
-      ? ` (${matchCount} Match${matchCount === 1 ? "" : "es"}${
-        relatedCount > 0 ? ` + ${relatedCount} similar` : ""
-      })`
-      : (relatedCount > 0 ? ` (${relatedCount} similar)` : " (No matches)");
-    countEl.textContent = showMatchText ? countText : "";
+    const counts = [
+      matchCount > 0 && I18n.count("find_matches", matchCount),
+      relatedCount > 0 && I18n.get("find_similar", relatedCount),
+    ].filter(Boolean);
+    const countText = counts.join(" + ") || I18n.get("find_noMatches");
+    countEl.textContent = showMatchText ? ` (${countText})` : "";
   },
 
   copyToClipboard(message) {

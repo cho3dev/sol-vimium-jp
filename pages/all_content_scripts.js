@@ -3,6 +3,7 @@
 // page. This should be the same list of files as in manifest.js's content_scripts section.
 
 import "../lib/types.js";
+import "../lib/i18n.js";
 import "../lib/utils.js";
 import "../lib/url_utils.js";
 import "../lib/keyboard_utils.js";

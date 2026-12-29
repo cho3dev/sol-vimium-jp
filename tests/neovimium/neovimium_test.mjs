@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
+import { createI18n } from "../fake_i18n.js";
 const root = path.resolve(import.meta.dirname, "../..");
 const { JSDOM } = createRequire(process.env.JSDOM_FROM ?? import.meta.url)("jsdom");
 const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
@@ -57,6 +58,9 @@ test("短い入力でも大きなページで待たされない", () => {
   }
 });
 
+const messagesIn = (language) => JSON.parse(read(`_locales/${language}/messages.json`));
+const englishI18n = createI18n(messagesIn("en"));
+
 // A page with Vimium's content scripts loaded into it, as Chrome loads them.
 function openPage(html, { settings = {}, respond } = {}) {
   const dom = new JSDOM(html, { runScripts: "outside-only", pretendToBeVisual: true, url: "https://example.com/" });
@@ -66,6 +70,7 @@ function openPage(html, { settings = {}, respond } = {}) {
   const listeners = [];
   const area = () => ({ get: async () => ({}), set: async () => {}, remove: async () => {} });
   w.chrome = {
+    i18n: englishI18n,
     runtime: {
       getURL: (p) => "chrome-extension://x/" + p, getManifest: () => ({ version: "0.1.0" }),
       sendMessage: async (m) => {
@@ -221,7 +226,7 @@ test("設定: 保存した設定が、古いVimiumの設定と間違われない
 });
 
 test("タブ検索: ローマ字で日本語のタブが見つかり、一致した所だけ光る", async () => {
-  globalThis.chrome = { storage: { sync: { get: async () => ({}) }, onChanged: { addListener() {} },
+  globalThis.chrome = { i18n: englishI18n, storage: { sync: { get: async () => ({}) }, onChanged: { addListener() {} },
       session: { get: async () => ({}), set: async () => {} }, local: { get: async () => ({}) } },
     runtime: { getURL: (p) => "chrome-extension://x" + p, getManifest: () => ({ version: "0.1.0" }) },
     windows: { onFocusChanged: { addListener() {} } },
@@ -229,6 +234,7 @@ test("タブ検索: ローマ字で日本語のタブが見つかり、一致し
       query: async () => [
       { id: 1, url: "https://a.example/", title: "第3四半期の会議資料" }, { id: 2, url: "https://b.example/", title: "天気予報" }] } };
   Object.defineProperty(globalThis, "navigator", { value: { userAgent: "Chrome", language: "ja" }, configurable: true });
+  await import(path.join(root, "lib/i18n.js"));
   await import(path.join(root, "lib/utils.js"));
   Utils._isFirefox = false; Utils._browserInfoLoaded = true;
   await import(path.join(root, "lib/url_utils.js"));
@@ -739,16 +745,14 @@ test("次のキーの案内: 少し止まると出て、続きを打つと消え
     else (keyMapping[keys[0]] ??= {})[keys.slice(1)] = { command: command.split(" ")[0], options: {} };
   }
   const labels = (language, names) => {
-    globalThis.chrome = { i18n: { getUILanguage: () => language } };
-    const result = mod.getCommandLabels(names);
-    globalThis.chrome = beforeChrome;
-    return result;
+    const messages = messagesIn(language);
+    return Object.fromEntries(names.map((n) => [n, messages[`command_${n.replaceAll(".", "_")}`]?.message]));
   };
   // Every two-key command has a Japanese label.
   const names = Object.values(keyMapping).filter((m) => !m.command).flatMap((m) => Object.values(m).map((e) => e.command));
   assert.ok(names.length > 25);
   for (const [name, label] of Object.entries(labels("ja", names))) assert.match(label, /[ぁ-ん一-龠]/, name);
-  assert.equal(labels("en-US", ["scrollToTop"]).scrollToTop, "Scroll to the top of the page");
+  assert.equal(mod.getCommandLabels(["scrollToTop"]).scrollToTop, "Scroll to the top of the page");
 
   const open = (settings = {}) => {
     const { w } = openPage("<p>x</p>", { settings });

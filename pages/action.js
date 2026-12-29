@@ -1,3 +1,4 @@
+import "../lib/i18n.js";
 import "../lib/utils.js";
 import "../lib/dom_utils.js";
 import "../lib/settings.js";
@@ -54,7 +55,7 @@ const ActionPage = {
 
     const onUpdated = () => {
       saveButton.disabled = false;
-      saveButton.textContent = "Save changes";
+      saveButton.textContent = I18n.get("saveChanges");
       this.syncEnabledKeysCaption();
       this.showValidationErrors();
     };
@@ -108,7 +109,7 @@ const ActionPage = {
         validationEl.textContent = "";
       } else {
         row.classList.add("validationError");
-        validationEl.textContent = "Pattern does not match the current URL";
+        validationEl.textContent = I18n.get("action_patternMismatch");
       }
     }
   },
@@ -119,13 +120,13 @@ const ActionPage = {
   },
 
   syncEnabledKeysCaption() {
-    let caption = "All";
+    let caption = "action_all";
     const rules = exclusionRulesEditor.Editor.getRules();
     if (rules.length > 0) {
       const hasBlankPassKeysRule = rules.find((r) => r.passKeys.length == 0);
-      caption = hasBlankPassKeysRule ? "No" : "Some";
+      caption = hasBlankPassKeysRule ? "action_none" : "action_some";
     }
-    document.querySelector("#how-many-enabled").textContent = caption;
+    document.querySelector("#how-many-enabled").textContent = I18n.get(caption);
   },
 
   async onSave() {
@@ -136,7 +137,7 @@ const ActionPage = {
     Settings.set("exclusionRules", rules);
     const el = document.querySelector("#save");
     el.disabled = true;
-    el.textContent = "Saved";
+    el.textContent = I18n.get("saved");
   },
 
   getPatternRegExp(patternStr) {

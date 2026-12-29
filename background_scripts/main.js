@@ -1,3 +1,4 @@
+import "../lib/i18n.js";
 import "../lib/utils.js";
 import "../lib/settings.js";
 import "../lib/url_utils.js";
@@ -130,7 +131,7 @@ function toggleMuteTab(request, sender) {
         chrome.tabs.sendMessage(tabId, {
           frameId: sender.frameId,
           handler: "showMessage",
-          message: `Muting ${audibleUnmutedTabs.length} tab(s).`,
+          message: I18n.get("tabs_muting", audibleUnmutedTabs.length),
         });
         for (tab of audibleUnmutedTabs) {
           muteTab(tab);
@@ -139,7 +140,7 @@ function toggleMuteTab(request, sender) {
         chrome.tabs.sendMessage(tabId, {
           frameId: sender.frameId,
           handler: "showMessage",
-          message: "Unmuting all muted tabs.",
+          message: I18n.get("tabs_unmutingAll"),
         });
         for (tab of tabs) {
           if (tab.mutedInfo.muted) {
@@ -153,13 +154,13 @@ function toggleMuteTab(request, sender) {
       chrome.tabs.sendMessage(tabId, {
         frameId: sender.frameId,
         handler: "showMessage",
-        message: "Unmuted tab.",
+        message: I18n.get("tabs_unmuted"),
       });
     } else {
       chrome.tabs.sendMessage(tabId, {
         frameId: sender.frameId,
         handler: "showMessage",
-        message: "Muted tab.",
+        message: I18n.get("tabs_muted"),
       });
     }
     muteTab(currentTab);
@@ -441,10 +442,8 @@ const BackgroundCommands = {
     chrome.tabs.sendMessage(tabId, {
       handler: "showMessage",
       message: count === 0
-        ? "No duplicate tabs"
-        : count === 1
-        ? "Closed 1 tab. X reopens it"
-        : `Closed ${count} tabs. ${count}X reopens them`,
+        ? I18n.get("tabs_noDuplicates")
+        : I18n.count("tabs_closedDuplicates", count),
     }, { frameId: sender.frameId });
   },
 
@@ -946,9 +945,8 @@ async function showUpgradeMessageIfNecessary(onInstalledDetails) {
     {
       type: "basic",
       iconUrl: chrome.runtime.getURL("icons/icon128.png"),
-      title: "Neovimium Upgrade",
-      message:
-        `Neovimium has been upgraded to version ${currentVersion}. Click here for more information.`,
+      title: I18n.get("upgrade_title"),
+      message: I18n.get("upgrade_message", currentVersion),
       isClickable: true,
     },
   );

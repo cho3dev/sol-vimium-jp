@@ -3,7 +3,8 @@
 // Properties:
 // - advanced: advanced commands are not shown in the help dialog by default.
 // - background: whether this command has to be run by the background page.
-// - desc: shown in the help dialog and command listing page.
+// - desc: shown in the help dialog and command listing page. This text, `details` and `options` are
+//   also in _locales, where they get translated.
 // - details: extra help information that will only be shown on the command listing page.
 // - group: commands are displayed in groups in the help dialog and command listing.
 // - noRepeat: whether this command can be used with a count key prefix.
@@ -721,5 +722,24 @@ const list = [
     topFrame: true,
   },
 ];
+
+// Shows the commands in the user's language. The English text stays available, since users of the
+// command palette may know a command by that.
+for (const command of list) {
+  command.englishDesc = command.desc;
+  // The e2e test harness imports this file outside of the extension.
+  if (globalThis.chrome?.i18n) {
+    const key = `command_${command.name.replaceAll(".", "_")}`;
+    const translate = (suffix, text) => chrome.i18n.getMessage(key + suffix) || text;
+    command.desc = translate("", command.desc);
+    if (command.details) {
+      command.details = translate("_details", command.details);
+    }
+    for (const [name, text] of Object.entries(command.options ?? {})) {
+      const suffix = name.replace(/\W+/g, "_").replace(/^_|_$/g, "");
+      command.options[name] = translate(`_option_${suffix}`, text);
+    }
+  }
+}
 
 export { list };

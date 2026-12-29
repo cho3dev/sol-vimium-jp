@@ -80,7 +80,7 @@ const KeyMappingsParser = {
       // Check that the modifier is valid and not capitalized.
       const mod = key.split("-")[0].slice(1);
       if (!validModifiers.includes(mod)) {
-        return `${key} has an invalid modifier; valid modifiers are ${validModifiers}`;
+        return I18n.get("keyError_modifier", key, validModifiers);
       }
     };
     const validateUrl = function (str) {
@@ -98,7 +98,7 @@ const KeyMappingsParser = {
       switch (action) {
         case "map": {
           if (tokens.length < 3) {
-            errors.push(`"map" requires at least 2 arguments in the line: ${line}`);
+            errors.push(I18n.get("keyError_map", line));
             continue;
           }
           const [_, key, command] = tokens;
@@ -111,7 +111,7 @@ const KeyMappingsParser = {
           }
           const commandInfo = commandsByName[command];
           if (!commandInfo) {
-            errors.push(`"${command}" is not a valid command in the line: ${line}`);
+            errors.push(I18n.get("keyError_command", command, line));
             continue;
           }
           const keySequence = this.parseKeySequence(key);
@@ -137,14 +137,11 @@ const KeyMappingsParser = {
                 continue;
               }
               hasUnknownOption = true;
-              errors.push(
-                `Command ${command} does not support option ${option}. ` +
-                  `Is this meant to be a valid URL?`,
-              );
+              errors.push(I18n.get("keyError_optionUrl", command, option));
               break;
             } else {
               hasUnknownOption = true;
-              errors.push(`Command ${command} does not support option ${option}`);
+              errors.push(I18n.get("keyError_option", command, option));
               break;
             }
           }
@@ -164,7 +161,7 @@ const KeyMappingsParser = {
         }
         case "unmap": {
           if (tokens.length != 2) {
-            errors.push(`Incorrect usage for unmap in the line: ${line}`);
+            errors.push(I18n.get("keyError_unmap", line));
             continue;
           }
           const key = tokens[1];
@@ -179,7 +176,7 @@ const KeyMappingsParser = {
         }
         case "mapkey": {
           if (tokens.length != 3) {
-            errors.push(`Incorrect usage for mapKey in the line: ${line}`);
+            errors.push(I18n.get("keyError_mapKey", line));
             continue;
           }
           const fromChar = this.parseKeySequence(tokens[1]);
@@ -190,14 +187,12 @@ const KeyMappingsParser = {
           if (isValid) {
             mapKeyRegistry[fromChar[0]] = toChar[0];
           } else {
-            errors.push(
-              `mapkey only supports mapping keys which are single characters. Line: ${line}`,
-            );
+            errors.push(I18n.get("keyError_mapKeyLength", line));
           }
           break;
         }
         default:
-          errors.push(`"${action}" is not a valid config command in line: ${line}`);
+          errors.push(I18n.get("keyError_action", action, line));
       }
     }
 

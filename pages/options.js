@@ -52,7 +52,7 @@ async function initReadPages() {
     checkbox.checked = Boolean((await chrome.storage.local.get("rememberPages")).rememberPages);
     // The background page does this, since it also holds the pages in memory.
     const count = await chrome.runtime.sendMessage({ handler: "countReadPages" }) ?? 0;
-    status.textContent = `${count} page${count === 1 ? "" : "s"} kept.`;
+    status.textContent = I18n.count("options_readPages_count", count);
   };
   checkbox.addEventListener("change", async () => {
     await chrome.storage.local.set({ rememberPages: checkbox.checked });
@@ -77,7 +77,7 @@ export async function init() {
   const onUpdated = () => {
     maintainNewTabUrlView();
     saveButton.disabled = false;
-    saveButton.textContent = "Save changes";
+    saveButton.textContent = I18n.get("saveChanges");
   };
 
   for (const el of document.querySelectorAll("input, textarea")) {
@@ -116,7 +116,7 @@ export async function init() {
 
   globalThis.onbeforeunload = () => {
     if (!saveButton.disabled) {
-      return "You have unsaved changes to options.";
+      return I18n.get("options_unsaved");
     }
   };
 
@@ -239,17 +239,17 @@ function getValidationErrors() {
   // linkHintCharacters field.
   text = getEl("linkHintCharacters").value.trim();
   if (text != removeDuplicateChars(text)) {
-    results["linkHintCharacters"] = "This cannot contain duplicate characters.";
+    results["linkHintCharacters"] = I18n.get("options_error_duplicates");
   } else if (text.length <= 1) {
-    results["linkHintCharacters"] = "This must be at least two characters long.";
+    results["linkHintCharacters"] = I18n.get("options_error_tooShort");
   }
 
   // linkHintNumbers field.
   text = getEl("linkHintNumbers").value.trim();
   if (text != removeDuplicateChars(text)) {
-    results["linkHintNumbers"] = "This cannot contain duplicate characters.";
+    results["linkHintNumbers"] = I18n.get("options_error_duplicates");
   } else if (text.length <= 1) {
-    results["linkHintNumbers"] = "This must be at least two characters long.";
+    results["linkHintNumbers"] = I18n.get("options_error_tooShort");
   }
 
   return results;
@@ -315,7 +315,7 @@ export async function save() {
   await Settings.setSettings(getSettingsFromForm());
   const el = document.querySelector("#save");
   el.disabled = true;
-  el.textContent = "Saved";
+  el.textContent = I18n.get("saved");
 }
 
 function showElement(el, visible) {
@@ -387,7 +387,7 @@ function onUploadBackupClicked() {
         backup = JSON.parse(reader.result);
       } catch (error) {
         console.log("parsing error:", error);
-        alert("Failed to parse the backup: " + error);
+        alert(I18n.get("options_restore_failed", error));
         return;
       }
 
@@ -395,8 +395,8 @@ function onUploadBackupClicked() {
       setFormFromSettings(Settings.getSettings());
       const saveButton = document.querySelector("#save");
       saveButton.disabled = true;
-      saveButton.textContent = "Saved";
-      alert("Settings have been restored from the backup.");
+      saveButton.textContent = I18n.get("saved");
+      alert(I18n.get("options_restore_done"));
     };
   }
 }

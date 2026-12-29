@@ -78,10 +78,7 @@ class NormalMode extends KeyHandlerMode {
     }
 
     if ((registryEntry.repeatLimit != null) && (registryEntry.repeatLimit < count)) {
-      const result = confirm(
-        `You have asked Neovimium to perform ${count} repetitions of the ` +
-          `command "${registryEntry.command}". Are you sure you want to continue?`,
-      );
+      const result = confirm(I18n.get("repeat_confirm", count, registryEntry.command));
       if (!result) {
         return;
       }
@@ -134,7 +131,7 @@ const LastCommand = {
         count: count ?? lastCommand.count,
       });
     } else {
-      HUD.show("There's no command to repeat yet", 2000);
+      HUD.show(I18n.get("repeat_nothing"), 2000);
     }
   },
 };
@@ -142,7 +139,7 @@ const LastCommand = {
 function enterNormalMode(count) {
   const mode = new NormalMode();
   mode.init({
-    indicator: "Normal mode (pass keys disabled)",
+    indicator: I18n.get("mode_normal"),
     exitOnEscape: true,
     singleton: "enterNormalMode",
     count,
@@ -249,7 +246,7 @@ const NormalModeCommands = {
       if (url.length > maxLength) {
         url = url.slice(0, maxLength - 2) + "...";
       }
-      HUD.show(`Yanked ${url}`, 2000);
+      HUD.show(I18n.get("copied", url), 2000);
     });
   },
 
@@ -398,7 +395,7 @@ const NormalModeCommands = {
     );
 
     if (visibleInputs.length === 0) {
-      HUD.show("There are no inputs to focus.", 1000);
+      HUD.show(I18n.get("noInputs"), 1000);
       return;
     }
 

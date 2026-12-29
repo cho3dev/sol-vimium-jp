@@ -169,7 +169,7 @@ const Page = {
   },
 
   showAdvancedCommands(visible) {
-    const caption = visible ? "Hide advanced commands" : "Show advanced commands";
+    const caption = I18n.get(visible ? "help_hideAdvanced" : "help_showAdvanced");
     document.querySelector("#toggle-advanced a").textContent = caption;
     if (visible) {
       Page.dialogElement.classList.add("show-advanced");

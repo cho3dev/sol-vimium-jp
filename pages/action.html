@@ -10,49 +10,49 @@
 
   <body class="vimium-body">
     <div id="not-enabled-error" style="display: none">
-      <h1>
+      <h1 data-i18n="action_notAllowed">
         Neovimium is not allowed to run on this page.
       </h1>
-      <p>
+      <p data-i18n="action_notAllowed_help">
         Your browser does not run web extensions like Neovimium on certain pages, usually for security
         reasons.
       </p>
     </div>
 
     <div id="firefox-missing-permissions-error" style="display: none">
-      <h1>
+      <h1 data-i18n="action_firefox">
         Neovimium is missing the "all hosts" permission.
       </h1>
-      <p>
+      <p data-i18n="action_firefox_help">
         Firefox requires users to manually grant this permission to extensions. You can enable it
         via the button below:
       </p>
 
       <p>
-        <button id="grant-hosts-permission">Enable all hosts permission</button>
+        <button id="grant-hosts-permission" data-i18n="action_firefox_enable">Enable all hosts permission</button>
       </p>
 
-      <p>
+      <p data-i18n="action_firefox_or">
         Or by navigating to:
       </p>
 
-      <p>
+      <p data-i18n="action_firefox_path">
         about:addons > Neovimium > Manage (click the 3 dot menu) > Permissions > <br> Enable the
         "Access your data for all websites" permission.
       </p>
-      <p>
+      <p data-i18n="action_firefox_more">
         <a href="https://github.com/philc/vimium/wiki/Permissions">See here</a> for more info about
         this permission.
       </p>
     </div>
 
     <div id="dialog-body">
-      <div>
+      <div data-i18n="action_enabledKeys">
         <span id="how-many-enabled">All</span> Neovimium keys are enabled on this page.
       </div>
 
       <div id="add-first-rule-container">
-        <button id="add-first-rule">Exclude Neovimium keys on this page</button>
+        <button id="add-first-rule" data-i18n="action_exclude">Exclude Neovimium keys on this page</button>
       </div>
 
       <div id="exclusions-container" style="display: none">
@@ -61,41 +61,44 @@
             <thead>
               <tr>
                 <td>
-                  <span class="exclusion-header-text">Patterns matching the current page</span>
+                  <span class="exclusion-header-text" data-i18n="action_patterns">Patterns matching the current page</span>
                 </td>
-                <td><span class="exclusion-header-text">Keys to exclude</span></td>
+                <td><span class="exclusion-header-text" data-i18n="exclusions_keys">Keys to exclude</span></td>
               </tr>
             </thead>
           </table>
         </div>
 
-        <button id="exclusion-add-button">Add rule</button>
+        <button id="exclusion-add-button" data-i18n="exclusions_addRule">Add rule</button>
       </div>
     </div>
 
     <footer>
-      <div class="options-message">
+      <div class="options-message" data-i18n="action_seeAll">
         See all exclusion rules on the <a id="optionsLink" target="_blank">Options</a> page.
       </div>
       <div>
-        <button id="cancel">Cancel</button>
-        <button id="save" disabled="true">No changes</button>
+        <button id="cancel" data-i18n="cancel">Cancel</button>
+        <button id="save" disabled="true" data-i18n="noChanges">No changes</button>
       </div>
     </footer>
 
     <template id="exclusion-rule-template">
       <tr class="rule">
         <td>
-          <input type="text" name="pattern" spellcheck="false" placeholder="URL pattern" />
+          <input type="text" name="pattern" spellcheck="false" placeholder="URL pattern" data-i18n-placeholder="exclusions_pattern_placeholder" />
           <div class="validationMessage"></div>
         </td>
         <td>
-          <input type="text" name="passKeys" spellcheck="false" placeholder="All" />
+          <input type="text" name="passKeys" spellcheck="false" placeholder="All" data-i18n-placeholder="exclusions_keys_placeholder" />
         </td>
         <td>
           <input type="button" class="remove" value="&#x2716;" />
         </td>
       </tr>
     </template>
+
+    <script src="../lib/i18n.js"></script>
+    <script src="fill_in_language.js"></script>
   </body>
 </html>

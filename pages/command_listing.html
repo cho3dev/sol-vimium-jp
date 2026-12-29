@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8">
     <meta name="color-scheme" content="light dark">
-    <title>Neovimium Commands</title>
+    <title data-i18n="commands_title">Neovimium Commands</title>
     <link rel="stylesheet" type="text/css" href="../content_scripts/vimium.css" />
     <link rel="stylesheet" type="text/css" href="key_mappings.css" />
     <link rel="stylesheet" type="text/css" href="command_listing.css" />
@@ -13,28 +13,28 @@
 
   <body class="vimium-body">
     <header>
-      Neovimium Commands
+      <span data-i18n="commands_title">Neovimium Commands</span>
       <a id="github-link" href="https://www.github.com/philc/vimium">
         <img id="github" src="../github.svg">
       </a>
     </header>
     <nav>
       <ul>
-        <li><a href="#navigation">Navigating the page</a></li>
-        <li><a href="#history">Navigating history</a></li>
-        <li><a href="#find">Using find</a></li>
-        <li><a href="#tabs">Manipulating tabs</a></li>
-        <li><a href="#misc">Miscellaneous</a></li>
+        <li><a href="#navigation" data-i18n="group_navigation">Navigating the page</a></li>
+        <li><a href="#history" data-i18n="group_history">Navigating history</a></li>
+        <li><a href="#find" data-i18n="group_find">Using find</a></li>
+        <li><a href="#tabs" data-i18n="group_tabs">Manipulating tabs</a></li>
+        <li><a href="#misc" data-i18n="group_misc">Miscellaneous</a></li>
       </ul>
     </nav>
 
     <main>
-      <h2 id="navigation" data-group="navigation">Navigating the page</h2>
-      <h2 id="vomnibar" data-group="vomnibar">Using the vomnibar</h2>
-      <h2 id="find" data-group="find">Using find</h2>
-      <h2 id="history" data-group="history">Navigating history</h2>
-      <h2 id="tabs" data-group="tabs">Manipulating tabs</h2>
-      <h2 id="misc" data-group="misc">Miscellaneous</h2>
+      <h2 id="navigation" data-group="navigation" data-i18n="group_navigation">Navigating the page</h2>
+      <h2 id="vomnibar" data-group="vomnibar" data-i18n="group_vomnibar">Using the Vomnibar</h2>
+      <h2 id="find" data-group="find" data-i18n="group_find">Using find</h2>
+      <h2 id="history" data-group="history" data-i18n="group_history">Navigating history</h2>
+      <h2 id="tabs" data-group="tabs" data-i18n="group_tabs">Manipulating tabs</h2>
+      <h2 id="misc" data-group="misc" data-i18n="group_misc">Miscellaneous</h2>
     </main>
 
     <template id="command">
@@ -46,7 +46,7 @@
         <p class="desc">Example description.</p>
         <p class="details"></p>
         <div class="options">
-          <p><strong>Options</strong></p>
+          <p><strong data-i18n="commands_options">Options</strong></p>
           <ul></ul>
         </div>
       </div>
@@ -57,5 +57,8 @@
         <span class="key"></span><span class="comma">,</span>
       </div>
     </template>
+
+    <script src="../lib/i18n.js"></script>
+    <script src="fill_in_language.js"></script>
   </body>
 </html>

@@ -5,6 +5,7 @@
 //
 
 import "../lib/types.js";
+import "../lib/i18n.js";
 import "../lib/utils.js";
 import "../lib/url_utils.js";
 import "../lib/settings.js";
@@ -91,8 +92,7 @@ class VomnibarUI {
   // name: one of [omni, bookmarks, commands, tabs].
   setCompleterName(name) {
     this.completerName = name;
-    const capitalize = (s) => s[0].toUpperCase() + s.slice(1);
-    const placeholder = { omni: "", tabText: "Text of open tabs" }[name] ?? capitalize(name);
+    const placeholder = name === "omni" ? "" : I18n.get(`vomnibar_${name}`);
     this.input.setAttribute("placeholder", placeholder);
     this.reset();
   }

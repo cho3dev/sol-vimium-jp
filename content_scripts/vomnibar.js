@@ -28,9 +28,9 @@ const Vomnibar = {
   async activateReadPages(sourceFrameId) {
     const { rememberPages } = await chrome.storage.local.get("rememberPages");
     if (!rememberPages) {
-      if (confirm(ReadPage.question)) {
+      if (confirm(I18n.get("readPages_question"))) {
         await chrome.storage.local.set({ rememberPages: true });
-        HUD.show(ReadPage.enabledMessage, 5000);
+        HUD.show(I18n.get("readPages_on"), 5000);
       }
       return;
     }
@@ -51,7 +51,7 @@ const Vomnibar = {
     }
     const headings = Headings.collect();
     if (headings.length === 0) {
-      HUD.show("This page has no headings", 2000);
+      HUD.show(I18n.get("vomnibar_noHeadings"), 2000);
       return;
     }
     this.open(sourceFrameId, { completer: "headings", selectFirst: true, headings });

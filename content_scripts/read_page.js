@@ -8,26 +8,6 @@ const ReadPage = {
   seconds: 0,
   savedUrl: null,
 
-  isJapanese: navigator.language?.startsWith("ja"),
-
-  get question() {
-    return this.isJapanese
-      ? "読んだページの文章をこのパソコンに残し、あとで gh で探せるようにしますか？\n\n" +
-        "・15秒以上見たページだけを、90日間残します。外には送りません。\n" +
-        "・パスワード欄のあるページと、シークレットウィンドウは残しません。\n" +
-        "・設定画面でいつでも止められ、まとめて消せます。"
-      : "Keep the text of pages you read on this computer, so that gh can search it?\n\n" +
-        "- Only pages you look at for 15 seconds or more, for 90 days. Nothing is sent anywhere.\n" +
-        "- Never pages with a password box, or incognito windows.\n" +
-        "- You can stop, or delete everything, on the options page.";
-  },
-
-  get enabledMessage() {
-    return this.isJapanese
-      ? "オンにしました。これから読むページを gh で探せます"
-      : "Turned on. gh will search the pages you read from now on";
-  },
-
   async init() {
     if (!DomUtils.isTopFrame() || chrome.extension.inIncognitoContext) {
       return;

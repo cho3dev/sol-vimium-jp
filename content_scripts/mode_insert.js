@@ -63,7 +63,7 @@ class InsertMode extends Mode {
 
     const defaults = {
       name: "insert",
-      indicator: !this.permanent && !Settings.get("hideHud") ? "Insert mode" : null,
+      indicator: !this.permanent && !Settings.get("hideHud") ? I18n.get("mode_insert") : null,
       keypress: handleKeyEvent,
       keydown: handleKeyEvent,
     };
@@ -115,7 +115,7 @@ class PassNextKeyMode extends Mode {
 
     super.init({
       name: "pass-next-key",
-      indicator: "Pass next key.",
+      indicator: I18n.get("mode_passNextKey"),
       // We exit on blur because, once we lose the focus, we can no longer track key events.
       exitOnBlur: globalThis,
       keypress: () => {

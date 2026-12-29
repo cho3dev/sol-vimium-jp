@@ -34,8 +34,8 @@ const Marks = {
     }
   },
 
-  showMessage(message, keyChar) {
-    HUD.show(`${message} \"${keyChar}\".`, 1000);
+  showMessage(key, keyChar) {
+    HUD.show(I18n.get(key, keyChar), 1000);
   },
 
   // If <Shift> is depressed, then it's a global mark, otherwise it's a local mark. This is
@@ -55,7 +55,7 @@ const Marks = {
     this.mode = new Mode();
     this.mode.init({
       name: "create-mark",
-      indicator: "Create mark...",
+      indicator: I18n.get("mark_create"),
       exitOnEscape: true,
       suppressAllKeyboardEvents: true,
       keydown: (event) => {
@@ -75,10 +75,10 @@ const Marks = {
                 markName: keyChar,
                 scrollX,
                 scrollY,
-              }, () => this.showMessage("Created global mark", keyChar));
+              }, () => this.showMessage("mark_createdGlobal", keyChar));
             } else {
               localStorage[this.getLocationKey(keyChar)] = this.getMarkString();
-              this.showMessage("Created local mark", keyChar);
+              this.showMessage("mark_createdLocal", keyChar);
             }
           });
           return handlerStack.suppressEvent;
@@ -92,7 +92,7 @@ const Marks = {
     this.mode = new Mode();
     this.mode.init({
       name: "goto-mark",
-      indicator: "Go to mark...",
+      indicator: I18n.get("mark_goto"),
       exitOnEscape: true,
       suppressAllKeyboardEvents: true,
       keydown: (event) => {
@@ -105,9 +105,9 @@ const Marks = {
               chrome.storage.local.get(key, function (items) {
                 if (key in items) {
                   chrome.runtime.sendMessage({ handler: "gotoMark", markName: keyChar });
-                  HUD.show(`Jumped to global mark '${keyChar}'`, 1000);
+                  HUD.show(I18n.get("mark_jumpedGlobal", keyChar), 1000);
                 } else {
-                  HUD.show(`Global mark not set '${keyChar}'`, 1000);
+                  HUD.show(I18n.get("mark_noGlobal", keyChar), 1000);
                 }
               });
             } else {
@@ -122,9 +122,9 @@ const Marks = {
                 } else {
                   globalThis.scrollTo(position.scrollX, position.scrollY);
                 }
-                this.showMessage("Jumped to local mark", keyChar);
+                this.showMessage("mark_jumpedLocal", keyChar);
               } else {
-                this.showMessage("Local mark not set", keyChar);
+                this.showMessage("mark_noLocal", keyChar);
               }
             }
           });

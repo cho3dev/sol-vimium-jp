@@ -124,26 +124,26 @@ class HintDescriptor {
 const isMac = KeyboardUtils.platform === "Mac";
 const OPEN_IN_CURRENT_TAB = {
   name: "open-in-current-tab",
-  indicator: "Open link in current tab",
+  indicator: "hints_open",
 };
 const OPEN_IN_NEW_BG_TAB = {
   name: "open-in-new-background-tab",
-  indicator: "Open link in new tab",
+  indicator: "hints_openInNewTab",
   clickModifiers: { metaKey: isMac, ctrlKey: !isMac },
 };
 const OPEN_IN_NEW_FG_TAB = {
   name: "open-in-new-foreground-tab",
-  indicator: "Open link in new tab and switch to it",
+  indicator: "hints_openAndSwitch",
   clickModifiers: { shiftKey: true, metaKey: isMac, ctrlKey: !isMac },
 };
 const OPEN_WITH_QUEUE = {
   name: "open-with-queue",
-  indicator: "Open multiple links in new tabs",
+  indicator: "hints_openMany",
   clickModifiers: { metaKey: isMac, ctrlKey: !isMac },
 };
 const COPY_LINK_URL = {
   name: "copy-link-url",
-  indicator: "Copy link URL to Clipboard",
+  indicator: "hints_copyUrl",
   linkActivator(link) {
     if (link.href != null) {
       let url = link.href;
@@ -154,27 +154,27 @@ const COPY_LINK_URL = {
       if (28 < url.length) {
         url = url.slice(0, 26) + "....";
       }
-      HUD.show(`Yanked ${url}`, 2000);
+      HUD.show(I18n.get("copied", url), 2000);
     } else {
-      HUD.show("No link to yank.", 2000);
+      HUD.show(I18n.get("copy_noLink"), 2000);
     }
   },
 };
 const OPEN_INCOGNITO = {
   name: "open-incognito",
-  indicator: "Open link in incognito window",
+  indicator: "hints_openIncognito",
   linkActivator(link) {
     chrome.runtime.sendMessage({ handler: "openUrlInIncognito", url: link.href });
   },
 };
 const DOWNLOAD_LINK_URL = {
   name: "download-link-url",
-  indicator: "Download link URL",
+  indicator: "hints_download",
   clickModifiers: { altKey: true, ctrlKey: false, metaKey: false },
 };
 const COPY_LINK_TEXT = {
   name: "copy-link-text",
-  indicator: "Copy link text",
+  indicator: "hints_copyText",
   linkActivator(link) {
     let text = link.textContent;
     if (text.length > 0) {
@@ -182,22 +182,22 @@ const COPY_LINK_TEXT = {
       if (28 < text.length) {
         text = text.slice(0, 26) + "....";
       }
-      HUD.show(`Yanked ${text}`, 2000);
+      HUD.show(I18n.get("copied", text), 2000);
     } else {
-      HUD.show("No text to yank.", 2000);
+      HUD.show(I18n.get("copy_noText"), 2000);
     }
   },
 };
 const HOVER_LINK = {
   name: "hover-link",
-  indicator: "Hover link",
+  indicator: "hints_hover",
   linkActivator(link) {
     new HoverMode(link);
   },
 };
 const FOCUS_LINK = {
   name: "focus-link",
-  indicator: "Focus link",
+  indicator: "hints_focus",
   linkActivator(link) {
     link.focus();
   },
@@ -206,25 +206,25 @@ const FOCUS_LINK = {
 // These two always filter the links by their text, whatever the filterLinkHints setting is.
 const OPEN_BY_TEXT = Object.assign({}, OPEN_IN_CURRENT_TAB, {
   name: "open-by-text",
-  indicator: "Type a link's text",
+  indicator: "hints_typeText",
   filterByText: true,
 });
 const OPEN_BY_TEXT_IN_NEW_TAB = Object.assign({}, OPEN_IN_NEW_BG_TAB, {
   name: "open-by-text-in-new-tab",
-  indicator: "Type a link's text, for a new tab",
+  indicator: "hints_typeTextForNewTab",
   filterByText: true,
 });
 
 // These two put hints on blocks of text rather than on links.
 const COPY_BLOCK = {
   name: "copy-block",
-  indicator: "Copy as Markdown",
+  indicator: "hints_copyMarkdown",
   blocks: true,
   linkActivator: (block) => MarkdownCopy.copy(Markdown.fromBlock(block)),
 };
 const COPY_BLOCK_AND_OPEN_CHAT = {
   name: "copy-block-and-open-chat",
-  indicator: "Copy as Markdown, and open the AI chat",
+  indicator: "hints_copyMarkdownForChat",
   blocks: true,
   linkActivator: (block) => MarkdownCopy.copy(Markdown.fromBlock(block), true),
 };
@@ -285,7 +285,7 @@ const HintCoordinator = {
     this.cacheAllKeydownEvents = cacheAllKeydownEvents = new CacheAllKeydownEvents({
       name: "link-hints/suppress-keyboard-events",
       singleton: "link-hints-mode",
-      indicator: "Collecting hints...",
+      indicator: I18n.get("hints_collecting"),
       exitOnEscape: true,
     });
     // FIXME(smblott) Global link hints is currently insufficiently reliable. If the mode above is
@@ -423,13 +423,13 @@ const MarkdownCopy = {
     }
     const copying = HUD.copyToClipboard(text);
     // Showing a message right away also makes sure that the HUD's frame gets hidden again.
-    HUD.show("Copying", 2000);
+    HUD.show(I18n.get("markdown_copying"), 2000);
     // The text is collected even if copying failed, since `yc` doesn't need the clipboard.
     const [copied, count] = await Promise.all([copying, CollectedText.add(text).catch(() => 0)]);
     const result = copied
-      ? `Copied ${markdown.length} characters`
-      : "Couldn't copy the text";
-    HUD.show(count > 1 ? `${result}. ${count} for yc` : result, 2000);
+      ? I18n.get("markdown_copied", markdown.length)
+      : I18n.get("markdown_failed");
+    HUD.show(count > 1 ? I18n.get("markdown_collected", result, count) : result, 2000);
   },
 
   // Opens the AI chat with what has been collected, and then `text` if there is any.
@@ -442,7 +442,9 @@ const MarkdownCopy = {
     const all = texts.join(CollectedText.separator);
     const copying = HUD.copyToClipboard(all);
     HUD.show(
-      texts.length > 1 ? `Opening the AI chat with ${texts.length} texts` : "Opening the AI chat",
+      texts.length > 1
+        ? I18n.get("chat_openingWithTexts", texts.length)
+        : I18n.get("chat_opening"),
       2000,
     );
     await copying;
@@ -554,7 +556,7 @@ class LinkHintsMode {
       return;
     }
     if (hintDescriptors.length === 0) {
-      HUD.show("No links to select.", 2000);
+      HUD.show(I18n.get("hints_noLinks"), 2000);
       return;
     }
 
@@ -664,12 +666,15 @@ class LinkHintsMode {
         ? this.markerMatcher.linkTextKeystrokeQueue.join("")
         : "";
       if (this.hasCollectedText() && !typedCharacters) {
-        this.hintMode.setIndicator(`Enter: send ${CollectedText.count}. Backspace: discard`);
+        this.hintMode.setIndicator(I18n.get("hints_sendCollected", CollectedText.count));
         return;
       }
-      const indicator = this.mode.filterByText && typedCharacters
+      const modeText = I18n.get(this.mode.indicator);
+      const indicator = !typedCharacters
+        ? I18n.get("hints_idle", modeText)
+        : this.mode.filterByText
         ? this.describeTypedText(typedCharacters)
-        : this.mode.indicator + (typedCharacters ? `: \"${typedCharacters}\"` : "") + ".";
+        : I18n.get("hints_typing", modeText, typedCharacters);
       this.hintMode.setIndicator(indicator);
     }
   }
@@ -679,7 +684,11 @@ class LinkHintsMode {
     const maxLength = 24;
     const shown = text.length > maxLength ? "…" + text.slice(1 - maxLength) : text;
     const count = this.matchCount;
-    const status = count === 0 ? "no link yet" : count === 1 ? "1 link, Enter" : `${count} links`;
+    const status = count === 0
+      ? I18n.get("hints_noneYet")
+      : count === 1
+      ? I18n.get("hints_one")
+      : I18n.get("hints_many", count);
     return `${shown}  (${status})`;
   }
 
@@ -1056,7 +1065,7 @@ class LinkHintsMode {
     this.confirmCallback = callback;
     if (Settings.get("waitForEnterForFilteredHints")) {
       this.confirming = "enter";
-      this.hintMode.setIndicator("Hit <Enter> to proceed...");
+      this.hintMode.setIndicator(I18n.get("hints_pressEnter"));
     } else {
       this.confirming = "timeout";
       this.resetConfirmTimer();
@@ -1888,7 +1897,7 @@ const LocalHints = {
         }
         showLinkText = true;
       } else if ((element.getAttribute("type") || "").toLowerCase() === "file") {
-        linkText = "Choose File";
+        linkText = I18n.get("hints_chooseFile");
       } else if (element.type !== "password") {
         linkText = element.value;
         if (!linkText && "placeholder" in element) {

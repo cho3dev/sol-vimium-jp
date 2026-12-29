@@ -51,7 +51,7 @@ const Headings = {
   goTo(index) {
     const element = this.elements[index];
     if (!element?.isConnected) {
-      HUD.show("That heading is no longer on the page", 2000);
+      HUD.show(I18n.get("headings_gone"), 2000);
       return;
     }
     Marks.setPreviousPosition();

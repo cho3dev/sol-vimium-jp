@@ -27,19 +27,19 @@ export function parseConfig(configText) {
   for (const line of commands.parseLines(configText)) {
     const tokens = line.split(/\s+/);
     if (tokens.length < 2) {
-      errors.push(`This line has less than two tokens: ${line}`);
+      errors.push(I18n.get("engineError_tokens", line));
       continue;
     }
     if (!tokens[0].includes(":")) {
-      errors.push(`This line doesn't include a ":" character: ${line}`);
+      errors.push(I18n.get("engineError_colon", line));
       continue;
     }
     const keyword = tokens[0].split(":")[0];
     const url = tokens[1];
-    const description = tokens.length > 2 ? tokens.slice(2).join(" ") : `search (${keyword})`;
+    const description = tokens.length > 2 ? tokens.slice(2).join(" ") : I18n.get("source_search", keyword);
 
     if (!UrlUtils.urlHasProtocol(url) && !UrlUtils.hasJavascriptProtocol(url)) {
-      errors.push(`This search engine doesn't have a valid URL: ${line}`);
+      errors.push(I18n.get("engineError_url", line));
       continue;
     }
     results[keyword] = new Engine({ keyword, url, description });

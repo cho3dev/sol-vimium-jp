@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
   <head>
-    <title>Neovimium Help</title>
+    <title data-i18n="help_title">Neovimium Help</title>
     <meta name="color-scheme" content="light dark">
     <meta charset="UTF-8">
     <link rel="stylesheet" type="text/css" href="../content_scripts/vimium.css" />
@@ -17,15 +17,15 @@
     <div id="container">
       <div id="dialog">
         <header>
-          <h1>
-            <span class="vim">Vim</span>ium Help
+          <h1 data-i18n="help_heading">
+            Neo<span class="vim">vim</span>ium Help
             <span id="help-dialog-title"></span>
           </h1>
 
           <!-- These buttons are wrapped in a div so they vertically center more evenly. -->
           <div>
-            <a id="options-page" href="#">Options</a>
-            <a href="https://github.com/philc/vimium/wiki" target="_blank">Wiki</a>
+            <a id="options-page" href="#" data-i18n="help_options">Options</a>
+            <a href="https://github.com/philc/vimium/wiki" target="_blank" data-i18n="help_wiki">Wiki</a>
             <a id="close" href="#">&times;</a>
           </div>
         </header>
@@ -35,46 +35,46 @@
         <div id="commands-section">
           <div class="column">
             <div></div>
-            <h2>Navigating the page</h2>
+            <h2 data-i18n="group_navigation">Navigating the page</h2>
             <div data-group="navigation"></div>
 
             <div></div>
-            <h2>Navigating history</h2>
+            <h2 data-i18n="group_history">Navigating history</h2>
             <div data-group="history"></div>
 
             <div></div>
-            <h2>Using find</h2>
+            <h2 data-i18n="group_find">Using find</h2>
             <div data-group="find"></div>
           </div>
 
           <div class="column">
             <div></div>
-            <h2>Using the Vomnibar</h2>
+            <h2 data-i18n="group_vomnibar">Using the Vomnibar</h2>
             <div data-group="vomnibar"></div>
 
             <div></div>
-            <h2>Manipulating tabs</h2>
+            <h2 data-i18n="group_tabs">Manipulating tabs</h2>
             <div data-group="tabs"></div>
 
             <div></div>
-            <h2>Miscellaneous</h2>
+            <h2 data-i18n="group_misc">Miscellaneous</h2>
             <div data-group="misc"></div>
           </div>
         </div>
 
         <div id="toggle-advanced">
-          <a href="#">Show advanced commands</a>
+          <a href="#" data-i18n="help_showAdvanced">Show advanced commands</a>
         </div>
 
         <div class="divider"></div>
 
         <footer>
-          <div>
+          <div data-i18n="help_basedOn">
             Based on <a target="_blank" href="https://github.com/philc/vimium">Vimium</a>, and not
             made by the Vimium project.
           </div>
 
-          <div class="version-info">
+          <div class="version-info" data-i18n="help_version">
             Version <span id="vimium-version"></span>
           </div>
         </footer>
@@ -93,5 +93,8 @@
         <span class="key"></span><span class="comma">,</span>
       </div>
     </template>
+
+    <script src="../lib/i18n.js"></script>
+    <script src="fill_in_language.js"></script>
   </body>
 </html>

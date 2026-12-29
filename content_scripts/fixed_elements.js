@@ -9,12 +9,12 @@ const FixedElements = {
     }
     const count = this.hide();
     if (count > 0) {
-      HUD.show(`Hid ${count} item${count === 1 ? "" : "s"}. zx brings back what it can`, 3000);
+      HUD.show(I18n.count("fixed_hid", count), 3000);
     } else if (this.hidden.length > 0) {
       this.restore();
-      HUD.show("Brought back the hidden items", 2000);
+      HUD.show(I18n.get("fixed_restored"), 2000);
     } else {
-      HUD.show("Nothing here stays in place", 2000);
+      HUD.show(I18n.get("fixed_nothing"), 2000);
     }
   },
 

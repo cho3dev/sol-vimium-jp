@@ -292,7 +292,7 @@ const HUD = {
     await DomUtils.documentComplete();
     await this.init();
     // Since the message is long and surprising, show it for longer to allow more time to reading.
-    this.show("Clipboard actions available only on HTTPS sites", 4000);
+    this.show(I18n.get("copy_needsHttps"), 4000);
   },
 };
 

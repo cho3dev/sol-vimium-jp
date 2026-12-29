@@ -19,7 +19,8 @@ export function populatePage() {
     h4.dataset.engine = engine.constructor.name;
     const explanationEl = el.querySelector(".explanation");
     if (engine.example.explanation) {
-      explanationEl.textContent = engine.example.explanation;
+      explanationEl.textContent = I18n.get(`engine_${engine.constructor.name}`) ||
+        engine.example.explanation;
     } else {
       explanationEl.remove();
     }

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8">
     <meta name="color-scheme" content="light dark">
-    <title>Neovimium Search Completion</title>
+    <title data-i18n="completion_title">Neovimium Search Completion</title>
     <!-- We re-use some styling from the options page, so that the look and feel here is similar -->
     <link rel="stylesheet" type="text/css" href="options.css">
     <link rel="stylesheet" type="text/css" href="doc.css">
@@ -17,13 +17,13 @@
   </head>
 
   <body class="vimium-body documentation">
-    <header>Neovimium Search Completion</header>
-    <p>
+    <header data-i18n="completion_title">Neovimium Search Completion</header>
+    <p data-i18n="completion_intro">
       Search completion is available for custom search engines whose search URL matches one of
       Neovimium's built-in completion engines; that is, the search URL matches one of the regular
       expressions below. Search completion is not available for the default search engine.
     </p>
-    <p>
+    <p data-i18n="completion_configure">
       Custom search engines can be configured on the <a href="options.html" target="_blank"
       >options</a>
       page. <br>
@@ -32,8 +32,8 @@
         target="_blank"
       >wiki</a>.
     </p>
-    <header>Available Completion Engines</header>
-    <p>
+    <header data-i18n="completion_available">Available Completion Engines</header>
+    <p data-i18n="completion_available_help">
       Search completion is available in this version of Neovimium for the following custom search
       engines.
     </p>
@@ -46,14 +46,17 @@
       <div class="engine">
         <p class="explanation"></p>
         <div class="engine-example">
-          <p>Example:</p>
+          <p data-i18n="completion_example">Example:</p>
           <pre></pre>
         </div>
         <div class="regexps">
-          <p>Regular expressions</p>
+          <p data-i18n="completion_regexps">Regular expressions</p>
           <pre></pre>
         </div>
       </div>
     </template>
+
+    <script src="../lib/i18n.js"></script>
+    <script src="fill_in_language.js"></script>
   </body>
 </html>
