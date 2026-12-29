@@ -62,8 +62,8 @@ const messagesIn = (language) => JSON.parse(read(`_locales/${language}/messages.
 const englishI18n = createI18n(messagesIn("en"));
 
 // A page with Vimium's content scripts loaded into it, as Chrome loads them.
-function openPage(html, { settings = {}, respond } = {}) {
-  const dom = new JSDOM(html, { runScripts: "outside-only", pretendToBeVisual: true, url: "https://example.com/" });
+function openPage(html, { settings = {}, respond, url = "https://example.com/" } = {}) {
+  const dom = new JSDOM(html, { runScripts: "outside-only", pretendToBeVisual: true, url });
   const w = dom.window;
   const highlights = new Map();
   const sent = [];
@@ -93,7 +93,7 @@ function openPage(html, { settings = {}, respond } = {}) {
     .filter((f) => f !== "content_scripts/vimium_frontend.js");
   w.eval(files.map(read).join("\n;\n") + `
     ;globalThis.windowIsFocused = () => true; globalThis.frameId = 0;
-    Object.assign(globalThis, { FindMode, HUD, PageText, MigemoClient, Settings, FindModeHistory, FilterHints, NormalModeCommands, AlphabetHints, LinkHintsMode, LocalHints, LinkHints, Markdown, ReadPage, ChatText, HintCoordinator, OPEN_BY_TEXT, Headings, KeyGuide, KeyboardUtils, NormalMode, Vomnibar, Marks, FixedElements, CollectedText, MarkdownCopy, COPY_BLOCK_AND_OPEN_CHAT });
+    Object.assign(globalThis, { FindMode, HUD, PageText, MigemoClient, Settings, FindModeHistory, FilterHints, NormalModeCommands, AlphabetHints, LinkHintsMode, LocalHints, LinkHints, Markdown, ReadPage, ChatText, HintCoordinator, OPEN_BY_TEXT, Headings, KeyGuide, KeyboardUtils, NormalMode, Vomnibar, Marks, FixedElements, CollectedText, MarkdownCopy, Sentences, SearchResults, COPY_BLOCK_AND_OPEN_CHAT });
     globalThis.isEnabledForUrl = true;
     Settings._settings = Object.assign({}, Settings.defaultOptions, ${JSON.stringify(settings)});
     FindModeHistory.rawQueryList = [];
@@ -183,7 +183,7 @@ test("設定画面: 記録の削除は裏側に任せる（裏側の控えも消
 
 test("設定: 意味の検索は、機能ごとに切れて、初めは全部オン", async () => {
   const names = ["meaningsInFindMode", "meaningsInLinkHints", "meaningsInVomnibar", "meaningsInReadPages", "meaningsInHeadings", "meaningsInTabText"];
-  const users = ["lib/migemo_client.js", "background_scripts/main.js", "background_scripts/completion/completers.js", "background_scripts/read_pages.js", "pages/headings_filter.js", "background_scripts/tab_text.js"];
+  const users = ["lib/migemo_client.js", "background_scripts/main.js", "background_scripts/completion/completers.js", "background_scripts/read_pages.js", "pages/page_list_filter.js", "background_scripts/tab_text.js"];
   const { w } = openPage("<p>x</p>");
   for (const name of ["japaneseInput", "headingsList", "showNextKeys", "tabTextSearch", "closeDuplicateTabs", "closeTabsInList", "repeatWithDot", "hideFixedElements", "collectForChat"]) {
     assert.equal(w.Settings.defaultOptions[name], true);
@@ -214,7 +214,7 @@ test("公開前の点検: 部品がそろい、外からコードを読まない
   assert.ok(m.name.length <= 75 && m.description.length <= 132, String(m.description.length));
   assert.deepEqual(m.permissions, ["tabs", "bookmarks", "history", "storage", "sessions", "notifications",
     "scripting", "favicon", "webNavigation", "search"]);
-  for (const f of ["background_scripts/migemo.js", "lib/migemo_client.js", "background_scripts/meanings.js", "background_scripts/read_pages.js", "content_scripts/read_page.js", "lib/markdown.js", "lib/kana.js", "content_scripts/headings.js", "content_scripts/key_guide.js", "content_scripts/fixed_elements.js", "content_scripts/collected_text.js", "pages/headings_filter.js", "background_scripts/tab_text.js", "background_scripts/text_search.js", "background_scripts/duplicate_tabs.js", "lib/vendor/jsmigemo.mjs"]) {
+  for (const f of ["background_scripts/migemo.js", "lib/migemo_client.js", "background_scripts/meanings.js", "background_scripts/read_pages.js", "content_scripts/read_page.js", "lib/markdown.js", "lib/kana.js", "content_scripts/headings.js", "content_scripts/key_guide.js", "content_scripts/fixed_elements.js", "content_scripts/collected_text.js", "pages/page_list_filter.js", "background_scripts/tab_text.js", "background_scripts/text_search.js", "background_scripts/duplicate_tabs.js", "lib/vendor/jsmigemo.mjs"]) {
     assert.ok(!/\beval\(|new Function|innerHTML|insertAdjacentHTML|https:\/\//.test(read(f)), f);
   }
   for (const f of ["MIT-LICENSE.txt", "THIRD_PARTY_LICENSES.txt"]) assert.ok(read(f).length > 500, f);
@@ -709,7 +709,7 @@ test("見出し: ローマ字と意味で絞れ、文字どおりの一致を先
   const settings = {};
   Object.assign(globalThis, { Utils: w.Utils, Settings: { isLoaded: () => true, get: (name) => settings[name] ?? true },
     chrome: { runtime: { sendMessage: async ({ text }) => patterns(text) } } });
-  const { filterHeadings } = await import(path.join(root, "pages/headings_filter.js"));
+  const { filterHeadings } = await import(path.join(root, "pages/page_list_filter.js"));
   const headings = [["利用規約", 2], ["アカウントを削除する", 3], ["料金と支払い", 3, true], ["Delete <all>", 4], ["FAQ", 2]]
     .map(([text, level, isCurrent = false]) => ({ text, level, isCurrent }));
   const find = async (q) => {
@@ -1031,6 +1031,168 @@ test("ym を重ねて yc: 別のページの分もまとめて渡し、渡した
   const g = open("<p>四つ目</p>", { collectForChat: false });
   await g.copy(false);
   assert.equal(session.data.collectedText, undefined);
+});
+
+const terms = `<h1>利用規約</h1><p>最初に<b>お読み</b>ください。解約は更新日の7日前までにお申し
+  出ください。「返金はありません。」と書いてあります。</p>
+<h2>第8条 料金</h2><p>期間の途中でキャンセルしても返金しません。</p><p>----</p><p hidden>解約（見えない文）。</p>
+<h2>Terms</h2><p>You can cancel at any time. We keep your data.</p>`;
+
+test("文の一覧: ページを文に分け、上の見出しを付ける", () => {
+  const { w } = openPage(terms);
+  assert.deepEqual([...w.Sentences.collect()].map((s) => [s.text, s.heading]), [
+    ["利用規約", ""],
+    ["最初にお読みください。", "利用規約"],
+    ["解約は更新日の7日前までにお申し 出ください。", "利用規約"],
+    ["「返金はありません。」", "利用規約"],
+    ["と書いてあります。", "利用規約"],
+    ["第8条 料金", ""],
+    ["期間の途中でキャンセルしても返金しません。", "第8条 料金"],
+    ["Terms", ""],
+    ["You can cancel at any time.", "Terms"],
+    ["We keep your data.", "Terms"],
+  ]);
+});
+
+test("文の一覧: 選んだ文の中の一致へ移って光り、n で次へ進む", async () => {
+  const { w, sent, highlights } = openPage(terms);
+  w.DomUtils.getViewportTopLeft = () => ({ top: 0, left: 0 });
+  w.FindModeHistory.saveQuery = async (q) => { w.FindModeHistory.rawQueryList = [q]; };
+  const active = () => String([...highlights.get("vimium-find-active")][0]);
+  const place = () => w.getSelection().anchorNode.data.slice(w.getSelection().anchorOffset).slice(0, 6);
+  const texts = [...w.Sentences.collect()].map((x) => x.text);
+  const go = (start, query) => w.Sentences.goTo(texts.findIndex((t) => t.startsWith(start)), query);
+  await go("期間の", "henkin");
+  assert.equal(place(), "返金しません");
+  assert.equal(active(), "返金");
+  assert.ok(w.Marks.localRegisters["`"]);
+  await w.NormalModeCommands.performFind(1);
+  assert.equal(place(), "返金はありま");
+  // A word with the same meaning.
+  await go("You can", "kaiyaku");
+  assert.equal(place(), "cancel");
+  // Words which aren't next to each other.
+  await go("解約は", "moushide kaiyaku");
+  assert.equal(place(), "解約は更新日");
+  // The page has changed since.
+  w.document.querySelectorAll("p")[1].remove();
+  await go("期間の", "henkin");
+  assert.match(sent.at(-1).hud, /no longer/);
+});
+
+test("文の一覧: 打った言葉で絞れ、件数と文字どおりの一致が分かる", async () => {
+  const before = [globalThis.chrome, globalThis.Settings, globalThis.Utils];
+  const { w } = openPage("<p>x</p>");
+  const settings = {};
+  Object.assign(globalThis, { Utils: w.Utils, Settings: { isLoaded: () => true, get: (name) => settings[name] ?? true },
+    chrome: { runtime: { sendMessage: async ({ text }) => patterns(text) } } });
+  const { filterSentences, maxSentences } = await import(path.join(root, "pages/page_list_filter.js"));
+  const sentences = ["You can cancel <now>.", "解約は7日前まで。", "天気の話。", "解約とキャンセルの違い。"].map((text) => ({ text, heading: "A <B>" }));
+  const find = async (q, from = sentences) => {
+    const { completions, selection, count } = await filterSentences(from, q);
+    return [completions.map((c) => c.sentenceIndex), selection, count];
+  };
+  assert.deepEqual(await find(""), [[], -1, 0]);
+  assert.deepEqual(await find("kaiyaku"), [[0, 1, 3], 1, 3]);
+  assert.deepEqual(await find("かいやく 7日"), [[1], 0, 1]);
+  assert.deepEqual(await find("zzz"), [[], -1, 0]);
+  settings.meaningsInSentences = false;
+  assert.deepEqual(await find("kaiyaku"), [[1, 3], 0, 2]);
+  const [first] = (await filterSentences(sentences, "cancel")).completions;
+  assert.equal(first.html, `<div class="sentence">You can <span class="match">cancel</span> &lt;now&gt;.</div><div class="sentence-heading">A &lt;B&gt;</div>`);
+  // A long sentence is cut so that the match shows.
+  const long = [{ text: "あ".repeat(500) + "解約" + "い".repeat(500), heading: "" }];
+  const { html } = (await filterSentences(long, "kaiyaku")).completions[0];
+  assert.match(html, /^<div class="sentence">…あ{40}<span class="match">解約<\/span>い{118}…<\/div>$/);
+  // Many matches, on a long page.
+  const many = Array.from({ length: 5000 }, (_, i) => ({ text: `解約の説明その${i}。`, heading: "" }));
+  const start = performance.now();
+  const [shown, , count] = await find("kaiyaku", many);
+  assert.deepEqual([shown.length, count], [maxSentences, 5000]);
+  assert.ok(performance.now() - start < 500);
+  [globalThis.chrome, globalThis.Settings, globalThis.Utils] = before;
+});
+
+test("検索結果: 上下キーで結果を移り、広告、横の欄、検索サイト自身へのリンクは飛ばす", () => {
+  const result = (href, title, attributes = "") => `<div ${attributes}><a href="${href}"><h3>${title}</h3></a></div>`;
+  const pages = {
+    // The title is a heading in a link on some sites, and a link in a heading on others.
+    "https://www.google.co.jp/search?q=x": result("https://ad.example/", "広告", `id="tads"`) + result("https://a.example/", "A") + result("/search?q=x&udm=2", "画像") + result("https://b.example/", "B") + result("https://side.example/", "横", `class="side"`),
+    "https://www.bing.com/search?q=x": `<li class="b_ad"><h2><a href="https://ad.example/">広告</a></h2></li><h2><a href="https://www.bing.com/ck/a?u=1">A</a></h2><h2>People also ask</h2><h2><a href="https://www.bing.com/ck/a?u=2">B</a></h2>`,
+    "https://search.yahoo.co.jp/search?p=x": result("https://a.example/", "A") + result("https://search.yahoo.co.jp/realtime/search?p=x", "リアルタイム") + result("https://b.example/", "B"),
+    "https://duckduckgo.com/?q=x": `<article><h2><a href="https://a.example/">A</a></h2></article><article><h2><a href="https://b.example/">B</a></h2></article>`,
+    "https://example.com/search?q=x": result("https://a.example/", "A") + result("https://b.example/", "B"),
+  };
+  const open = (url, settings = {}) => {
+    const { w } = openPage(`<input><select></select>${pages[url]}`, { settings, url });
+    let scroll = 0;
+    w.Element.prototype.getBoundingClientRect = function () {
+      const top = 100 + 600 * [...w.document.querySelectorAll("a")].indexOf(this) - scroll;
+      return { top, bottom: top + 20, height: 20, width: 200, left: this.closest(".side") ? 900 : 100 };
+    };
+    w.Element.prototype.scrollIntoView = function () { scroll += this.getBoundingClientRect().top - 100; };
+    const mode = new w.NormalMode();
+    mode.init();
+    mode.setKeyMapping({ g: { g: { command: "scrollToTop" } } });
+    // Returns the title of the selected result, or null if the key goes to the page.
+    const press = (key, more = {}) => {
+      const isHandled = mode.onKeydown({ key, code: "", type: "keydown", target: w.document.body, preventDefault() {}, stopImmediatePropagation() {}, ...more }) === w.handlerStack.suppressEvent;
+      return isHandled ? w.document.activeElement.textContent : null;
+    };
+    return { w, press, scrollBy: (y) => { scroll += y; } };
+  };
+  for (const url of Object.keys(pages)) {
+    const { w, press } = open(url);
+    const keys = ["ArrowDown", "ArrowDown", "ArrowDown", "ArrowUp", "ArrowUp"].map((key) => press(key));
+    assert.deepEqual(keys, url.includes("example.com") ? [null, null, null, null, null] : ["A", "B", null, "A", null], url);
+    if (!url.includes("example.com")) assert.equal(w.document.querySelectorAll(".vimium-search-result").length, 1);
+  }
+  const google = Object.keys(pages)[0];
+  const { w, press, scrollBy } = open(google);
+  assert.equal(press("ArrowDown", { ctrlKey: true }), null);
+  w.document.querySelector("select").focus();
+  assert.equal(press("ArrowDown"), null);
+  w.document.activeElement.blur();
+  assert.equal(press("ArrowDown"), "A");
+  // After scrolling away with other keys, this goes on from what's in view.
+  scrollBy(-3000);
+  assert.equal(press("ArrowDown"), null);
+  scrollBy(3000 + 1200);
+  assert.equal(press("ArrowUp"), "B");
+  // Visual mode uses the arrow keys itself.
+  w.eval(`Mode.singletons = { "visual-mode-group": {} };`);
+  assert.equal(press("ArrowUp"), null);
+  assert.equal(open(google, { searchResultKeys: false }).press("ArrowDown"), null);
+  for (const [url, expected] of [["https://www.google.com/search?q=a", true], ["https://www.google.com/maps", false], ["https://www.google.evil.example/search", false], ["https://search.brave.com/search?q=a", true], ["https://duckduckgo.com/about", false]]) {
+    assert.equal(w.SearchResults.isSearchPage(new URL(url)), expected, url);
+  }
+});
+
+test("全タブのコピー: ウィンドウごとに題名とURLを並べ、yc で渡す分にも入れる", async () => {
+  const { listTabs } = await import(path.join(root, "background_scripts/tab_list.js"));
+  const current = { id: 2, windowId: 7, incognito: false };
+  const tabs = [
+    { windowId: 1, title: "他の窓", url: "https://a.example/" },
+    { windowId: 7, title: "[公式] A\\B\n C", url: "https://b.example/x_(y)?q=1 2" },
+    { windowId: 7, title: "", url: "chrome://settings" },
+    { windowId: 9, title: "秘密", url: "https://secret.example/", incognito: true },
+  ];
+  assert.deepEqual(listTabs(tabs, current), { count: 3, text: `- [\\[公式\\] A\\\\B C](https://b.example/x_%28y%29?q=1%202)\n- [chrome://settings](chrome://settings)\n\n- [他の窓](https://a.example/)\n` });
+
+  const { w, sent } = openPage("<p>x</p>", { respond: undefined });
+  const store = {};
+  w.chrome.storage.session = { get: async (k) => ({ [k]: store[k] }), set: async (o) => Object.assign(store, o), remove: async (k) => delete store[k] };
+  const copied = [];
+  w.HUD.copyToClipboard = async (text) => { copied.push(text); return true; };
+  w.chrome.runtime.sendMessage = async (m) => m.handler === "getTabList" ? { text: `- list ${m.window}\n`, count: 3 } : undefined;
+  await w.NormalModeCommands.copyTabList(1, { registryEntry: { options: {} } });
+  await w.NormalModeCommands.copyTabList(1, { registryEntry: { options: { window: true } } });
+  assert.deepEqual(copied, ["- list false\n", "- list true\n"]);
+  assert.equal(sent.filter((m) => m.hud).at(-1).hud, "Copied 3 tabs. 2 for yc");
+  assert.equal(store.collectedText.texts.length, 2);
+  w.Settings._settings.copyTabList = false;
+  await w.NormalModeCommands.copyTabList(1, { registryEntry: { options: {} } });
+  assert.equal(copied.length, 2);
 });
 
 // Last, since so many regular expressions make the browser engine slower for the rest of the process.

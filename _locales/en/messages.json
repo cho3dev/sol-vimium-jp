@@ -344,5 +344,21 @@
   "command_repeatLastCommand": {"message": "Repeat the last command, other than scrolling"},
   "command_toggleFixedElements": {"message": "Hide bars, banners and dialogs which stay in place, or bring them back"},
   "command_toggleViewSource": {"message": "View page source"},
-  "command_showHelp": {"message": "Show help"}
+  "command_showHelp": {"message": "Show help"},
+  "options_sentenceList": {"message": "List the sentences of the page which match with <tt>gl</tt>"},
+  "options_searchResultKeys": {"message": "Go through the results of a web search with the up and down keys"},
+  "options_searchResultKeys_help": {"message": "Enter opens the selected result. For Google, Bing, Yahoo! JAPAN, DuckDuckGo, Brave, Startpage and Ecosia."},
+  "options_copyTabList": {"message": "Copy the titles and URLs of all open tabs with <tt>ya</tt>"},
+  "options_meanings_sentences": {"message": "Sentences (<tt>gl</tt>)"},
+  "vomnibar_sentences": {"message": "Words in a sentence of this page"},
+  "vomnibar_noSentences": {"message": "This page has no text"},
+  "sentences_gone": {"message": "That sentence is no longer on the page"},
+  "sentences_count_one": {"message": "$1 sentence"},
+  "sentences_count_other": {"message": "$1 sentences"},
+  "sentences_firstOf": {"message": "First $1 of $2 sentences"},
+  "tabs_copied_one": {"message": "Copied $1 tab"},
+  "tabs_copied_other": {"message": "Copied $1 tabs"},
+  "command_Vomnibar_activateSentences": {"message": "List the sentences of the page which match, and go to one"},
+  "command_copyTabList": {"message": "Copy the titles and URLs of the open tabs, as Markdown"},
+  "command_copyTabList_option_window": {"message": "Copy only the tabs of the current window."}
 }

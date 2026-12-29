@@ -157,6 +157,18 @@ b: http://b.com/?q=%s description
         <div class="example"></div>
 
         <label class="boolean-label">
+          <input name="sentenceList" type="checkbox" />
+          <span data-i18n="options_sentenceList">List the sentences of the page which match with <tt>gl</tt></span>
+        </label>
+        <div class="example"></div>
+
+        <label class="boolean-label">
+          <input name="searchResultKeys" type="checkbox" />
+          <span data-i18n="options_searchResultKeys">Go through the results of a web search with the up and down keys</span>
+        </label>
+        <div class="example" data-i18n="options_searchResultKeys_help">Enter opens the selected result. For Google, Bing, Yahoo! JAPAN, DuckDuckGo, Brave, Startpage and Ecosia.</div>
+
+        <label class="boolean-label">
           <input name="tabTextSearch" type="checkbox" />
           <span data-i18n="options_tabTextSearch">Search the text of open tabs with <tt>ga</tt></span>
         </label>
@@ -200,6 +212,12 @@ b: http://b.com/?q=%s description
         </div>
 
         <label class="boolean-label">
+          <input name="copyTabList" type="checkbox" />
+          <span data-i18n="options_copyTabList">Copy the titles and URLs of all open tabs with <tt>ya</tt></span>
+        </label>
+        <div class="example"></div>
+
+        <label class="boolean-label">
           <input name="showNextKeys" type="checkbox" />
           <span data-i18n="options_showNextKeys">Show which keys can come next</span>
         </label>
@@ -227,6 +245,10 @@ b: http://b.com/?q=%s description
         <label class="boolean-label">
           <input name="meaningsInHeadings" type="checkbox" />
           <span data-i18n="options_meanings_headings">Headings (<tt>go</tt>)</span>
+        </label>
+        <label class="boolean-label">
+          <input name="meaningsInSentences" type="checkbox" />
+          <span data-i18n="options_meanings_sentences">Sentences (<tt>gl</tt>)</span>
         </label>
         <label class="boolean-label">
           <input name="meaningsInTabText" type="checkbox" />

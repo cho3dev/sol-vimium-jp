@@ -115,6 +115,16 @@ const list = [
   },
 
   {
+    name: "copyTabList",
+    desc: "Copy the titles and URLs of the open tabs, as Markdown",
+    options: {
+      window: "Copy only the tabs of the current window.",
+    },
+    group: "tabs",
+    noRepeat: true,
+  },
+
+  {
     name: "openCopiedUrlInCurrentTab",
     desc: "Open the clipboard's URL in the current tab",
     group: "navigation",
@@ -387,6 +397,14 @@ const list = [
   {
     name: "Vomnibar.activateHeadings",
     desc: "List the headings of the page, and go to one",
+    group: "vomnibar",
+    topFrame: true,
+    noRepeat: true,
+  },
+
+  {
+    name: "Vomnibar.activateSentences",
+    desc: "List the sentences of the page which match, and go to one",
     group: "vomnibar",
     topFrame: true,
     noRepeat: true,

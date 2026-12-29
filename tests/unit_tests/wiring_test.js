@@ -73,8 +73,9 @@ context("wiring", () => {
   should("have a completer for each list which the Vomnibar opens", async () => {
     const source = readText("content_scripts/vomnibar.js");
     const names = new Set([...source.matchAll(/completer: "(\w+)"/g)].map(([_, name]) => name));
-    // The Vomnibar filters headings by itself.
+    // The Vomnibar filters what's on the page by itself.
     names.delete("headings");
+    names.delete("sentences");
     assert.isTrue(names.size >= 6);
     for (const completerName of names) {
       await send({ handler: "refreshCompletions", completerName });
@@ -112,6 +113,12 @@ context("wiring", () => {
     assert.equal("", await ids("cancel"));
   });
 
+  should("list the open tabs as Markdown", async () => {
+    const { text, count } = await send({ handler: "getTabList", window: false });
+    assert.equal(4, count);
+    assert.isTrue(text.startsWith("- [One](https://a/)\n- [Two](https://b/)\n"));
+  });
+
   should("close duplicate tabs", async () => {
     await send({
       handler: "runBackgroundCommand",
@@ -139,7 +146,7 @@ context("wiring", () => {
     const directories = ["content_scripts", "pages", "lib"];
     const files = JSON.parse(readText("manifest.json")).content_scripts[0].js.concat([
       "pages/vomnibar_page.js",
-      "pages/headings_filter.js",
+      "pages/page_list_filter.js",
       "pages/options.js",
       "pages/action.js",
       "pages/help_dialog_page.js",

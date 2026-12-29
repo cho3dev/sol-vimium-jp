@@ -30,6 +30,16 @@ class NormalMode extends KeyHandlerMode {
     });
   }
 
+  onKeydown(event) {
+    const isMapped = this.isMappedKey(KeyboardUtils.getKeyCharString(event));
+    // In visual mode, the arrow keys move the end of the selection.
+    const isSelecting = Mode.singletons?.["visual-mode-group"] != null;
+    if (!isMapped && !isSelecting && SearchResults.onKeydown(event)) {
+      return this.suppressEvent;
+    }
+    return super.onKeydown(event);
+  }
+
   onKeyStateChange(nextKeys) {
     if (nextKeys) {
       KeyGuide.showAfterPause(nextKeys);
@@ -250,6 +260,18 @@ const NormalModeCommands = {
     });
   },
 
+  // The titles and URLs of the open tabs, which `yc` can take along too.
+  async copyTabList(_count, { registryEntry }) {
+    if (!Settings.get("copyTabList")) {
+      return;
+    }
+    const { text, count } = await chrome.runtime.sendMessage({
+      handler: "getTabList",
+      window: Boolean(registryEntry.options.window),
+    });
+    await MarkdownCopy.copyText(text, I18n.count("tabs_copied", count));
+  },
+
   openCopiedUrlInNewTab(count, request) {
     HUD.pasteFromClipboard((url) =>
       chrome.runtime.sendMessage({
@@ -449,6 +471,7 @@ const NormalModeCommands = {
   "Vomnibar.activateReadPages": Vomnibar.activateReadPages.bind(Vomnibar),
   "Vomnibar.activateTabText": Vomnibar.activateTabText.bind(Vomnibar),
   "Vomnibar.activateHeadings": Vomnibar.activateHeadings.bind(Vomnibar),
+  "Vomnibar.activateSentences": Vomnibar.activateSentences.bind(Vomnibar),
   "Vomnibar.activateCommandSelection": Vomnibar.activateCommandSelection.bind(Vomnibar),
   "Vomnibar.activateEditUrl": Vomnibar.activateEditUrl.bind(Vomnibar),
   "Vomnibar.activateEditUrlInNewTab": Vomnibar.activateEditUrlInNewTab.bind(Vomnibar),

@@ -421,14 +421,17 @@ const MarkdownCopy = {
       await this.openChat(text);
       return;
     }
+    await this.copyText(text, I18n.get("markdown_copied", markdown.length));
+  },
+
+  // Copies the text, and collects it for `yc`. Then this shows `message`.
+  async copyText(text, message) {
     const copying = HUD.copyToClipboard(text);
     // Showing a message right away also makes sure that the HUD's frame gets hidden again.
     HUD.show(I18n.get("markdown_copying"), 2000);
     // The text is collected even if copying failed, since `yc` doesn't need the clipboard.
     const [copied, count] = await Promise.all([copying, CollectedText.add(text).catch(() => 0)]);
-    const result = copied
-      ? I18n.get("markdown_copied", markdown.length)
-      : I18n.get("markdown_failed");
+    const result = copied ? message : I18n.get("markdown_failed");
     HUD.show(count > 1 ? I18n.get("markdown_collected", result, count) : result, 2000);
   },
 

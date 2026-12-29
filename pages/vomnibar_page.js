@@ -13,7 +13,7 @@ import "../lib/keyboard_utils.js";
 import "../lib/dom_utils.js";
 import "../lib/handler_stack.js";
 import * as UIComponentMessenger from "./ui_component_messenger.js";
-import { filterHeadings } from "./headings_filter.js";
+import { filterHeadings, filterSentences, maxSentences } from "./page_list_filter.js";
 import * as userSearchEngines from "../background_scripts/user_search_engines.js";
 
 // An instance of VomnibarUI. Exported for use by tests.
@@ -44,7 +44,7 @@ export async function activate(options) {
     ui = new VomnibarUI();
   }
   ui.setCompleterName(options.completer);
-  ui.setHeadings(options.headings);
+  ui.setPageItems(options.headings ?? options.sentences);
   ui.refreshCompletions();
   ui.setInitialSelectionValue(options.selectFirst ? 0 : -1);
   ui.setForceNewTab(options.newTab);
@@ -97,9 +97,14 @@ class VomnibarUI {
     this.reset();
   }
 
-  // The page's headings, which this lists itself rather than asking the background page.
-  setHeadings(headings) {
-    this.headings = headings;
+  // The page's headings or sentences, which this lists itself rather than asking the background
+  // page.
+  setPageItems(items) {
+    this.pageItems = items;
+  }
+
+  isPageList() {
+    return ["headings", "sentences"].includes(this.completerName);
   }
 
   setPrefixCount(prefixCount) {
@@ -139,7 +144,8 @@ class VomnibarUI {
   reset() {
     this.input.value = "";
     this.completions = [];
-    this.completionList.classList.toggle("headings", this.completerName === "headings");
+    this.completionList.classList.toggle("page-list", this.isPageList());
+    this.countLabel.textContent = "";
     this.renderCompletions(this.completions);
     this.previousInputValue = null;
     this.activeUserSearchEngine = null;
@@ -169,7 +175,7 @@ class VomnibarUI {
     for (const [i, el] of Object.entries(this.completionList.children)) {
       el.className = i == this.selection ? "selected" : "";
     }
-    if (this.completerName === "headings") {
+    if (this.isPageList()) {
       this.completionList.children[this.selection]?.scrollIntoView?.({ block: "nearest" });
     }
   }
@@ -256,7 +262,8 @@ class VomnibarUI {
     } else if (action === "ctrl-enter") {
       // Populate the vomnibar with the current selection's URL.
       if (
-        !this.isUserSearchEngineActive() && !["commands", "headings"].includes(this.completerName) &&
+        !this.isUserSearchEngineActive() && this.completerName !== "commands" &&
+        !this.isPageList() &&
         (this.selection >= 0)
       ) {
         if (this.previousInputValue == null) {
@@ -315,7 +322,7 @@ class VomnibarUI {
 
   async handleEnterKey(event) {
     const isPrimarySearchSuggestion = (c) => c?.isPrimarySuggestion && c?.isCustomSearch;
-    if (this.completerName === "headings") {
+    if (this.isPageList()) {
       // The letters typed last may still be on their way through the dictionary.
       event.preventDefault();
       await this.pendingUpdate;
@@ -411,10 +418,11 @@ class VomnibarUI {
     return prefix + this.input.value;
   }
 
-  async updateHeadings() {
+  async updatePageList() {
     const requestId = Utils.createUniqueId();
     this.lastRequestId = requestId;
-    const { completions, selection } = await filterHeadings(this.headings, this.input.value);
+    const filter = this.completerName === "sentences" ? filterSentences : filterHeadings;
+    const { completions, selection, count } = await filter(this.pageItems, this.input.value);
     if (this.lastRequestId != requestId) {
       return;
     }
@@ -422,11 +430,18 @@ class VomnibarUI {
     this.selection = selection;
     this.renderCompletions(completions);
     this.updateSelection();
+    if (this.completerName === "sentences" && this.input.value.trim() !== "") {
+      this.countLabel.textContent = count > maxSentences
+        ? I18n.get("sentences_firstOf", maxSentences, count)
+        : I18n.count("sentences_count", count);
+    } else {
+      this.countLabel.textContent = "";
+    }
   }
 
   async updateCompletions() {
-    if (this.completerName === "headings") {
-      return await (this.pendingUpdate = this.updateHeadings());
+    if (this.isPageList()) {
+      return await (this.pendingUpdate = this.updatePageList());
     }
     const requestId = Utils.createUniqueId();
     this.lastRequestId = requestId;
@@ -462,7 +477,7 @@ class VomnibarUI {
   }
 
   refreshCompletions() {
-    if (this.completerName === "headings") {
+    if (this.isPageList()) {
       return;
     }
     chrome.runtime.sendMessage({
@@ -472,7 +487,7 @@ class VomnibarUI {
   }
 
   cancelCompletions() {
-    if (this.completerName === "headings") {
+    if (this.isPageList()) {
       return;
     }
     // Let the background page's completer optionally abandon any pending query, because the user is
@@ -490,7 +505,7 @@ class VomnibarUI {
     // For custom search engines, we suppress the leading prefix (e.g. the "w" of "w query terms")
     // within the vomnibar input.
     if (
-      this.completerName !== "headings" && !this.isUserSearchEngineActive() &&
+      !this.isPageList() && !this.isUserSearchEngineActive() &&
       this.getUserSearchEngineForQuery() != null
     ) {
       this.activeUserSearchEngine = this.getUserSearchEngineForQuery();
@@ -531,6 +546,12 @@ class VomnibarUI {
   openCompletion(completion, openInNewTab, query) {
     if (completion.headingIndex != null) {
       UIComponentMessenger.postMessage({ name: "goToHeading", index: completion.headingIndex });
+    } else if (completion.sentenceIndex != null) {
+      UIComponentMessenger.postMessage({
+        name: "goToSentence",
+        index: completion.sentenceIndex,
+        query,
+      });
     } else if (this.completerName === "tabText") {
       chrome.runtime.sendMessage({ handler: "goToTabText", id: completion.tabId, query });
     } else if (completion.description == "tab") {
@@ -556,6 +577,7 @@ class VomnibarUI {
     this.box = document.getElementById("vomnibar");
 
     this.input = this.box.querySelector("input");
+    this.countLabel = this.box.querySelector("#count");
     this.input.addEventListener("input", this.onInput);
     this.input.addEventListener("keydown", this.onKeyEvent);
     this.input.addEventListener("keypress", this.onKeyEvent);

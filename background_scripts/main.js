@@ -27,6 +27,7 @@ import * as readPages from "./read_pages.js";
 import * as tabText from "./tab_text.js";
 import { findDuplicates } from "./duplicate_tabs.js";
 import { getCommandLabels } from "./command_labels.js";
+import { listTabs } from "./tab_list.js";
 
 // Allow Vimium's content scripts to access chrome.storage.session. Otherwise,
 // chrome.storage.session will be null in content scripts.
@@ -786,6 +787,12 @@ const sendRequestHandlers = {
 
   // The descriptions of commands, for key_guide.js.
   getCommandLabels: ({ commands }) => getCommandLabels(commands),
+
+  // The open tabs as Markdown, or only those of the current window.
+  async getTabList({ window }, sender) {
+    const tabs = await chrome.tabs.query(window ? { windowId: sender.tab.windowId } : {});
+    return listTabs(tabs, sender.tab);
+  },
 
   // Opens the AI chat page, and keeps the text for it until the page asks. See chat_text.js.
   async openChat({ text, tab }) {

@@ -191,15 +191,46 @@ ul {
   }
 }
 
-/* The headings of the page. All of them are listed, so the list scrolls. */
-#vomnibar ul.headings {
+/* The headings or sentences of the page. Many can be listed, so the list scrolls. */
+#vomnibar ul.page-list {
   max-height: calc(100vh - 90px);
   overflow-y: auto;
 }
 
-#vomnibar ul.headings li {
+#vomnibar ul.page-list li {
   padding: 5px 10px;
   border-bottom: none;
+}
+
+.sentence {
+  line-height: 1.4;
+}
+
+.sentence-heading {
+  color: #777;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+#vomnibar .sentence .match {
+  text-decoration: underline;
+}
+
+/* How many sentences match. */
+#vomnibar-search-area {
+  position: relative;
+}
+
+#count {
+  position: absolute;
+  right: 20px;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  color: #777;
+  font-size: 13px;
+  pointer-events: none;
 }
 
 .heading {

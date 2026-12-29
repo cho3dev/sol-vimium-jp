@@ -67,6 +67,27 @@ context("vomnibar page", () => {
     assert.equal("http://hello.com", ui.input.value);
   });
 
+  should("list the sentences which match, count them, and go to the selected one", async () => {
+    const sentences = ["One.", "Two.", "Three."].map((text) => ({ text, heading: "" }));
+    await vomnibarPage.activate({ completer: "sentences", selectFirst: true, sentences });
+    assert.equal(0, ui.completionList.children.length);
+    assert.equal("", ui.countLabel.textContent);
+    ui.input.value = "t";
+    await ui.onInput();
+    assert.equal(2, ui.completionList.children.length);
+    assert.equal("2 sentences", ui.countLabel.textContent);
+    await ui.onKeyEvent(newKeyEvent({ key: "down" }));
+    const messages = [];
+    stub(ui, "hide", (callback) => callback());
+    stub(ui, "openCompletion", (completion, _newTab, query) => messages.push([completion, query]));
+    await ui.onKeyEvent(newKeyEvent({ type: "keypress", key: "Enter" }));
+    assert.equal(2, messages[0][0].sentenceIndex);
+    assert.equal("t", messages[0][1]);
+    // The next list starts without a count.
+    await vomnibarPage.activate({ completer: "tabs" });
+    assert.equal("", ui.countLabel.textContent);
+  });
+
   should("list headings, filter them, and go to the selected one", async () => {
     const headings = ["One", "Two", "Three"].map((text, i) => ({
       text,

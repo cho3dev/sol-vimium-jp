@@ -8,7 +8,9 @@ const KeyGuide = {
   // The settings which turn commands off.
   settings: {
     "Vomnibar.activateHeadings": "headingsList",
+    "Vomnibar.activateSentences": "sentenceList",
     "Vomnibar.activateTabText": "tabTextSearch",
+    "copyTabList": "copyTabList",
     "closeDuplicateTabs": "closeDuplicateTabs",
     "repeatLastCommand": "repeatWithDot",
     "toggleFixedElements": "hideFixedElements",

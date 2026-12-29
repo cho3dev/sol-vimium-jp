@@ -73,7 +73,7 @@ test("コードで使う文は全部あり、使わない文はない", () => {
   // The keys which are put together from a name.
   const completers = [...read("background_scripts/main.js").match(/const completersByName = \{[^}]*\}/)[0].matchAll(/^  (\w+):/gm)].map((m) => m[1]);
   assert.ok(completers.length >= 6);
-  for (const name of [...completers, "headings"].filter((n) => n !== "omni")) assert.ok(en[`vomnibar_${name}`], name);
+  for (const name of [...completers, "headings", "sentences"].filter((n) => n !== "omni")) assert.ok(en[`vomnibar_${name}`], name);
   for (const [, name] of read("background_scripts/completion/completers.js").matchAll(/description: "(\w+)"/g)) {
     if (name !== "command") assert.ok(en[`source_${name}`], name);
   }
@@ -181,7 +181,7 @@ test("数で変わる文を、言語ごとに選ぶ", () => {
 test("右下の1行に収まる長さ", () => {
   // About how wide the text is, in units of a full-width letter. The HUD has room for 314px of 14px text.
   const width = (text) => [...text].reduce((sum, c) => sum + (c.codePointAt(0) < 0x2000 ? 0.55 : 1), 0);
-  const shown = /^(hints_|markdown_|chat_|headings_gone|fixed_|mark_|tabs_|mode_|visual_|copy_|find_no|noInputs|repeat_nothing|readPages_on|vomnibar_noHeadings)/;
+  const shown = /^(hints_|markdown_|chat_|headings_gone|sentences_gone|vomnibar_noSentences|fixed_|mark_|tabs_|mode_|visual_|copy_|find_no|noInputs|repeat_nothing|readPages_on|vomnibar_noHeadings)/;
   for (const language of others) {
     const tooLong = Object.entries(messagesIn[language])
       .filter(([key, { message }]) => shown.test(key) && width(message) > 22.4).map(([key, { message }]) => `${key}: ${message} ${width(message)}`);

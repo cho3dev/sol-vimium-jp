@@ -344,5 +344,21 @@
   "command_repeatLastCommand": {"message": "直前の操作を繰り返す（画面の移動は除く）"},
   "command_toggleFixedElements": {"message": "邪魔な固定表示を消す・戻す"},
   "command_toggleViewSource": {"message": "ページのソースを見る"},
-  "command_showHelp": {"message": "ヘルプを出す"}
+  "command_showHelp": {"message": "ヘルプを出す"},
+  "options_sentenceList": {"message": "<tt>gl</tt>で一致した文だけの一覧を出す"},
+  "options_searchResultKeys": {"message": "上下キーで検索結果を選ぶ"},
+  "options_searchResultKeys_help": {"message": "Enterで開きます。Google、Bing、Yahoo! JAPAN、DuckDuckGo、Brave、Startpage、Ecosiaで使えます。"},
+  "options_copyTabList": {"message": "<tt>ya</tt>で全タブの題名とURLをコピー"},
+  "options_meanings_sentences": {"message": "文の一覧（<tt>gl</tt>）"},
+  "vomnibar_sentences": {"message": "このページの文に含まれる言葉"},
+  "vomnibar_noSentences": {"message": "このページに文はありません"},
+  "sentences_gone": {"message": "その文は、もうページにありません"},
+  "sentences_count_one": {"message": "$1件"},
+  "sentences_count_other": {"message": "$1件"},
+  "sentences_firstOf": {"message": "$2件のうち最初の$1件"},
+  "tabs_copied_one": {"message": "$1個のタブをコピー"},
+  "tabs_copied_other": {"message": "$1個のタブをコピー"},
+  "command_Vomnibar_activateSentences": {"message": "一致した文の一覧"},
+  "command_copyTabList": {"message": "全タブの題名とURLをコピー"},
+  "command_copyTabList_option_window": {"message": "今のウィンドウのタブだけをコピーする。"}
 }

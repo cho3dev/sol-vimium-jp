@@ -57,6 +57,19 @@ const Vomnibar = {
     this.open(sourceFrameId, { completer: "headings", selectFirst: true, headings });
   },
 
+  // Lists the sentences of the page which match what the user types, to jump to one.
+  activateSentences(sourceFrameId) {
+    if (!Settings.get("sentenceList")) {
+      return;
+    }
+    const sentences = Sentences.collect();
+    if (sentences.length === 0) {
+      HUD.show(I18n.get("vomnibar_noSentences"), 2000);
+      return;
+    }
+    this.open(sourceFrameId, { completer: "sentences", selectFirst: true, sentences });
+  },
+
   activateBookmarks(sourceFrameId, registryEntry) {
     const options = Object.assign({}, registryEntry.options, {
       completer: "bookmarks",
@@ -105,6 +118,8 @@ const Vomnibar = {
       this.vomnibarUI.load("pages/vomnibar_page.html", "vomnibar-frame", ({ data }) => {
         if (data.name === "goToHeading") {
           Headings.goTo(data.index);
+        } else if (data.name === "goToSentence") {
+          Sentences.goTo(data.index, data.query);
         }
       });
     }
