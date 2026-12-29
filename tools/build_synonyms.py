@@ -2,8 +2,7 @@
 使い方: python3 -I build_synonyms.py <synonyms.txt> <mozc/src/data> <出力>
 
 出力は1行が1グループ、語はタブ区切り。語の後ろの「=よみ」はローマ字で引くための読み。
-先頭の「'」は、その語からは引けず、グループの他の語から出るだけの語（Sudachiの展開制御フラグ1）。
-先頭の「?」は逆に、その語から引けるだけで、結果には出さない語。"""
+先頭の「'」は、その語からは引けず、グループの他の語から出るだけの語（Sudachiの展開制御フラグ1）。"""
 import csv, glob, re, sys, collections, unicodedata
 src, mozc, out = sys.argv[1:4]
 # 同じ読みの言葉のうち、これより使われない物は、ローマ字からは引かない（kigen で「機嫌」まで広げない）
@@ -61,13 +60,11 @@ for g in groups:
         if re.search(r"[\t=]", w): continue
         # 他のどのグループからも引けない語は、ここから引けるようにする
         trigger = not only_result or w not in main
-        # 他の意味が主な英語（通知の information など）は、ページ中が光るので出さない
-        ambiguous = only_result and re.fullmatch(r"[ -~\u00c0-\u024f]+", w)
-        stats["ambiguous"] += bool(ambiguous)
-        if ambiguous and not trigger: continue
+        # 通知や告知から information を引くと、ページ中が光る
+        if w == "information" and not any(v.startswith("情報") for v, _ in g): continue
         rs = readings(w) if trigger else []
         stats["words"] += 1; stats["readings"] += bool(rs)
-        cells.append(("?" if ambiguous else "" if trigger else "'") + "=".join([w, *rs]))
+        cells.append(("" if trigger else "'") + "=".join([w, *rs]))
     if len(cells) > 1: lines.append("\t".join(cells))
 open(out, "w", encoding="utf-8").write("\n".join(lines) + "\n")
 print(len(lines), "groups", dict(stats))

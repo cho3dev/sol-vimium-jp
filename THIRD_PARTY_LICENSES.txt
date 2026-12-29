@@ -176,7 +176,8 @@ Licensed under the Apache License, Version 2.0 (below).
 
 Made by tools/build_synonyms.py from src/main/text/synonyms.txt of
 https://github.com/WorksApplications/SudachiDict at 830bf9e1313f6f75235ba87ee041e144dbcad8c1.
-Changes: converted to another format; removed the entries marked as deleted or offensive; added
+Changes: converted to another format; removed the entries marked as deleted or offensive and one ambiguous
+word; added
 readings from the Mozc open source dictionary (above). The parts of SudachiDict which come from UniDic
 and NEologd (its lexicon and matrix files) are not included.
 

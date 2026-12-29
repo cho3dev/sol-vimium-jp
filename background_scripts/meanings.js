@@ -1,9 +1,6 @@
-// Finds other words with the same meaning, in Japanese and in English: "kaiyaku", 解約 and "cancel"
-// lead to each other. It only looks words up, in two lists:
-// - resources/synonyms.txt: the Sudachi synonym dictionary, with readings added by
-//   tools/build_synonyms.py.
-// - resources/meanings.json: a short list for this extension, for words common on web pages which that
-//   dictionary doesn't connect (tools/meanings.txt).
+// Finds other words with the same meaning, in Japanese and in English: "pasokon", パソコン and "PC"
+// lead to each other. It only looks words up in resources/synonyms.txt, which is the Sudachi synonym
+// dictionary, with readings added by tools/build_synonyms.py.
 import { RomajiProcessor2 } from "../lib/vendor/jsmigemo.mjs";
 
 let index = null;
@@ -16,7 +13,7 @@ const toHiragana = (s) =>
 const normalize = (s) => s.normalize("NFKC").toLowerCase();
 const isEnglish = (s) => /^[ -~\u00c0-\u024f]+$/.test(s);
 
-// Names and abbreviations such as "IT", "WHO" and "Will" would match these words on every page.
+// Names such as "Will" would match these words on every page.
 const commonEnglishWords = new Set(
   ("a about after all also am an and any are as at back be been before but by can come could day did " +
     "do does down each even every few first for from get give go good had has have he her here him " +
@@ -27,38 +24,36 @@ const commonEnglishWords = new Set(
     "who why will with would year you your").split(" "),
 );
 
-const isTooCommon = (word) => word.length < 3 || commonEnglishWords.has(word.toLowerCase());
+// Abbreviations such as "PC" and "IT" only match in this case, so that "IT" doesn't match "it".
+const isAbbreviation = (word) => /^(?:[A-Z][A-Z0-9]{1,3}|[A-Za-z]{2})$/.test(word);
+const isUsable = (word) =>
+  /^[A-Z][A-Z0-9]+$/.test(word) ||
+  (word.length > 1 && !commonEnglishWords.has(word.toLowerCase()));
 
-// groups: [[[[word, ...readings], ...], [english, ...]], ...]. An English word ending in "*" stands
-// for every word which starts with it.
+// Browsers older than Chrome 125 can't match only a part of an expression by case.
+const canMatchCase = (() => {
+  try {
+    return new RegExp("(?-i:A)", "i").test("A");
+  } catch {
+    return false;
+  }
+})();
+const toFullWidth = (s) =>
+  s.replace(/[!-~]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0xfee0));
+
 // synonyms: one group per line; see tools/build_synonyms.py.
-export function setMeanings(groups, synonyms = "") {
-  // Each maps a word to the groups it leads to.
+export function setSynonyms(synonyms) {
+  // Maps a word to the groups it leads to.
   const words = new Map();
-  const stems = new Map();
   const results = [];
-  const add = (map, key, i) => {
-    const existing = map.get(key);
+  const add = (key, i) => {
+    const existing = words.get(key);
     if (existing) {
       existing.push(i);
     } else {
-      map.set(key, [i]);
+      words.set(key, [i]);
     }
   };
-
-  for (const [japanese, english] of groups) {
-    for (const keys of japanese) {
-      keys.forEach((key) => add(words, key, results.length));
-    }
-    for (const word of english) {
-      if (word.endsWith("*")) {
-        add(stems, word.slice(0, -1), results.length);
-      } else {
-        add(words, word, results.length);
-      }
-    }
-    results.push([...japanese.map(([word]) => word), ...english]);
-  }
 
   for (const line of synonyms.split("\n")) {
     if (line === "") {
@@ -67,38 +62,33 @@ export function setMeanings(groups, synonyms = "") {
     const group = [];
     for (const cell of line.split("\t")) {
       const onlyResult = cell[0] === "'";
-      const onlyTrigger = cell[0] === "?";
-      const [word, ...readings] = (onlyResult || onlyTrigger ? cell.slice(1) : cell).split("=");
-      if (!onlyTrigger && !(isEnglish(word) && isTooCommon(word))) {
+      const [word, ...readings] = (onlyResult ? cell.slice(1) : cell).split("=");
+      if (!isEnglish(word) || isUsable(word)) {
         group.push(word);
       }
       if (!onlyResult) {
         const key = word.toLowerCase();
-        add(words, key, results.length);
+        add(key, results.length);
         const kana = toHiragana(key);
         if (kana !== key) {
-          add(words, kana, results.length);
+          add(kana, results.length);
         }
-        readings.forEach((reading) => add(words, reading, results.length));
+        readings.forEach((reading) => add(reading, results.length));
       }
     }
     results.push(group);
   }
 
-  index = { words, stems, results, romaji: RomajiProcessor2.build() };
+  index = { words, results, romaji: RomajiProcessor2.build() };
   cache.clear();
 }
 
 export function load() {
   loading ??= (async () => {
-    const get = (name) => fetch(chrome.runtime.getURL(`resources/${name}`));
-    const [groups, synonyms] = await Promise.all([
-      get("meanings.json").then((response) => response.json()),
-      get("synonyms.txt").then((response) => response.text()),
-    ]);
-    setMeanings(groups, synonyms);
+    const response = await fetch(chrome.runtime.getURL("resources/synonyms.txt"));
+    setSynonyms(await response.text());
   })().catch((error) => {
-    console.error("Could not load the lists of synonyms", error);
+    console.error("Could not load the synonyms", error);
     loading = null;
   });
   return loading;
@@ -128,10 +118,6 @@ function findGroups(text) {
     if (found.size === 0) {
       baseForms(text).forEach((form) => addAll(index.words.get(form)));
     }
-    // "cancellation" belongs with "cancel*".
-    for (let length = 3; length <= text.length; length++) {
-      addAll(index.stems.get(text.slice(0, length)));
-    }
     const kana = text.split(/ +/).map((word) => index.romaji.romajiToHiragana(word)).join("");
     if (/^[\u3041-\u3096ー]+$/.test(kana)) {
       addAll(index.words.get(kana));
@@ -143,15 +129,14 @@ function findGroups(text) {
 }
 
 function englishPattern(word) {
-  if (word.endsWith("*")) {
-    return escapeRegex(word.slice(0, -1)) + "[a-z]*";
-  }
+  // "sign-up" is also written "sign up" and "signup".
+  const loose = (s) => s.split(/[ -]/).map(escapeRegex).join("[ -]?");
   // The usual endings: cancel(l)ed, copies, updating.
   const [, start, last] = /^(.*?)([a-z]+)$/.exec(word) ?? [];
   if (!last || last.length < 3) {
-    return escapeRegex(word);
+    return loose(word);
   }
-  const before = escapeRegex(start + last.slice(0, -1));
+  const before = loose(start + last.slice(0, -1));
   const end = last.at(-1);
   if (end === "e") {
     return `${before}(?:e[sd]?|ing)`;
@@ -190,18 +175,28 @@ function japanesePattern(word) {
 // Returns the source of a regular expression for the other words, or null if there are none.
 export function pattern(query) {
   const text = normalize(query).trim().replace(/[ \u3000]+/g, " ");
-  if (!index || text.length < (/^[a-z]/.test(text) ? 3 : 2)) {
+  // Two letters are usually the start of a longer word in romaji, except for "PC" or "tv".
+  const isShort = /^[a-z][a-z0-9]?$/.test(text);
+  if (
+    !index || text.length < 2 ||
+    (isShort && /^[^aiueo]?y?[aiueo]$|^[aiueo]{2}$/.test(text) && !/^[A-Z]{2}$/.test(query.trim()))
+  ) {
     return null;
   }
   let result = cache.get(text);
   if (result === undefined) {
     const japanese = new Set();
     const english = new Set();
+    const abbreviations = new Set();
     for (const i of findGroups(text)) {
       for (const word of index.results[i]) {
         if (isEnglish(word)) {
           const lowercase = word.toLowerCase();
-          if (lowercase !== text) {
+          if (isAbbreviation(word)) {
+            if (lowercase !== text) {
+              abbreviations.add(word);
+            }
+          } else if (lowercase !== text) {
             english.add(lowercase);
           }
         } else if (word !== text) {
@@ -216,12 +211,16 @@ export function pattern(query) {
       // \b is much faster than looking around, but only knows ASCII letters.
       const [ascii, others] = [[], []];
       sorted(english).forEach((word) =>
-        (/^[a-z0-9].*[a-z0-9*]$/.test(word) ? ascii : others).push(englishPattern(word))
+        (/^[a-z0-9].*[a-z0-9]$/.test(word) ? ascii : others).push(englishPattern(word))
       );
       if (ascii.length > 0) {
         parts.push(`\\b(?:${ascii.join("|")})\\b`);
       }
       parts.push(...others.map((word) => `${word}(?![a-z0-9])`));
+    }
+    if (abbreviations.size > 0 && canMatchCase) {
+      const words = [...abbreviations];
+      parts.push(`(?-i:\\b(?:${words.join("|")})s?\\b)`, ...words.map(toFullWidth));
     }
     result = parts.length > 0 ? `(?:${[...new Set(parts)].join("|")})` : null;
     if (cache.size > 300) {

@@ -1,4 +1,4 @@
-// Tests for what this fork adds to Vimium. Run with: node --test tests/migemium/
+// Tests for what this fork adds to Vimium. Run with: node --js-regexp-modifiers --test tests/migemium/
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -13,7 +13,7 @@ const migemo = await import(path.join(root, "background_scripts/migemo.js"));
 const dict = fs.readFileSync(path.join(root, "resources/migemo-dict.bin"));
 migemo.setDictionary(dict.buffer.slice(dict.byteOffset, dict.byteOffset + dict.byteLength));
 const meanings = await import(path.join(root, "background_scripts/meanings.js"));
-meanings.setMeanings(JSON.parse(read("resources/meanings.json")), read("resources/synonyms.txt"));
+meanings.setSynonyms(read("resources/synonyms.txt"));
 const patterns = (text) => ({ direct: migemo.pattern(text), related: meanings.pattern(text) });
 const re = (q) => new RegExp(migemo.pattern(q), "i");
 
@@ -223,30 +223,28 @@ test("タブ検索: ローマ字で日本語のタブが見つかり、一致し
 
 const related = (q) => { const p = meanings.pattern(q); return p && new RegExp(p, "i"); };
 
-test("意味: 日本語、ローマ字、英語のどれからでも、同じ意味の言葉へ行ける", () => {
-  for (const [q, words] of Object.entries({
-    kaiyaku: ["退会", "キャンセル", "cancel", "Cancellation", "terminated"], 解約: ["退会", "cancel"],
-    cancel: ["解約", "中止"], cancellation: ["解約"], henkin: ["払い戻し", "refund"], refund: ["返金"],
-    zeijakusei: ["vulnerability"], hikaku: ["compare", "vs"], tukaikata: ["how to use"],
-    "riyou kiyaku": ["Terms of Service"], サブスク: ["subscription"], ryoukin: ["Pricing", "価格"], yameru: ["stop"],
-  })) for (const w of words) assert.ok(related(q)?.test(w), `${q} -> ${w}`);
-  for (const [q, w] of [["使う", "user"], ["記事", "store"], ["応募", "apple"], ["入力", "center"], ["比較", "visit"]]) {
-    assert.ok(!related(q)?.test(w), `${q} -x-> ${w}`);
-  }
-  for (const q of ["ka", "xyzzy", "", "kaiyak", "a.b("]) assert.equal(meanings.pattern(q), null, q);
-});
-
 test("Sudachiの辞書: 日本語、ローマ字、英語から引け、活用や語尾の違いも見つかる", () => {
   for (const [q, words] of Object.entries({
-    arasuji: ["概要", "サマリー", "summary"], 概要: ["あらすじ"], appointment: ["予約", "アポ"], shimekiri: ["〆切"],
+    kaiyaku: ["契約解除", "cancel"], 解約: ["キャンセル", "canceled"], cancel: ["取り消し"], zeijakusei: ["vulnerability"],
+    arasuji: ["概要", "サマリー", "summary"], 概要: ["あらすじ"], appointment: ["予約", "アポ"], shimekiri: ["〆切", "deadline"],
     haraimodoshi: ["払い戻された", "払戻し"], キャンセル: ["取り消された", "取消"], sakujo: ["delete", "Deleted", "デリート"],
-    updates: ["更新"], ゼイジャクセイ: ["vulnerabilities"], resume: ["履歴書|粗筋|概要"],
-  })) for (const w of words) assert.ok(w.split("|").some((x) => related(q)?.test(x)), `${q} -> ${w}`);
-  for (const [q, w] of [["通知", "information"], ["kigen", "ご機嫌"], ["予約", "アポロ"],
-    ["世界保健機関", "who is"], ["情報技術", "it"], ["削除", "消費"]]) assert.ok(!related(q)?.test(w), `${q} -x-> ${w}`);
+    updates: ["更新"], ゼイジャクセイ: ["vulnerabilities"], サブスク: ["subscription"],
+  })) for (const w of words) assert.ok(related(q)?.test(w), `${q} -> ${w}`);
+  for (const [q, w] of [["通知", "information"], ["kigen", "ご機嫌"], ["予約", "アポロ"], ["削除", "消費"], ["news", "new"]]) {
+    assert.ok(!related(q)?.test(w), `${q} -x-> ${w}`);
+  }
+  for (const q of ["ka", "to", "ai", "xyzzy", "", "kaiyak", "a.b("]) assert.equal(meanings.pattern(q), null, q);
 });
 
-const mixed = `<main><p>Cancel your plan. 解約の前にお読みください。</p><p>退会すると元に戻せません。</p><p>解約金は無料です。Cancellation is free.</p></main>`;
+test("略語: PCやTVは、大文字の時だけ見つかる", () => {
+  for (const [q, w] of [["パソコン", "PC"], ["pasokon", "ノートPCを買う"], ["pasokon", "PCs"], ["パソコン", "ＰＣ版"], ["terebi", "TV"],
+    ["アメリカ", "USA"], ["pc", "パソコン"], ["AI", "人工知能"], ["世界保健機関", "WHO"]]) assert.ok(related(q)?.test(w), `${q} -> ${w}`);
+  for (const [q, w] of [["パソコン", "pc"], ["パソコン", "PCR検査"], ["世界保健機関", "who is"], ["terebi", "ATV"]]) {
+    assert.ok(!related(q)?.test(w), `${q} -x-> ${w}`);
+  }
+});
+
+const mixed = `<main><p>Cancel your plan. 解約の前にお読みください。</p><p>契約解除すると元に戻せません。</p><p>解約金は無料です。Canceled plans are free.</p></main>`;
 test("意味の検索: 文字どおりの一致を先に回り、そのあと意味の一致へ進む", async () => {
   const { w, sent, highlights } = openPage(mixed);
   new w.FindMode();
@@ -258,17 +256,17 @@ test("意味の検索: 文字どおりの一致を先に回り、そのあと意
   w.FindModeHistory.rawQueryList = ["kaiyaku"];
   const visited = [w.FindMode.getActiveMatchText()];
   for (let i = 0; i < 5; i++) { await w.NormalModeCommands.performFind(1); visited.push(w.FindMode.getActiveMatchText()); }
-  assert.deepEqual(visited, ["解約", "解約", "Cancel", "退会", "Cancellation", "解約"]);
+  assert.deepEqual(visited, ["解約", "解約", "Cancel", "契約解除", "Canceled", "解約"]);
   w.FindMode.clearHighlights();
   assert.equal(highlights.size, 0);
 });
 
 test("意味の検索: 英語だけのページを日本語で探せて、設定で止められる", async () => {
-  const html = "<main><p>You can request a refund within 30 days.</p></main>";
+  const html = "<main><p>You can delete your data within 30 days.</p></main>";
   for (const [settings, expected] of [[{}, 1], [{ meanings: false }, 0]]) {
     const { w, sent } = openPage(html, { settings });
     new w.FindMode();
-    await w.HUD.search({ query: "返金" });
+    await w.HUD.search({ query: "削除" });
     const last = sent.filter((m) => m.name === "updateMatchesCount").at(-1);
     assert.equal(last.relatedCount, expected);
     assert.equal(Boolean(w.FindMode.query.hasResults), expected === 1);
@@ -404,8 +402,8 @@ const storeChrome = {
   runtime: { getURL: (p) => "ext:" + p, getManifest: () => ({ version: "0.2.0" }) },
 };
 globalThis.chrome = storeChrome;
-const storeFetch = async (u) => /meanings|synonyms/.test(u)
-  ? { json: async () => JSON.parse(read("resources/meanings.json")), text: async () => read("resources/synonyms.txt") }
+const storeFetch = async (u) => u.includes("synonyms")
+  ? { text: async () => read("resources/synonyms.txt") }
   : { arrayBuffer: async () => dict.buffer.slice(dict.byteOffset, dict.byteOffset + dict.byteLength) };
 globalThis.fetch = storeFetch;
 const readPages = await import(path.join(root, "background_scripts/read_pages.js"));
@@ -413,7 +411,7 @@ const readPages = await import(path.join(root, "background_scripts/read_pages.js
 test("読んだページ: オフの間は何も残さず、オンにすると内容や意味で探せる", async () => {
   globalThis.chrome = storeChrome;
   globalThis.fetch = storeFetch;
-  const page = { url: "https://a.example/plan#x", title: "Plans", text: "Compare our plans. You can cancel at any time and get a refund." };
+  const page = { url: "https://a.example/plan#x", title: "Plans", text: "Compare our plans. You can cancel at any time for free." };
   await readPages.save(page);
   assert.equal(await readPages.count(), 0);
   local.rememberPages = true;
@@ -425,7 +423,7 @@ test("読んだページ: オフの間は何も残さず、オンにすると内
   assert.equal(await readPages.count(), 3);
   const urls = async (...q) => (await readPages.search(q)).map((r) => r.page.url);
   assert.deepEqual(await urls("kaiyaku"), ["https://b.example/", "https://a.example/plan"]);
-  assert.deepEqual(await urls("kaiyaku", "henkin"), ["https://a.example/plan"]);
+  assert.deepEqual(await urls("kaiyaku", "muryou"), ["https://a.example/plan"]);
   assert.deepEqual(await urls("hikaku", "ryoukin"), ["https://b.example/", "https://a.example/plan"].slice(0, (await urls("hikaku", "ryoukin")).length));
   assert.deepEqual(await urls("hare"), ["https://c.example/"]);
   assert.deepEqual(await urls("sonzaishinai"), []);
@@ -476,12 +474,10 @@ test("読んだページ: 15秒見たページだけを、一度だけ残す。�
 
 // Last, since so many regular expressions make the browser engine slower for the rest of the process.
 test("意味の辞書: 全部の行が正しい正規表現になり、広すぎる語がない", () => {
-  const groups = JSON.parse(read("resources/meanings.json"));
   const common = "the and with this that from have which their about would there were been other into".split(" ");
-  const own = groups.flatMap(([ja, en]) => [...ja.map((j) => j[0]), ...en.map((e) => e.replace("*", ""))]);
   const sudachi = read("resources/synonyms.txt").split("\n").filter((l) => l).map((l) => l.split("\t").find((c) => c[0] !== "'")?.replace("?", "").split("=")[0]);
   assert.ok(sudachi.length > 25000);
-  for (const q of [...own, ...sudachi.filter((q) => q)]) {
+  for (const q of sudachi.filter((q) => q)) {
     const p = meanings.pattern(q);
     if (!p) continue;
     const r = new RegExp(p, "gi");
