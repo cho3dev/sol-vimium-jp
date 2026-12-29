@@ -1,87 +1,199 @@
-ul {
-  list-style: none;
-  display: none;
-  margin: 0;
-  padding: 0;
-}
-
+/*
+ * The list looks like a window of a terminal: dark and see-through on every page, whatever the
+ * browser's color scheme is. The blur behind it is div.vimium-list-glass in vimium.css, since a page
+ * in an iframe can't blur what's behind the iframe.
+ *
+ * How see-through it is comes from the setting listTransparency. With the default, all the text here
+ * has a contrast of at least 4.5 to 1, also on top of a white page. The tests check that.
+ */
 #vomnibar {
+  --opacity: 0.6;
+  --tint: 10 14 20;
+  --text: #ffffff;
+  --faint-text: #eef3f3;
+  --match: #c4ffe8;
+  --accent: #57d9a3;
+  --selected: rgba(12, 104, 73, 0.62);
+  --line: rgba(255, 255, 255, 0.16);
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Cascadia Mono", monospace;
+
   display: block;
   position: fixed;
-  width: calc(100% - 20px); /* adjusted to keep border radius and box-shadow visible*/
-  top: 8px;
+  width: calc(100% - 20px); /* adjusted to keep the border and box-shadow visible */
+  top: 14px;
   left: 8px;
-  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
-  color: var(--vimium-background-text-color);
-  background: #f1f1f1;
+  box-sizing: border-box;
+  font-family: "Helvetica Neue", Helvetica, Arial, "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP",
+    sans-serif;
+  color: var(--text);
+  background: rgb(var(--tint) / var(--opacity));
   text-align: left;
-  border-radius: 4px;
-  box-shadow: 0px 2px 10px rgba(0, 0, 0, 0.8);
-  border: 1px solid #aaa;
+  /* This keeps the letters clear of what shows through. */
+  text-shadow: 0 0 3px rgba(0, 0, 0, 0.75), 0 1px 1px rgba(0, 0, 0, 0.5);
+  /* The same as div.vimium-list-glass has. */
+  border-radius: 8px;
+  border: 1px solid transparent;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
   /* One less than hint markers and the help dialog (see ../content_scripts/vimium.css). */
   z-index: 2139999999;
 }
 
-#vomnibar input {
-  font-size: 20px;
-  height: 34px;
-  margin-bottom: 0;
-  padding: 4px;
-  background-color: white;
-  border-radius: 3px;
-  border: 1px solid #e8e8e8;
-  box-shadow: #444 0px 0px 1px;
-  width: 100%;
-  outline: none;
-  box-sizing: border-box;
+/* The border, which goes from green to blue. */
+#vomnibar::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, var(--accent), #3a8f78 50%, #5aa9ff);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+/* The name of the list, on its upper edge. */
+#list-name {
+  position: absolute;
+  top: -12px;
+  left: 18px;
+  padding: 0 10px;
+  border-radius: 5px;
+  background-color: var(--accent);
+  color: #06110d;
+  font-size: 13px;
+  font-weight: bold;
+  line-height: 22px;
+  text-shadow: none;
+}
+
+#list-name kbd {
+  margin-right: 8px;
+  font-family: var(--mono);
 }
 
 #vomnibar-search-area {
-  display: block;
-  padding: 10px;
-  border-radius: 4px 4px 0 0;
-  border-bottom: 1px solid #c6c9ce;
+  display: flex;
+  align-items: center;
+  padding: 12px 20px 6px;
 }
 
+#vomnibar-search-area::before {
+  content: ">";
+  margin-right: 10px;
+  color: var(--match);
+  font-family: var(--mono);
+  font-size: 18px;
+  font-weight: bold;
+}
+
+#vomnibar input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 19px;
+  text-shadow: inherit;
+  caret-color: var(--accent);
+  caret-shape: block;
+}
+
+#vomnibar input::placeholder {
+  color: var(--faint-text);
+  opacity: 1;
+  font-size: 15px;
+}
+
+#vomnibar input::selection {
+  color: #06110d;
+  background-color: var(--accent);
+}
+
+/* How many sentences match, and which entry is selected. */
+#status {
+  display: flex;
+  gap: 14px;
+  margin-left: 14px;
+  color: var(--faint-text);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+#position {
+  font-family: var(--mono);
+}
+
+/* Many entries can be listed, so the list scrolls. The rest of the box and its shadow take 106px. */
 #vomnibar ul {
-  border-radius: 0 0 4px 4px;
+  list-style: none;
+  display: none;
+  margin: 0;
+  padding: 0;
+  max-height: calc(100vh - 106px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--accent) transparent;
 }
 
 #vomnibar li {
-  border-bottom: 1px solid #ddd;
-  line-height: 1.1em;
-  padding: 7px 10px;
-  font-size: 16px;
   position: relative;
-  display: list-item;
-  margin: auto;
+  box-sizing: border-box;
+  min-height: 46px;
+  /* The source of the entry is in the column on the left. */
+  padding: 5px 20px 5px 132px;
+  border-left: 4px solid transparent;
+  font-size: 15px;
+  line-height: 1.35;
 }
 
-#vomnibar li:last-of-type {
-  border-bottom: none;
+#vomnibar li.selected {
+  background-color: var(--selected);
+  border-left-color: var(--accent);
 }
 
 #vomnibar li .top-half,
 #vomnibar li .bottom-half {
   display: block;
   overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 #vomnibar li .bottom-half {
-  font-size: 15px;
-  margin-top: 3px;
-  padding: 2px 0;
+  font-family: var(--mono);
+  font-size: 12px;
 }
 
 #vomnibar li .icon {
-  padding: 0 13px 0 6px;
-  vertical-align: bottom;
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  vertical-align: -2px;
 }
 
 #vomnibar li .source {
-  color: #777;
   margin-right: 4px;
 }
+
+#vomnibar li .source + .source {
+  position: absolute;
+  left: 18px;
+  top: 0;
+  bottom: 0;
+  width: 104px;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--faint-text);
+  font-size: 12px;
+  line-height: 46px;
+}
+
 #vomnibar li .relevancy {
   position: absolute;
   right: 0;
@@ -92,238 +204,70 @@ ul {
   overflow: hidden;
 }
 
-#vomnibar li .url {
-  white-space: nowrap;
-  color: #224684;
+#vomnibar li .title {
+  font-weight: 500;
 }
 
-#vomnibar li .match {
+#vomnibar li .url {
+  color: var(--faint-text);
+}
+
+#vomnibar li .match,
+.detail-text .match {
+  color: var(--match);
   font-weight: bold;
 }
 
-#vomnibar li em,
-#vomnibar li .title {
-  margin-left: 4px;
-}
-#vomnibar li em {
-  font-style: italic;
-}
-#vomnibar li em .match,
-#vomnibar li .title .match {
-  color: #333;
-}
-
-#vomnibar li.selected {
-  background-color: #bbcee9;
-}
-
-#vomnibar input::selection {
-  /* This is the light grey color of the vomnibar border. */
-  /* background-color: #F1F1F1; */
-
-  /* This is the light blue color of the vomnibar selected item. */
-  /* background-color: #BBCEE9; */
-
-  /* This is a considerably lighter blue than Vimium blue, which seems softer
-   * on the eye for this purpose. */
-  background-color: #e6eefb;
+#vomnibar li .title .match,
+#vomnibar .heading .match,
+#vomnibar .sentence .match,
+.detail-text .match {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 3px;
 }
 
 .no-insert-text {
-  visibility: hidden;
+  display: none;
 }
 
-/* Dark Vomnibar */
-
-@media (prefers-color-scheme: dark) {
-  #vomnibar {
-    background-color: var(--vimium-background-color);
-    color: var(--vimium-background-text-color);
-    border-radius: 6px;
-    border: 1px solid var(--vimium-foreground-color);
-  }
-
-  #vomnibar-search-area {
-    border-bottom: 1px solid var(--vimium-foreground-color);
-  }
-
-  #vomnibar input {
-    background-color: var(--vimium-foreground-color);
-    color: var(--vimium-foreground-text-color);
-    border: none;
-  }
-
-  /* Ensure selected text is visible in dark mode. */
-  #vomnibar input::selection {
-    color: var(--vimium-foreground-color);
-    background-color: var(--vimium-foreground-text-color);
-  }
-
-  #vomnibar li {
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-  }
-
-  #vomnibar li.selected {
-    background-color: #37383a;
-  }
-
-  #vomnibar li .url {
-    white-space: nowrap;
-    color: #5ca1f7;
-  }
-
-  #vomnibar li em,
-  #vomnibar li .title {
-    color: white;
-  }
-
-  #vomnibar li .source {
-    color: #9aa0a6;
-  }
-
-  #vomnibar li .match {
-    color: white;
-  }
-
-  #vomnibar li em .match,
-  #vomnibar li .title .match {
-    color: white;
-  }
+/* The keys of a command. */
+#vomnibar .key-block {
+  margin-left: 6px;
 }
 
-/* The headings or sentences of the page. Many can be listed, so the list scrolls. */
-#vomnibar ul.page-list {
-  max-height: calc(100vh - 90px);
-  overflow-y: auto;
+#vomnibar .key {
+  border: 1px solid var(--accent);
+  box-shadow: none;
+  background-color: rgba(0, 0, 0, 0.35);
+  color: var(--text);
 }
 
+#vomnibar li:has(> .top-half > .title:first-child) {
+  display: flex;
+  align-items: center;
+  padding-left: 18px;
+}
+
+/* The headings or sentences of the page, and what was copied. */
 #vomnibar ul.page-list li {
-  padding: 5px 10px;
-  border-bottom: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
+  padding: 6px 20px 6px 18px;
 }
 
 .sentence {
   line-height: 1.4;
 }
 
+/* This goes above the sentence. */
 .sentence-heading {
-  color: #777;
-  font-size: 13px;
+  order: -1;
+  color: var(--faint-text);
+  font-size: 12px;
   line-height: 1.4;
-}
-
-#vomnibar .sentence .match {
-  text-decoration: underline;
-}
-
-/* What's in the selected entry, next to the list. */
-#detail {
-  display: none;
-}
-
-#vomnibar.with-detail #detail {
-  display: block;
-  box-sizing: border-box;
-  max-height: calc(100vh - 90px);
-  padding: 10px 14px;
-  overflow-y: auto;
-  border-top: 1px solid #ccc;
-  font-size: 14px;
-  line-height: 1.6;
-}
-
-.detail-picture {
-  display: block;
-  max-width: 100%;
-  max-height: calc(100vh - 150px);
-  margin-bottom: 10px;
-  border: 1px solid #ccc;
-}
-
-.detail-title {
-  margin-bottom: 6px;
-  font-weight: bold;
-}
-
-.detail-text {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-/* The text goes below the picture. */
-.detail-picture:not(:last-child) {
-  max-height: 45vh;
-}
-
-.detail-text .match {
-  background-color: #ffe066;
-  color: #000;
-}
-
-.detail-note {
-  color: #777;
-}
-
-@media (min-width: 800px) {
-  #vomnibar.with-detail #results {
-    display: flex;
-  }
-
-  #vomnibar.with-detail ul {
-    flex: 1 1 55%;
-    min-width: 0;
-  }
-
-  #vomnibar.with-detail #detail {
-    flex: 1 1 45%;
-    min-width: 0;
-    border-top: none;
-    border-left: 1px solid #ccc;
-  }
-}
-
-/* The page moves along with the selection in these lists, so it has to be seen. */
-#vomnibar.floating {
-  background: rgba(241, 241, 241, 0.86);
-}
-
-#vomnibar.floating input {
-  background-color: rgba(255, 255, 255, 0.8);
-}
-
-#vomnibar.floating li.selected {
-  background-color: rgba(166, 194, 235, 0.9);
-}
-
-@media (prefers-color-scheme: dark) {
-  #vomnibar.floating {
-    background: rgba(32, 33, 36, 0.86);
-  }
-
-  #vomnibar.floating input {
-    background-color: rgba(32, 33, 36, 0.8);
-  }
-
-  #vomnibar.floating li.selected {
-    background-color: rgba(75, 86, 105, 0.95);
-  }
-}
-
-/* How many sentences match. */
-#vomnibar-search-area {
-  position: relative;
-}
-
-#count {
-  position: absolute;
-  right: 20px;
-  top: 0;
-  bottom: 0;
-  display: flex;
-  align-items: center;
-  color: #777;
-  font-size: 13px;
-  pointer-events: none;
 }
 
 .heading {
@@ -340,6 +284,86 @@ ul {
 .heading-4 { padding-left: 96px; }
 .heading-5 { padding-left: 120px; }
 
-#vomnibar .heading .match {
-  text-decoration: underline;
+/* What's in the selected entry, next to the list. */
+#detail {
+  display: none;
+}
+
+#vomnibar.with-detail #detail {
+  display: block;
+  box-sizing: border-box;
+  max-height: calc(100vh - 106px);
+  padding: 8px 18px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--accent) transparent;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.detail-picture {
+  display: block;
+  box-sizing: border-box;
+  max-width: 100%;
+  max-height: calc(100vh - 166px);
+  margin-bottom: 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+/* The text goes below the picture. */
+.detail-picture:not(:last-child) {
+  max-height: 45vh;
+}
+
+.detail-title {
+  margin-bottom: 6px;
+  font-weight: bold;
+}
+
+.detail-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.detail-note {
+  color: var(--faint-text);
+}
+
+@media (min-width: 800px) {
+  #vomnibar.with-detail #results {
+    display: flex;
+  }
+
+  #vomnibar.with-detail ul {
+    flex: 1 1 55%;
+    min-width: 0;
+  }
+
+  #vomnibar.with-detail #detail {
+    flex: 1 1 45%;
+    min-width: 0;
+    border-top: none;
+    border-left: 1px solid var(--line);
+  }
+}
+
+/* The keys which work now. */
+#list-keys {
+  display: flex;
+  gap: 22px;
+  padding: 5px 20px;
+  overflow: hidden;
+  border-top: 1px solid var(--line);
+  color: var(--faint-text);
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+#list-keys kbd {
+  margin-right: 7px;
+  color: var(--match);
+  font-family: var(--mono);
 }

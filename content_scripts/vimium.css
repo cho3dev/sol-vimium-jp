@@ -232,6 +232,32 @@ iframe.vomnibar-frame {
   z-index: 2147483647;
 }
 
+/* Blurs the page behind the list. It's as large as the iframe, and its child is where the list is in
+ * there. See ListGlass in vomnibar.js. */
+
+div.vimium-list-glass {
+  display: none;
+  position: fixed;
+  width: calc(80% + 20px);
+  min-width: 400px;
+  height: calc(100% - 70px);
+  top: 70px;
+  left: 50%;
+  margin: 0 0 0 -40%;
+  pointer-events: none;
+  z-index: 2147483646;
+}
+
+iframe.vimium-ui-component-visible ~ div.vimium-list-glass {
+  display: block;
+}
+
+div.vimium-list-glass > div {
+  position: absolute;
+  border-radius: 8px;
+  backdrop-filter: blur(8px) saturate(1.5);
+}
+
 /* The keys which can come next. See key_guide.js. */
 
 div.vimium-key-guide {
@@ -367,12 +393,14 @@ iframe.vimium-translation-frame.vimium-translation-at-top {
 
 /* The lists which the page moves along with. See list_preview.js. */
 
-iframe.vomnibar-frame.vimium-floating-list {
+iframe.vomnibar-frame.vimium-floating-list,
+iframe.vimium-floating-list ~ div.vimium-list-glass {
   top: 55%;
   height: 45%;
 }
 
-iframe.vomnibar-frame.vimium-floating-list-at-top {
+iframe.vomnibar-frame.vimium-floating-list-at-top,
+iframe.vimium-floating-list-at-top ~ div.vimium-list-glass {
   top: 0;
 }
 

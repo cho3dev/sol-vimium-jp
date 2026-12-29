@@ -364,6 +364,66 @@ context("vomnibar page", () => {
     assert.equal("example", query);
   });
 
+  should("show the list's name with its key, and the keys which work in it", async () => {
+    const wait = () => new Promise((resolve) => setTimeout(resolve, 120));
+    // Earlier tests have turned these off.
+    Object.assign(Settings._settings, { closeTabsInList: true, detailInList: true });
+    await commands.Commands.loadKeyMappings("map X Vomnibar.activateTabSelection\nunmap T");
+    stub(chrome.runtime, "sendMessage", (message) =>
+      Promise.resolve(
+        message.handler === "filterCompletions" ? [{ tabId: 1, url: "https://a/", html: "" }] : null,
+      ));
+    const names = { omni: "o", bookmarks: "b", pages: "gh", tabText: "ga", notes: "gM", tabs: "X" };
+    for (const [completer, key] of Object.entries(names)) {
+      await vomnibarPage.activate({ completer });
+      await wait();
+      assert.equal(key + I18n.get(`list_${completer}`), ui.listName.textContent);
+    }
+    await vomnibarPage.activate({ completer: "omni", newTab: true });
+    await wait();
+    assert.equal("O", ui.listName.querySelector("kbd").textContent);
+    const shownKeys = () => [...ui.keysLabel.querySelectorAll("kbd")].map((e) => e.textContent);
+    // Nothing is selected yet, so nothing can be removed.
+    assert.equal(["Ctrl+J K", "Enter", "Esc"], shownKeys());
+    assert.equal("0/1", ui.positionLabel.textContent);
+    await vomnibarPage.activate({ completer: "tabs", selectFirst: true });
+    await wait();
+    assert.equal(["Ctrl+J K", "Enter", "Ctrl+D U", "Shift+Delete", "Esc"], shownKeys());
+    assert.equal("1/1", ui.positionLabel.textContent);
+  });
+
+  should("be as see-through as the user wants, and tell the host page where it is", async () => {
+    const opacity = () => ui.box.style.getPropertyValue("--opacity");
+    assert.equal("0.6", opacity());
+    const { listTransparency } = Settings._settings;
+    const posted = [];
+    await UIComponentMessenger.registerPortWithOwnerPage({
+      source: globalThis.parent,
+      data: (await chrome.storage.session.get("vimiumSecret")).vimiumSecret,
+      ports: [{ postMessage: (message) => posted.push(message) }],
+    });
+    stub(globalThis, "ResizeObserver", class {
+      constructor(onResize) {
+        this.onResize = onResize;
+      }
+      observe() {
+        this.onResize();
+      }
+      disconnect() {}
+    });
+    stub(ui.box, "getBoundingClientRect", () => ({ left: 8, top: 14, width: 700, height: 300 }));
+    Settings._settings.listTransparency = 75;
+    await vomnibarPage.activate({ completer: "omni" });
+    const place = posted.find(({ name }) => name === "listPlace");
+    assert.equal([8, 14, 700, 300], [place.left, place.top, place.width, place.height]);
+    assert.equal("0.25", opacity());
+    Settings._settings.listTransparency = "x";
+    await vomnibarPage.activate({ completer: "omni" });
+    assert.equal("1", opacity());
+    Settings._settings.listTransparency = listTransparency;
+    UIComponentMessenger.unregister();
+  });
+
   // This test covers #4396.
   should("not treat javascript keywords as user-defined search engines", () => {
     ui.setQuery("constructor "); // "constructor" is a built-in JS property

@@ -22,6 +22,20 @@ import {
 import { canHaveDetail, detailToHtml, getDetail, showsText } from "./list_detail.js";
 import * as userSearchEngines from "../background_scripts/user_search_engines.js";
 
+// The command which opens each list. The name of the list has its key in front.
+const commandsByCompleter = {
+  bookmarks: ["Vomnibar.activateBookmarks", "Vomnibar.activateBookmarksInNewTab"],
+  commands: ["Vomnibar.activateCommandSelection"],
+  copies: ["Vomnibar.activateCopies"],
+  headings: ["Vomnibar.activateHeadings"],
+  notes: ["Vomnibar.activateNotes"],
+  omni: ["Vomnibar.activate", "Vomnibar.activateInNewTab"],
+  pages: ["Vomnibar.activateReadPages"],
+  sentences: ["Vomnibar.activateSentences"],
+  tabs: ["Vomnibar.activateTabSelection"],
+  tabText: ["Vomnibar.activateTabText"],
+};
+
 // An instance of VomnibarUI. Exported for use by tests.
 export let ui;
 
@@ -54,6 +68,7 @@ export async function activate(options) {
   ui.refreshCompletions();
   ui.setInitialSelectionValue(options.selectFirst ? 0 : -1);
   ui.setForceNewTab(options.newTab);
+  ui.updateLook();
   ui.setQuery(options.query);
   ui.setPrefixCount(options.prefixCount);
   ui.setActiveUserSearchEngine(userSearchEngines.keywordToEngine[options.keyword]);
@@ -106,6 +121,61 @@ class VomnibarUI {
     const placeholder = name === "omni" ? "" : I18n.get(`vomnibar_${name}`);
     this.input.setAttribute("placeholder", placeholder);
     this.reset();
+  }
+
+  // The page's own part of the look: how see-through the list is, and its name with its key.
+  updateLook() {
+    const transparency = Math.min(90, Math.max(0, Number(Settings.get("listTransparency")) || 0));
+    this.box.style.setProperty("--opacity", String(1 - transparency / 100));
+    this.reportPlace();
+    this.updateName();
+  }
+
+  async updateName() {
+    const { completerName } = this;
+    const name = I18n.get(`list_${completerName}`);
+    this.listName.textContent = name;
+    const names = commandsByCompleter[completerName];
+    const command = names[this.forceNewTab ? 1 : 0] ?? names[0];
+    const { commandToOptionsToKeys } = await chrome.storage.session.get("commandToOptionsToKeys");
+    const key = commandToOptionsToKeys?.[command]?.[""]?.[0];
+    if (key && this.completerName === completerName) {
+      const keyElement = document.createElement("kbd");
+      keyElement.textContent = key;
+      this.listName.replaceChildren(keyElement, name);
+    }
+  }
+
+  // Tells the host page where the box is, whenever that changes. Only the host page can blur what's
+  // behind the box. See ListGlass in vomnibar.js.
+  reportPlace() {
+    this.resizeObserver?.disconnect();
+    if (!globalThis.ResizeObserver) {
+      return;
+    }
+    this.resizeObserver = new ResizeObserver(() => {
+      const { left, top, width, height } = this.box.getBoundingClientRect();
+      UIComponentMessenger.postMessage({ name: "listPlace", left, top, width, height });
+    });
+    this.resizeObserver.observe(this.box);
+  }
+
+  // The keys which work now, below the list.
+  updateKeys() {
+    const keys = [
+      ["Ctrl+J K", I18n.get("list_move")],
+      ["Enter", I18n.get("list_choose")],
+      this.isDetailShown() && ["Ctrl+D U", I18n.get("list_scrollDetail")],
+      this.canRemoveSelected() && ["Shift+Delete", I18n.get("list_remove")],
+      ["Esc", I18n.get("list_close")],
+    ].filter(Boolean);
+    this.keysLabel.replaceChildren(...keys.map(([key, label]) => {
+      const element = document.createElement("span");
+      const keyElement = document.createElement("kbd");
+      keyElement.textContent = key;
+      element.append(keyElement, label);
+      return element;
+    }));
   }
 
   // The page's headings or sentences, or what the user has copied. This lists them itself rather than
@@ -206,6 +276,7 @@ class VomnibarUI {
     this.completions = [];
     this.completionList.classList.toggle("page-list", this.isPageList());
     this.countLabel.textContent = "";
+    this.positionLabel.textContent = "";
     this.renderCompletions(this.completions);
     this.previousInputValue = null;
     this.activeUserSearchEngine = null;
@@ -222,6 +293,7 @@ class VomnibarUI {
     this.detailId = null;
     this.detail.replaceChildren();
     this.box.classList.remove("with-detail");
+    this.updateKeys();
   }
 
   // Shows what's in the selected entry next to the list: what a tab looks like, or a text.
@@ -316,6 +388,7 @@ class VomnibarUI {
     this.detail.replaceChildren(...parts);
     this.detail.scrollTop = 0;
     this.box.classList.add("with-detail");
+    this.updateKeys();
   }
 
   // Has the page go to the selected entry. When the list opens, the page stays where it is until the
@@ -356,13 +429,14 @@ class VomnibarUI {
     for (const [i, el] of Object.entries(this.completionList.children)) {
       el.className = i == this.selection ? "selected" : "";
     }
-    if (this.isPageList()) {
-      this.completionList.children[this.selection]?.scrollIntoView?.({ block: "nearest" });
-    }
+    this.completionList.children[this.selection]?.scrollIntoView?.({ block: "nearest" });
+    const { length } = this.completions;
+    this.positionLabel.textContent = length > 0 ? `${this.selection + 1}/${length}` : "";
     if (this.isFloating) {
       this.updatePreview();
     }
     this.updateDetail();
+    this.updateKeys();
   }
 
   // Returns the user's action ("up", "down", "tab", etc, or null) based on their keypress. We
@@ -786,6 +860,9 @@ class VomnibarUI {
 
     this.input = this.box.querySelector("input");
     this.countLabel = this.box.querySelector("#count");
+    this.positionLabel = this.box.querySelector("#position");
+    this.listName = this.box.querySelector("#list-name");
+    this.keysLabel = this.box.querySelector("#list-keys");
     this.input.addEventListener("input", this.onInput);
     this.input.addEventListener("keydown", this.onKeyEvent);
     this.input.addEventListener("keypress", this.onKeyEvent);

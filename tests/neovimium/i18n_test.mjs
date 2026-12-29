@@ -67,13 +67,14 @@ test("コードで使う文は全部あり、使わない文はない", () => {
     for (const [, key] of read(`pages/${page}.html`).matchAll(/data-i18n(?:-placeholder)?="(\w+)"/g)) used.add(key);
   }
   assert.deepEqual([...used].filter((key) => !en[key]), []);
-  const byName = /^(command|engine|source|vomnibar)_/;
+  const byName = /^(command|engine|list|source|vomnibar)_/;
   const unused = Object.keys(en).filter((key) => !used.has(isPlural(key) ? key.replace(/_[a-z]+$/, "_other") : key) && !byName.test(key));
   assert.deepEqual(unused, []);
   // The keys which are put together from a name.
   const completers = [...read("background_scripts/main.js").match(/const completersByName = \{[^}]*\}/)[0].matchAll(/^  (\w+):/gm)].map((m) => m[1]);
   assert.ok(completers.length >= 6);
   for (const name of [...completers, "headings", "sentences", "copies"].filter((n) => n !== "omni")) assert.ok(en[`vomnibar_${name}`], name);
+  for (const name of [...completers, "headings", "sentences", "copies"]) assert.ok(en[`list_${name}`], name);
   for (const [, name] of read("background_scripts/completion/completers.js").matchAll(/description: "(\w+)"/g)) {
     if (name !== "command") assert.ok(en[`source_${name}`], name);
   }

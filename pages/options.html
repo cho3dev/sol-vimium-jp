@@ -222,6 +222,16 @@ b: http://b.com/?q=%s description
         </label>
         <div class="example" data-i18n="options_tabPictures_help">What a tab looked like when you saw it last. They're kept in memory only, and never for incognito windows.</div>
 
+        <h2 data-i18n="options_listTransparency">How see-through the lists are</h2>
+        <div>
+          <input name="listTransparency" type="range" min="0" max="80" step="5" />
+          <span id="list-transparency-value"></span>
+          <div id="list-sample">
+            <div data-i18n="options_listTransparency_sample">You can read this on a white page and on a picture.</div>
+          </div>
+        </div>
+        <div class="example" data-i18n="options_listTransparency_help">For all lists, like those of <tt>o</tt>, <tt>b</tt> and <tt>gl</tt>. Above 40%, text gets harder to read on white pages.</div>
+
         <label class="boolean-label">
           <input name="movePageWithList" type="checkbox" />
           <span data-i18n="options_movePageWithList">Move the page along with the lists of <tt>gl</tt> and <tt>go</tt></span>

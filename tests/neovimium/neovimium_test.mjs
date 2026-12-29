@@ -1784,6 +1784,76 @@ test("翻訳: 選択中の t で、選んだ所だけを拡張の小窓に渡す
   assert.equal(shown.length, 2);
 });
 
+test("一覧の見た目: 最初の透け具合なら、真っ白や真っ黒のページの上でも文字が読める", () => {
+  const css = read("pages/vomnibar_page.css");
+  const variable = (name) => css.match(new RegExp(`--${name}: ([^;]+);`))[1];
+  const hex = (name) => variable(name).match(/[0-9a-f]{2}/g).map((x) => parseInt(x, 16));
+  const over = (color, alpha, below) => color.map((c, i) => c * alpha + below[i] * (1 - alpha));
+  const luminance = (color) => color.map((c) => c / 255)
+    .map((c) => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+    .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+  const contrast = (a, b) => {
+    const [dark, light] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+    return (light + 0.05) / (dark + 0.05);
+  };
+  const transparency = Number(read("lib/settings.js").match(/listTransparency: (\d+)/)[1]);
+  const opacity = 1 - transparency / 100;
+  assert.equal(Number(variable("opacity")), opacity);
+  const tint = variable("tint").split(" ").map(Number);
+  const [r, g, b, alpha] = variable("selected").match(/[\d.]+/g).map(Number);
+  for (const page of [[255, 255, 255], [0, 0, 0]]) {
+    const list = over(tint, opacity, page);
+    const selected = over([r, g, b], alpha, list);
+    for (const name of ["text", "faint-text", "match"]) {
+      for (const [place, color] of Object.entries({ list, selected })) {
+        const ratio = contrast(hex(name), color);
+        assert.ok(ratio >= 4.5, `${name} on ${place}, page ${page[0]}: ${ratio.toFixed(2)}`);
+      }
+    }
+    assert.ok(contrast(list, selected) > 1.5 || page[0] === 255);
+  }
+  // The sample in the options has the same colors.
+  const options = read("pages/options.css");
+  assert.ok(options.includes(`rgb(${tint.join(" ")} / var(--opacity))`));
+  assert.ok(options.includes(`color: ${variable("text")};`));
+});
+
+test("一覧の見た目: 後ろのぼかしが、窓と同じ所に、窓が出ている間だけ出る", () => {
+  const { w } = openPage(`<style>${read("content_scripts/vimium.css")}</style>`);
+  const iframe = w.document.createElement("iframe");
+  let onMessage;
+  w.UIComponent.prototype.load = function (_url, className, handler) {
+    onMessage = handler;
+    iframe.className = className;
+    this.iframeElement = iframe;
+    this.shadowDOM = w.document.body;
+    this.shadowDOM.append(iframe);
+  };
+  w.Vomnibar.init();
+  const frame = w.document.querySelector(".vimium-list-glass");
+  const glass = frame.firstChild;
+  const style = (e) => w.getComputedStyle(e);
+  assert.equal(style(frame).display, "none");
+  w.Vomnibar.vomnibarUI.setIframeVisible(true);
+  for (const names of [[], ["vimium-floating-list"], ["vimium-floating-list", "vimium-floating-list-at-top"]]) {
+    iframe.classList.add(...names);
+    for (const name of ["display", "position", "top", "left", "width", "min-width", "height", "margin-left"]) {
+      assert.equal(style(frame).getPropertyValue(name), style(iframe).getPropertyValue(name), `${names} ${name}`);
+    }
+  }
+  assert.equal(style(frame).pointerEvents, "none");
+  assert.ok(Number(style(frame).zIndex) < Number(style(iframe).zIndex));
+  assert.equal(glass.style.height, "0px");
+  onMessage({ data: { name: "listPlace", left: 8, top: 14, width: 700, height: 300 } });
+  assert.deepEqual(["left", "top", "width", "height"].map((n) => glass.style[n]), ["8px", "14px", "700px", "300px"]);
+  w.Vomnibar.vomnibarUI.setIframeVisible(false);
+  assert.equal(style(frame).display, "none");
+  // Chrome paints a page in an iframe opaque unless both have the same color scheme.
+  const scheme = read("pages/vomnibar_page.html").match(/name="color-scheme" content="([^"]+)"/)[1];
+  assert.ok(read("content_scripts/vimium.css").match(/iframe\.vimium-ui-component-visible \{[^}]*\}/)[0].includes(`color-scheme: ${scheme};`));
+  assert.ok(!/color-scheme/.test(read("pages/vomnibar_page.css")));
+});
+
 // Last, since so many regular expressions make the browser engine slower for the rest of the process.
 test("意味の辞書: 全部の行が正しい正規表現になり、広すぎる語がない", () => {
   const common = "the and with this that from have which their about would there were been other into".split(" ");
