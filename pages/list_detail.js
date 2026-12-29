@@ -1,10 +1,11 @@
-// What an entry in the Vomnibar's list holds: what its page looks like, or its text.
+// What an entry in the Vomnibar's list holds: what a tab looks like, or a text.
 import { getRegexps, getTerms, toHtml } from "./page_list_filter.js";
 
 const maxLength = 4000;
 
-// These show the text, since that's what the user is looking for. The others show the page.
+// `T` shows only what the tab looks like. In the others the user is looking for a text.
 const listsWithText = ["tabText", "copies"];
+const listsWithDetail = ["tabs", ...listsWithText];
 
 const meaningsSettings = {
   copies: "meaningsInCopies",
@@ -13,14 +14,9 @@ const meaningsSettings = {
 
 export const showsText = (completerName) => listsWithText.includes(completerName);
 
-// Whether the entry is a tab, or a page on the web.
-export const isPage = ({ url }) => /^https?:/i.test(url ?? "");
-
 export function canHaveDetail(completerName, completion) {
-  return Settings.get("detailInList") && completion != null && completion.command == null &&
-    completion.headingIndex == null && completion.sentenceIndex == null &&
-    !completion.isCustomSearch &&
-    (completerName === "copies" || completion.tabId != null || isPage(completion));
+  return Settings.get("detailInList") && completion != null &&
+    listsWithDetail.includes(completerName);
 }
 
 // Returns { text, title, picture }. The picture is what the tab looked like when the user saw it

@@ -24,8 +24,7 @@ const TabPicture = {
   },
 
   canTake() {
-    const isCovered = Vomnibar.vomnibarUI?.showing || PeekWindow.ui?.showing ||
-      Translation.ui?.showing;
+    const isCovered = Vomnibar.vomnibarUI?.showing || Translation.ui?.showing;
     return document.visibilityState === "visible" && isEnabledForUrl && Settings.isLoaded() &&
       Settings.get("tabPictures") && !isCovered;
   },

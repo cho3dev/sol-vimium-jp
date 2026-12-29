@@ -195,7 +195,26 @@ context("vomnibar page", () => {
     await vomnibarPage.activate({ completer: "copies", selectFirst: true, copies });
     await wait();
     assert.equal("Copieda &amp; b", ui.detail.textContent);
-    assert.equal("", ui.hint.textContent);
+    // The other lists have only the list, and no website is asked for anything.
+    const asked = [];
+    stub(chrome.runtime, "sendMessage", (message) => {
+      asked.push(message.handler);
+      return Promise.resolve(
+        message.handler === "filterCompletions"
+          ? [{ url: "https://a/", html: "" }, { tabId: 1, url: "https://b/", html: "" }]
+          : null,
+      );
+    });
+    for (const completer of ["omni", "bookmarks", "pages", "notes"]) {
+      await vomnibarPage.activate({ completer, selectFirst: true, query: "x" });
+      await ui.onKeyEvent(newKeyEvent({ key: "j", ctrlKey: true }));
+      await wait();
+      assert.isTrue(!ui.isDetailShown());
+    }
+    assert.isTrue(!asked.includes("getTabDetail"));
+    await vomnibarPage.activate({ completer: "copies", selectFirst: true, copies });
+    await wait();
+    assert.isTrue(ui.isDetailShown());
     ui.hide();
     assert.isTrue(!ui.isDetailShown());
     await Settings.set("detailInList", false);

@@ -14,7 +14,6 @@ const KeyGuide = {
     "startPaceReading": "paceReading",
     "LinkHints.writeNote": "notes",
     "Vomnibar.activateNotes": "notes",
-    "LinkHints.activateModeToPeek": "peekLink",
     "Vomnibar.resume": "resumeList",
     "Vomnibar.activateCopies": "copyHistory",
     "enterVisualModeAtText": "jumpToSelect",

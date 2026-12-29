@@ -365,21 +365,6 @@ iframe.vimium-translation-frame.vimium-translation-at-top {
   bottom: auto;
 }
 
-/* The page which a link goes to. See peek_window.js. */
-iframe.vimium-peek-frame {
-  position: fixed;
-  top: 5vh;
-  left: 50%;
-  width: min(1180px, 94vw);
-  height: 88vh;
-  margin: 0;
-  padding: 0;
-  transform: translateX(-50%);
-  background-color: transparent;
-  border: none;
-  z-index: 2139999999;
-}
-
 /* The lists which the page moves along with. See list_preview.js. */
 
 iframe.vomnibar-frame.vimium-floating-list {

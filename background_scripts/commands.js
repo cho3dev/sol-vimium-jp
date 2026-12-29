@@ -448,7 +448,6 @@ const defaultKeyMappings = {
   "gm": "LinkHints.writeNote",
   "gM": "Vomnibar.activateNotes",
   "gr": "startPaceReading",
-  "gp": "LinkHints.activateModeToPeek",
   "s": "LinkHints.activateModeByText",
   "S": "LinkHints.activateModeByTextInNewTab",
   "ym": "LinkHints.copyAsMarkdown",

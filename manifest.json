@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Neovimium",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "__MSG_extensionDescription__",
   "default_locale": "en",
   "icons": {
@@ -54,7 +54,6 @@
         "content_scripts/mode.js",
         "content_scripts/ui_component.js",
         "content_scripts/collected_text.js",
-        "content_scripts/peek_window.js",
         "content_scripts/link_hints.js",
         "content_scripts/headings.js",
         "content_scripts/sentences.js",
@@ -117,7 +116,6 @@
         "pages/hud_page.html",
         "pages/help_dialog_page.html",
         "pages/translation_page.html",
-        "pages/peek_page.html",
         "pages/doc_search_completion.html",
         "pages/command_listing.html",
         "resources/tlds.txt",

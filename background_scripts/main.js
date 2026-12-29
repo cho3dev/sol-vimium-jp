@@ -30,7 +30,6 @@ import { getCommandLabels } from "./command_labels.js";
 import { listTabs } from "./tab_list.js";
 import * as numberedTabs from "./numbered_tabs.js";
 import * as copyHistory from "./copy_history.js";
-import * as peek from "./peek.js";
 import * as tabPictures from "./tab_pictures.js";
 import * as notes from "./notes.js";
 
@@ -889,14 +888,6 @@ const sendRequestHandlers = {
     if (!openInNewTab) {
       await chrome.tabs.update(tab.id, { url: note.url });
     }
-  },
-  async peek({ url, asText }, sender) {
-    const page = await peek.getPage(url, { asText, isIncognito: sender.tab.incognito });
-    return { ...page, tabId: sender.tab.id };
-  },
-  scrollPeekedPage({ frameId, amount }, sender) {
-    chrome.tabs.sendMessage(sender.tab.id, { handler: "scrollPeekedPage", amount }, { frameId })
-      .catch(() => {});
   },
   takeTabPicture: (_request, sender) => tabPictures.take(sender.tab),
   // The text and picture of a tab. Every request has the sender's tab as `tabId`, so the tab in the

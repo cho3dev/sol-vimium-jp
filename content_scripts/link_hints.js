@@ -167,11 +167,6 @@ const OPEN_INCOGNITO = {
     chrome.runtime.sendMessage({ handler: "openUrlInIncognito", url: link.href });
   },
 };
-const PEEK = {
-  name: "peek",
-  indicator: "hints_peek",
-  linkActivator: (link) => PeekWindow.open(link.href),
-};
 const DOWNLOAD_LINK_URL = {
   name: "download-link-url",
   indicator: "hints_download",
@@ -257,7 +252,6 @@ const availableModes = [
   OPEN_BY_TEXT_IN_NEW_TAB,
   COPY_BLOCK,
   COPY_BLOCK_AND_OPEN_CHAT,
-  PEEK,
   WRITE_NOTE,
 ];
 
@@ -330,7 +324,7 @@ const HintCoordinator = {
       return [];
     }
 
-    const requireHref = [COPY_LINK_URL, OPEN_INCOGNITO, PEEK].includes(availableModes[modeIndex]);
+    const requireHref = [COPY_LINK_URL, OPEN_INCOGNITO].includes(availableModes[modeIndex]);
     // If link hints is launched within the help dialog, then we only offer hints from that frame.
     // This improves the usability of the help dialog on the options page (particularly for
     // selecting command names).
@@ -509,11 +503,6 @@ const LinkHints = {
   },
   activateModeToOpenInNewForegroundTab(count) {
     this.activateMode(count, { mode: OPEN_IN_NEW_FG_TAB });
-  },
-  activateModeToPeek() {
-    if (Settings.get("peekLink")) {
-      this.activateMode(1, { mode: PEEK });
-    }
   },
   activateModeToCopyLinkUrl(count) {
     this.activateMode(count, { mode: COPY_LINK_URL });
