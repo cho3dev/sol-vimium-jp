@@ -12,6 +12,7 @@ import "../lib/keyboard_utils.js";
 import "../lib/dom_utils.js";
 import "../lib/handler_stack.js";
 import * as UIComponentMessenger from "./ui_component_messenger.js";
+import { filterHeadings } from "./headings_filter.js";
 import * as userSearchEngines from "../background_scripts/user_search_engines.js";
 
 // An instance of VomnibarUI. Exported for use by tests.
@@ -42,6 +43,7 @@ export async function activate(options) {
     ui = new VomnibarUI();
   }
   ui.setCompleterName(options.completer);
+  ui.setHeadings(options.headings);
   ui.refreshCompletions();
   ui.setInitialSelectionValue(options.selectFirst ? 0 : -1);
   ui.setForceNewTab(options.newTab);
@@ -95,6 +97,11 @@ class VomnibarUI {
     this.reset();
   }
 
+  // The page's headings, which this lists itself rather than asking the background page.
+  setHeadings(headings) {
+    this.headings = headings;
+  }
+
   setPrefixCount(prefixCount) {
     this.prefixCount = prefixCount;
   }
@@ -132,6 +139,7 @@ class VomnibarUI {
   reset() {
     this.input.value = "";
     this.completions = [];
+    this.completionList.classList.toggle("headings", this.completerName === "headings");
     this.renderCompletions(this.completions);
     this.previousInputValue = null;
     this.activeUserSearchEngine = null;
@@ -160,6 +168,9 @@ class VomnibarUI {
     // Highlight the selected entry.
     for (const [i, el] of Object.entries(this.completionList.children)) {
       el.className = i == this.selection ? "selected" : "";
+    }
+    if (this.completerName === "headings") {
+      this.completionList.children[this.selection]?.scrollIntoView?.({ block: "nearest" });
     }
   }
 
@@ -239,7 +250,7 @@ class VomnibarUI {
     } else if (action === "ctrl-enter") {
       // Populate the vomnibar with the current selection's URL.
       if (
-        !this.isUserSearchEngineActive() && this.completerName != "commands" &&
+        !this.isUserSearchEngineActive() && !["commands", "headings"].includes(this.completerName) &&
         (this.selection >= 0)
       ) {
         if (this.previousInputValue == null) {
@@ -275,6 +286,11 @@ class VomnibarUI {
 
   async handleEnterKey(event) {
     const isPrimarySearchSuggestion = (c) => c?.isPrimarySuggestion && c?.isCustomSearch;
+    if (this.completerName === "headings") {
+      // The letters typed last may still be on their way through the dictionary.
+      event.preventDefault();
+      await this.pendingUpdate;
+    }
     let query = this.input.value.trim();
 
     // Note that it's possible that this.completions is empty. This can happen in practice if the
@@ -366,7 +382,23 @@ class VomnibarUI {
     return prefix + this.input.value;
   }
 
+  async updateHeadings() {
+    const requestId = Utils.createUniqueId();
+    this.lastRequestId = requestId;
+    const { completions, selection } = await filterHeadings(this.headings, this.input.value);
+    if (this.lastRequestId != requestId) {
+      return;
+    }
+    this.completions = completions;
+    this.selection = selection;
+    this.renderCompletions(completions);
+    this.updateSelection();
+  }
+
   async updateCompletions() {
+    if (this.completerName === "headings") {
+      return await (this.pendingUpdate = this.updateHeadings());
+    }
     const requestId = Utils.createUniqueId();
     this.lastRequestId = requestId;
     const query = this.getInputValueAsQuery();
@@ -401,6 +433,9 @@ class VomnibarUI {
   }
 
   refreshCompletions() {
+    if (this.completerName === "headings") {
+      return;
+    }
     chrome.runtime.sendMessage({
       handler: "refreshCompletions",
       completerName: this.completerName,
@@ -408,6 +443,9 @@ class VomnibarUI {
   }
 
   cancelCompletions() {
+    if (this.completerName === "headings") {
+      return;
+    }
     // Let the background page's completer optionally abandon any pending query, because the user is
     // typing and another query will arrive soon.
     chrome.runtime.sendMessage({
@@ -422,7 +460,10 @@ class VomnibarUI {
 
     // For custom search engines, we suppress the leading prefix (e.g. the "w" of "w query terms")
     // within the vomnibar input.
-    if (!this.isUserSearchEngineActive() && this.getUserSearchEngineForQuery() != null) {
+    if (
+      this.completerName !== "headings" && !this.isUserSearchEngineActive() &&
+      this.getUserSearchEngineForQuery() != null
+    ) {
       this.activeUserSearchEngine = this.getUserSearchEngineForQuery();
       const queryTerms = this.input.value.trim().split(/\s+/);
       this.input.value = queryTerms.slice(1).join(" ");
@@ -459,7 +500,9 @@ class VomnibarUI {
   }
 
   openCompletion(completion, openInNewTab) {
-    if (completion.description == "tab") {
+    if (completion.headingIndex != null) {
+      UIComponentMessenger.postMessage({ name: "goToHeading", index: completion.headingIndex });
+    } else if (completion.description == "tab") {
       chrome.runtime.sendMessage({ handler: "selectSpecificTab", id: completion.tabId });
     } else {
       this.launchUrl(completion.url, openInNewTab);

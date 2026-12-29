@@ -232,6 +232,54 @@ iframe.vomnibar-frame {
   z-index: 2147483647;
 }
 
+/* The keys which can come next. See key_guide.js. */
+
+div.vimium-key-guide {
+  position: fixed;
+  display: block;
+  inset: auto 20px 20px auto;
+  box-sizing: border-box;
+  width: 260px;
+  max-width: calc(100vw - 40px);
+  max-height: calc(100vh - 40px);
+  overflow: hidden;
+  padding: 8px 12px;
+  background-color: #f1f1f1;
+  border: 1px solid #aaa;
+  border-radius: 4px;
+  box-shadow: 0px 2px 10px rgba(0, 0, 0, 0.8);
+  font-size: 14px;
+  pointer-events: none;
+}
+
+div.vimium-key-guide-wide {
+  width: 540px;
+  columns: 2;
+  column-gap: 16px;
+}
+
+div.vimium-key-guide-row {
+  display: flex;
+  break-inside: avoid;
+  padding: 3px 0;
+}
+
+div.vimium-key-guide-key {
+  flex: none;
+  display: block;
+  width: 32px;
+  color: #000;
+  font-family: monospace;
+  font-weight: bold;
+  line-height: 18px;
+}
+
+div.vimium-key-guide-label {
+  display: block;
+  color: #333;
+  line-height: 18px;
+}
+
 div.vimium-flash {
   /* Let clicks and elementFromPoint pass through to element under the flash. */
   pointer-events: none;
@@ -263,6 +311,19 @@ iframe.vimium-non-clickable {
     --vimium-foreground-color: #292a2d;
     --vimium-foreground-text-color: #e8eaed;
     --vimium-link-color: #8ab4f8;
+  }
+
+  div.vimium-key-guide {
+    background-color: #292a2d;
+    border-color: #555;
+  }
+
+  div.vimium-key-guide-key {
+    color: #fff;
+  }
+
+  div.vimium-key-guide-label {
+    color: #e3e3e3;
   }
 
   /* DarkReader is a popular dark mode browser extension. It can apply an invert filter to the whole

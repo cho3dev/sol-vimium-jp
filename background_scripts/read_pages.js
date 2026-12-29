@@ -102,7 +102,7 @@ export async function search(queryTerms) {
   await Promise.all([migemo.load(), meanings.load()]);
   const terms = queryTerms.map((term) => {
     const literal = Utils.escapeRegexSpecialCharacters(term);
-    const direct = Settings.get("migemo") && term.length >= 3 ? migemo.pattern(term) : null;
+    const direct = Settings.get("migemo") && migemo.isLongEnough(term) ? migemo.pattern(term) : null;
     const related = Settings.get("meaningsInReadPages") ? meanings.pattern(term) : null;
     return {
       direct: new RegExp(direct ?? literal, "i"),

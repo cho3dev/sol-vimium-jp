@@ -190,3 +190,32 @@ ul {
     color: white;
   }
 }
+
+/* The headings of the page. All of them are listed, so the list scrolls. */
+#vomnibar ul.headings {
+  max-height: calc(100vh - 90px);
+  overflow-y: auto;
+}
+
+#vomnibar ul.headings li {
+  padding: 5px 10px;
+  border-bottom: none;
+}
+
+.heading {
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.heading-0 { font-weight: bold; }
+.heading-1 { padding-left: 24px; }
+.heading-2 { padding-left: 48px; }
+.heading-3 { padding-left: 72px; }
+.heading-4 { padding-left: 96px; }
+.heading-5 { padding-left: 120px; }
+
+#vomnibar .heading .match {
+  text-decoration: underline;
+}

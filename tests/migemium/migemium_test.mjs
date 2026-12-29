@@ -88,7 +88,7 @@ function openPage(html, { settings = {}, respond } = {}) {
     .filter((f) => f !== "content_scripts/vimium_frontend.js");
   w.eval(files.map(read).join("\n;\n") + `
     ;globalThis.windowIsFocused = () => true; globalThis.frameId = 0;
-    Object.assign(globalThis, { FindMode, HUD, PageText, MigemoClient, Settings, FindModeHistory, FilterHints, NormalModeCommands, AlphabetHints, LinkHintsMode, LocalHints, LinkHints, Markdown, ReadPage, ChatText, HintCoordinator, OPEN_BY_TEXT });
+    Object.assign(globalThis, { FindMode, HUD, PageText, MigemoClient, Settings, FindModeHistory, FilterHints, NormalModeCommands, AlphabetHints, LinkHintsMode, LocalHints, LinkHints, Markdown, ReadPage, ChatText, HintCoordinator, OPEN_BY_TEXT, Headings, KeyGuide, KeyboardUtils, NormalMode, Vomnibar, Marks });
     globalThis.isEnabledForUrl = true;
     Settings._settings = Object.assign({}, Settings.defaultOptions, ${JSON.stringify(settings)});
     FindModeHistory.rawQueryList = [];
@@ -177,9 +177,13 @@ test("設定画面: 記録の削除は裏側に任せる（裏側の控えも消
 });
 
 test("設定: 意味の検索は、機能ごとに切れて、初めは全部オン", async () => {
-  const names = ["meaningsInFindMode", "meaningsInLinkHints", "meaningsInVomnibar", "meaningsInReadPages"];
-  const users = ["lib/migemo_client.js", "background_scripts/main.js", "background_scripts/completion/completers.js", "background_scripts/read_pages.js"];
+  const names = ["meaningsInFindMode", "meaningsInLinkHints", "meaningsInVomnibar", "meaningsInReadPages", "meaningsInHeadings"];
+  const users = ["lib/migemo_client.js", "background_scripts/main.js", "background_scripts/completion/completers.js", "background_scripts/read_pages.js", "pages/headings_filter.js"];
   const { w } = openPage("<p>x</p>");
+  for (const name of ["japaneseInput", "headingsList", "showNextKeys"]) {
+    assert.equal(w.Settings.defaultOptions[name], true);
+    assert.ok(read("pages/options.html").includes(`name="${name}"`) && read("pages/options.js").includes(`${name}: "boolean"`), name);
+  }
   names.forEach((name, i) => {
     assert.equal(w.Settings.defaultOptions[name], true);
     assert.ok(read("pages/options.html").includes(`name="${name}"`) && read("pages/options.js").includes(`${name}: "boolean"`), name);
@@ -205,7 +209,7 @@ test("公開前の点検: 部品がそろい、外からコードを読まない
   assert.ok(m.name.length <= 75 && m.description.length <= 132, String(m.description.length));
   assert.deepEqual(m.permissions, ["tabs", "bookmarks", "history", "storage", "sessions", "notifications",
     "scripting", "favicon", "webNavigation", "search"]);
-  for (const f of ["background_scripts/migemo.js", "lib/migemo_client.js", "background_scripts/meanings.js", "background_scripts/read_pages.js", "content_scripts/read_page.js", "lib/markdown.js", "lib/vendor/jsmigemo.mjs"]) {
+  for (const f of ["background_scripts/migemo.js", "lib/migemo_client.js", "background_scripts/meanings.js", "background_scripts/read_pages.js", "content_scripts/read_page.js", "lib/markdown.js", "lib/kana.js", "content_scripts/headings.js", "content_scripts/key_guide.js", "pages/headings_filter.js", "lib/vendor/jsmigemo.mjs"]) {
     assert.ok(!/\beval\(|new Function|innerHTML|insertAdjacentHTML|https:\/\//.test(read(f)), f);
   }
   for (const f of ["MIT-LICENSE.txt", "THIRD_PARTY_LICENSES.txt"]) assert.ok(read(f).length > 500, f);
@@ -585,6 +589,215 @@ test("読んだページ: 15秒見たページだけを、一度だけ残す。�
     assert.equal(saved.length, expected);
     if (expected) assert.ok(saved[0].page.text.includes("読んだ文章"));
   }
+});
+
+test("日本語入力がオンのまま: かなや打ちかけの文字、全角でも、日本語と英語が見つかる", () => {
+  const words = { けんさく: "検索", けんs: "検索", けんｓ: "検索", さくじょ: "削除", "ていき　こうにゅう": "定期購入",
+    りようきやく: "利用規約", さーばー: "サーバー", ｐｄｆ: "PDF", ぉぎｎ: "login", ごおｇぇ: "Google", ぎてゅｂ: "GitHub",
+    せっちんｇ: "Settings", こんえｃｔ: "Connect", でぇて: "Delete", ふぃぇ: "file", もじっぁ: "Mozilla", ぽぃｃｙ: "Policy", うぇｂ: "web" };
+  assert.deepEqual(Object.entries(words).filter(([q, w]) => !re(q).test(w)), []);
+  for (const q of ["検索", "ケンサク", "け", "検さく", "。。"]) assert.equal(migemo.pattern(q), null, q);
+  assert.ok(!re("けんさく").test("会議 token"));
+  assert.ok(!re("いｔ").test("wait"));
+  // The meaning is found too.
+  assert.match("Delete", new RegExp(meanings.pattern("さくじょ"), "i"));
+  let seed = 3;
+  const rnd = (n) => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n;
+  for (let i = 0; i < 400; i++) {
+    const q = Array.from({ length: 2 + rnd(6) }, () => "あいうえおきしちつてんっゃゅょぁぃぇぉゔふでーkstｎｇ。 　"[rnd(37)] ?? "か").join("");
+    const p = migemo.pattern(q);
+    if (p) assert.equal(new RegExp(`${p}|`).exec("").length, 1, q);
+  }
+});
+
+test("日本語入力がオンのまま: ページ内検索とタブ検索で使え、設定で止められる", async () => {
+  const { w, count } = openPage(article);
+  new w.FindMode();
+  await w.HUD.search({ query: "けんさく" });
+  assert.equal(count(), 4);
+  const { RegexpCache } = await import(path.join(root, "background_scripts/completion/ranking.js"));
+  const { useMigemo } = RegexpCache;
+  RegexpCache.useMigemo = true;
+  assert.ok(RegexpCache.get("けん").test("検索"));
+  assert.ok(!RegexpCache.get("ke").test("検索"));
+  RegexpCache.useMigemo = useMigemo;
+  const before = globalThis.Settings;
+  globalThis.Settings = { isLoaded: () => true, get: (name) => name !== "japaneseInput" };
+  assert.equal(migemo.pattern("けんさく"), null);
+  assert.ok(migemo.pattern("kensaku"));
+  globalThis.Settings = before;
+});
+
+test("日本語入力がオンのまま: 命令のキーが、文字の欄の外でだけ働く", () => {
+  const { w } = openPage("<input><p>x</p>");
+  const [input, p] = w.document.querySelectorAll("input,p");
+  const press = (props, target = p) => w.KeyboardUtils.getKeyCharString({ key: "Process", code: "", target, composedPath: () => [target], ...props });
+  assert.equal(press({ code: "KeyS" }), "s");
+  assert.equal(press({ code: "KeyS", shiftKey: true }), "S");
+  assert.equal(press({ code: "Slash" }), "/");
+  assert.equal(press({ code: "Slash", shiftKey: true }), "?");
+  assert.equal(press({ key: "ｓ", code: "KeyS" }), "s");
+  assert.equal(press({ key: "し", code: "KeyS" }), "s");
+  assert.equal(press({ key: "　", code: "Space" }), "<space>");
+  assert.equal(press({ code: "Digit3" }), "3");
+  // Which bracket this is depends on the keyboard, so nothing should happen.
+  assert.equal(press({ code: "BracketRight" }), "<process>");
+  assert.equal(press({ code: "KeyS" }, input), "<process>");
+  assert.equal(press({ code: "KeyS", isComposing: true }), "<process>");
+  assert.equal(press({ key: "s", code: "KeyS" }, input), "s");
+  assert.equal(w.KeyboardUtils.getTypedText({ key: "Process", code: "KeyK", target: p }), "k");
+  assert.equal(w.KeyboardUtils.getTypedText({ key: "k", target: p }), "k");
+  assert.equal(w.KeyboardUtils.getTypedText({ key: "Enter", target: p }), "");
+  w.Settings._settings.japaneseInput = false;
+  assert.equal(press({ code: "KeyS" }), "<process>");
+});
+
+const headingsPage = `<h1>利用規約</h1><h2>料金と<em>支払い</em></h2><h3>返金</h3><h2 hidden>隠れた見出し</h2><h2></h2>
+<h2>Delete your account</h2><div role="heading" aria-level="4">細かい <b>&lt;条件&gt;</b></div><h2>お問い合わせ</h2>`;
+
+test("見出し: 見えている見出しを順に集め、いま読んでいる所が分かる", () => {
+  const { w, sent } = openPage(headingsPage);
+  const tops = [-900, -300, 40, 700, 900, 1200];
+  const shown = [...w.document.querySelectorAll("h1,h2,h3,[role=heading]")].filter((h) => !h.hidden && h.textContent);
+  shown.forEach((h, i) => h.getBoundingClientRect = () => ({ top: tops[i], left: 0, width: 200, height: 20, bottom: tops[i] + 20, right: 200 }));
+  const headings = w.Headings.collect();
+  assert.deepEqual([...headings].map((h) => [h.level, h.text, h.isCurrent]), [[1, "利用規約", false], [2, "料金と支払い", false],
+    [3, "返金", true], [2, "Delete your account", false], [4, "細かい <条件>", false], [2, "お問い合わせ", false]]);
+  let scrolled = null;
+  w.Element.prototype.scrollIntoView = function () { scrolled = this.textContent; };
+  w.document.elementFromPoint = () => null;
+  w.Headings.goTo(3);
+  assert.equal(scrolled, "Delete your account");
+  // ` goes back to where the user was.
+  assert.ok(w.Marks.localRegisters["`"]);
+  // A heading under a fixed bar is moved out from under it.
+  w.document.body.insertAdjacentHTML("beforeend", `<header style="position:fixed"><b>bar</b></header>`);
+  const bar = w.document.querySelector("header");
+  bar.getBoundingClientRect = () => ({ bottom: 60, height: 60 });
+  w.document.elementFromPoint = () => bar.firstChild;
+  shown[3].getBoundingClientRect = () => ({ top: 0, left: 0, width: 200, height: 20 });
+  let by = null;
+  w.scrollBy = (options) => { by = options.top; };
+  w.Headings.goTo(3);
+  assert.equal(by, -68);
+  shown[3].remove();
+  w.Headings.goTo(3);
+  assert.match(sent.at(-1).hud, /no longer/);
+});
+
+test("見出し: go で一覧を開き、見出しがない時と設定がオフの時は開かない", () => {
+  for (const [html, settings, opened, message] of [[headingsPage, {}, 1, 0], ["<p>x</p>", {}, 0, 1], [headingsPage, { headingsList: false }, 0, 0]]) {
+    const { w, sent } = openPage(html, { settings });
+    const calls = [];
+    w.Vomnibar.open = (_id, options) => calls.push(options);
+    w.NormalModeCommands["Vomnibar.activateHeadings"](0);
+    assert.equal(calls.length, opened);
+    assert.equal(sent.filter((m) => m.hud).length, message);
+    if (opened) assert.equal(calls[0].headings.length, 6);
+  }
+});
+
+test("見出し: ローマ字と意味で絞れ、文字どおりの一致を先に選ぶ", async () => {
+  const before = [globalThis.chrome, globalThis.Settings, globalThis.Utils];
+  const { w } = openPage("<p>x</p>");
+  const settings = {};
+  Object.assign(globalThis, { Utils: w.Utils, Settings: { isLoaded: () => true, get: (name) => settings[name] ?? true },
+    chrome: { runtime: { sendMessage: async ({ text }) => patterns(text) } } });
+  const { filterHeadings } = await import(path.join(root, "pages/headings_filter.js"));
+  const headings = [["利用規約", 2], ["アカウントを削除する", 3], ["料金と支払い", 3, true], ["Delete <all>", 4], ["FAQ", 2]]
+    .map(([text, level, isCurrent = false]) => ({ text, level, isCurrent }));
+  const find = async (q) => {
+    const { completions, selection } = await filterHeadings(headings, q);
+    return [completions.map((c) => c.headingIndex), selection];
+  };
+  // Everything is listed at first, starting from where the user is.
+  assert.deepEqual(await find(""), [[0, 1, 2, 3, 4], 2]);
+  assert.deepEqual(await find("shiharai"), [[2], 0]);
+  assert.deepEqual(await find("しはらい"), [[2], 0]);
+  assert.deepEqual(await find("sakujo"), [[1, 3], 0]);
+  assert.deepEqual(await find("delete"), [[1, 3], 1]);
+  assert.deepEqual(await find("delete all"), [[3], 0]);
+  assert.deepEqual(await find("zzz"), [[], -1]);
+  settings.meaningsInHeadings = false;
+  assert.deepEqual(await find("delete"), [[3], 0]);
+  const { completions } = await filterHeadings(headings, "delete");
+  assert.equal(completions[0].html, `<div class="heading heading-2"><span class="match">Delete</span> &lt;all&gt;</div>`);
+  // Without an answer from the background page, this is a plain search.
+  globalThis.chrome = { runtime: { sendMessage: async () => { throw new Error("gone"); } } };
+  assert.deepEqual(await find("faq"), [[4], 0]);
+  [globalThis.chrome, globalThis.Settings, globalThis.Utils] = before;
+});
+
+test("次のキーの案内: 少し止まると出て、続きを打つと消える", async () => {
+  const { commands: _c, ...mod } = await import(path.join(root, "background_scripts/command_labels.js"));
+  const { defaultKeyMappings } = await import(path.join(root, "background_scripts/commands.js"));
+  const beforeChrome = globalThis.chrome;
+  const keyMapping = {};
+  for (const [keys, command] of Object.entries(defaultKeyMappings)) {
+    if (keys.startsWith("<") && keys.length > 2) continue;
+    if (keys.length === 1) keyMapping[keys] = { command, options: {} };
+    else (keyMapping[keys[0]] ??= {})[keys.slice(1)] = { command: command.split(" ")[0], options: {} };
+  }
+  const labels = (language, names) => {
+    globalThis.chrome = { i18n: { getUILanguage: () => language } };
+    const result = mod.getCommandLabels(names);
+    globalThis.chrome = beforeChrome;
+    return result;
+  };
+  // Every two-key command has a Japanese label.
+  const names = Object.values(keyMapping).filter((m) => !m.command).flatMap((m) => Object.values(m).map((e) => e.command));
+  assert.ok(names.length > 25);
+  for (const [name, label] of Object.entries(labels("ja", names))) assert.match(label, /[ぁ-ん一-龠]/, name);
+  assert.equal(labels("en-US", ["scrollToTop"]).scrollToTop, "Scroll to the top of the page");
+
+  const open = (settings = {}) => {
+    const { w } = openPage("<p>x</p>", { settings });
+    w.KeyGuide.delay = 30;
+    let asked = 0;
+    w.chrome.runtime.sendMessage = async (m) => { asked++; return labels("ja", m.commands); };
+    const mode = new w.NormalMode();
+    mode.init();
+    const run = [];
+    mode.setCommandHandler(({ command }) => run.push(command.command));
+    mode.setKeyMapping(keyMapping);
+    const press = (key) => mode.onKeydown({ key, code: "", type: "keydown", target: w.document.body, preventDefault() {}, stopImmediatePropagation() {} });
+    const guide = () => w.document.querySelector(".vimium-key-guide");
+    return { press, guide, run, asked: () => asked };
+  };
+  const a = open();
+  await tick(10);
+  a.press("g");
+  assert.equal(a.guide(), null);
+  await tick(60);
+  const rows = [...a.guide().children].map((row) => [...row.children].map((c) => c.textContent));
+  assert.deepEqual(rows.find(([key]) => key === "o"), ["o", "見出しの一覧"]);
+  assert.deepEqual(rows.find(([key]) => key === "g"), ["g", "ページの一番上へ"]);
+  // Holding down Shift on the way to the next key leaves the guide open.
+  a.press("Shift");
+  assert.ok(a.guide());
+  a.press("T");
+  assert.equal(a.guide(), null);
+  assert.deepEqual(a.run, ["previousTab"]);
+  // Escape closes it too.
+  a.press("g");
+  await tick(60);
+  assert.ok(a.guide());
+  assert.equal(a.asked(), 1);
+  a.press("Escape");
+  assert.equal(a.guide(), null);
+  // Quick typing never shows it.
+  a.press("g");
+  a.press("g");
+  await tick(60);
+  assert.equal(a.guide(), null);
+  assert.deepEqual(a.run, ["previousTab", "scrollToTop"]);
+  const b = open({ showNextKeys: false });
+  await tick(10);
+  b.press("g");
+  await tick(60);
+  assert.equal(b.guide(), null);
+  b.press("g");
+  assert.deepEqual(b.run, ["scrollToTop"]);
 });
 
 // Last, since so many regular expressions make the browser engine slower for the rest of the process.

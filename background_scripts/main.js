@@ -23,6 +23,7 @@ import * as TabOperations from "./tab_operations.js";
 import * as migemo from "./migemo.js";
 import * as meanings from "./meanings.js";
 import * as readPages from "./read_pages.js";
+import { getCommandLabels } from "./command_labels.js";
 
 // Allow Vimium's content scripts to access chrome.storage.session. Otherwise,
 // chrome.storage.session will be null in content scripts.
@@ -682,7 +683,7 @@ const sendRequestHandlers = {
   async broadcastLinkHintsMessage(request, sender) {
     // Every message waits here, not only those which need the dictionary, so that Enter can't overtake
     // the letters typed before it while the dictionary loads.
-    await Promise.all([migemo.load(), meanings.load()]);
+    await Promise.all([Settings.onLoaded(), migemo.load(), meanings.load()]);
     if (request.messageType === "updateKeyState") {
       const words = (request.linkTextKeystrokeQueue ?? []).join("").trim().split(/[\s\d]+/);
       const patterns = (setting, source) =>
@@ -755,9 +756,12 @@ const sendRequestHandlers = {
   },
 
   async getSearchPatterns({ text }) {
-    await Promise.all([migemo.load(), meanings.load()]);
+    await Promise.all([Settings.onLoaded(), migemo.load(), meanings.load()]);
     return { direct: migemo.pattern(text), related: meanings.pattern(text) };
   },
+
+  // The descriptions of commands, for key_guide.js.
+  getCommandLabels: ({ commands }) => getCommandLabels(commands),
 
   // Opens the AI chat page, and keeps the text for it until the page asks. See chat_text.js.
   async openChat({ text, tab }) {

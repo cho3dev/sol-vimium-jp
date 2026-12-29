@@ -192,7 +192,7 @@ export const RegexpCache = {
     // Search for the Japanese which `string` could stand for too. Leave word boundaries alone, since
     // they mean nothing in Japanese text, and leave short terms alone, since they'd match too much.
     const isWholeText = prefix !== "\\b" && suffix !== "\\b";
-    const useMigemo = this.useMigemo && string.length >= 3 && isWholeText;
+    const useMigemo = this.useMigemo && migemo.isLongEnough(string) && isWholeText;
     let regexpString = (useMigemo ? migemo.pattern(string) : null) ??
       Utils.escapeRegexSpecialCharacters(string);
     const related = useMeanings && isWholeText ? meanings.pattern(string) : null;

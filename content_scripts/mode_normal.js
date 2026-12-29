@@ -30,6 +30,14 @@ class NormalMode extends KeyHandlerMode {
     });
   }
 
+  onKeyStateChange(nextKeys) {
+    if (nextKeys) {
+      KeyGuide.showAfterPause(nextKeys);
+    } else {
+      KeyGuide.hide();
+    }
+  }
+
   commandHandler({ command: registryEntry, count }) {
     if (registryEntry.command === "Vomnibar.activateCommandSelection") {
       // Store the raw count so the Vomnibar can propagate it to the selected command.
@@ -391,6 +399,7 @@ const NormalModeCommands = {
   "Vomnibar.activateBookmarks": Vomnibar.activateBookmarks.bind(Vomnibar),
   "Vomnibar.activateBookmarksInNewTab": Vomnibar.activateBookmarksInNewTab.bind(Vomnibar),
   "Vomnibar.activateReadPages": Vomnibar.activateReadPages.bind(Vomnibar),
+  "Vomnibar.activateHeadings": Vomnibar.activateHeadings.bind(Vomnibar),
   "Vomnibar.activateCommandSelection": Vomnibar.activateCommandSelection.bind(Vomnibar),
   "Vomnibar.activateEditUrl": Vomnibar.activateEditUrl.bind(Vomnibar),
   "Vomnibar.activateEditUrlInNewTab": Vomnibar.activateEditUrlInNewTab.bind(Vomnibar),

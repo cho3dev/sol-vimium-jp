@@ -465,6 +465,7 @@ const defaultKeyMappings = {
   "O": "Vomnibar.activateInNewTab",
   "T": "Vomnibar.activateTabSelection",
   "gh": "Vomnibar.activateReadPages",
+  "go": "Vomnibar.activateHeadings",
   "b": "Vomnibar.activateBookmarks",
   "B": "Vomnibar.activateBookmarksInNewTab",
   ":": "Vomnibar.activateCommandSelection",

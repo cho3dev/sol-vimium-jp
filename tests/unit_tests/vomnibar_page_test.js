@@ -67,6 +67,28 @@ context("vomnibar page", () => {
     assert.equal("http://hello.com", ui.input.value);
   });
 
+  should("list headings, filter them, and go to the selected one", async () => {
+    const headings = ["One", "Two", "Three"].map((text, i) => ({
+      text,
+      level: 2,
+      isCurrent: i == 1,
+    }));
+    await vomnibarPage.activate({ completer: "headings", selectFirst: true, headings });
+    assert.equal(3, ui.completionList.children.length);
+    assert.equal(1, ui.selection);
+    ui.input.value = "t";
+    await ui.onInput();
+    assert.equal(2, ui.completionList.children.length);
+    let opened;
+    stub(ui, "openCompletion", (completion) => opened = completion.headingIndex);
+    stub(ui, "hide", (onHidden) => onHidden());
+    // Enter waits for the letters typed just before it.
+    ui.input.value = "thr";
+    ui.onInput();
+    await ui.onKeyEvent(newKeyEvent({ type: "keypress", key: "Enter" }));
+    assert.equal(2, opened);
+  });
+
   should("open a URL-like query when enter is pressed", async () => {
     ui.setQuery("www.example.com");
     let handler = null;

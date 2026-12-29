@@ -125,8 +125,9 @@ class FindMode extends Mode {
       // insert mode. The text they type is passed to the HUD instead, so that it isn't lost.
       suppressAllKeyboardEvents: true,
       keydown: (event) => {
-        if (event.key.length === 1 && !event.ctrlKey && !event.metaKey) {
-          HUD.typeInFindMode(event.key);
+        const text = KeyboardUtils.getTypedText(event);
+        if (text) {
+          HUD.typeInFindMode(text);
         }
       },
     }));

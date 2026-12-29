@@ -37,6 +37,19 @@ const Vomnibar = {
     this.open(sourceFrameId, { completer: "pages", selectFirst: true });
   },
 
+  // Lists the headings of the page, to jump to one.
+  activateHeadings(sourceFrameId) {
+    if (!Settings.get("headingsList")) {
+      return;
+    }
+    const headings = Headings.collect();
+    if (headings.length === 0) {
+      HUD.show("This page has no headings", 2000);
+      return;
+    }
+    this.open(sourceFrameId, { completer: "headings", selectFirst: true, headings });
+  },
+
   activateBookmarks(sourceFrameId, registryEntry) {
     const options = Object.assign({}, registryEntry.options, {
       completer: "bookmarks",
@@ -82,7 +95,11 @@ const Vomnibar = {
   init() {
     if (!this.vomnibarUI) {
       this.vomnibarUI = new UIComponent();
-      this.vomnibarUI.load("pages/vomnibar_page.html", "vomnibar-frame");
+      this.vomnibarUI.load("pages/vomnibar_page.html", "vomnibar-frame", ({ data }) => {
+        if (data.name === "goToHeading") {
+          Headings.goTo(data.index);
+        }
+      });
     }
   },
 
@@ -112,8 +129,8 @@ const Vomnibar = {
       keydown: (event) => {
         if (KeyboardUtils.isEscape(event)) {
           wasCancelled = true;
-        } else if (event.key.length == 1 && !event.ctrlKey && !event.metaKey) {
-          typedText += event.key;
+        } else {
+          typedText += KeyboardUtils.getTypedText(event);
         }
         return handlerStack.suppressEvent;
       },

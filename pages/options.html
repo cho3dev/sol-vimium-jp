@@ -143,6 +143,28 @@ b: http://b.com/?q=%s description
           with <tt>\M</tt> to search for just the letters you type.
         </div>
 
+        <label class="boolean-label">
+          <input name="japaneseInput" type="checkbox" />
+          Also search when the Japanese input is on
+        </label>
+        <div class="example">
+          <tt>けんさく</tt> and <tt>けんs</tt> find 検索 too, and <tt>ぉぎｎ</tt> finds "login".
+        </div>
+
+        <label class="boolean-label">
+          <input name="headingsList" type="checkbox" />
+          <span>List the headings of the page with <tt>go</tt></span>
+        </label>
+        <div class="example"></div>
+
+        <label class="boolean-label">
+          <input name="showNextKeys" type="checkbox" />
+          Show which keys can come next
+        </label>
+        <div class="example">
+          Appears after a pause in the middle of a command, such as after <tt>g</tt>.
+        </div>
+
         <h2>Also search by meaning in</h2>
         <label class="boolean-label">
           <input name="meaningsInFindMode" type="checkbox" />
@@ -159,6 +181,10 @@ b: http://b.com/?q=%s description
         <label class="boolean-label">
           <input name="meaningsInReadPages" type="checkbox" />
           <span>Pages you've read (<tt>gh</tt>)</span>
+        </label>
+        <label class="boolean-label">
+          <input name="meaningsInHeadings" type="checkbox" />
+          <span>Headings (<tt>go</tt>)</span>
         </label>
         <div class="example">
           <tt>pasokon</tt> also finds "PC", and <tt>delete</tt> finds 削除. These come after the

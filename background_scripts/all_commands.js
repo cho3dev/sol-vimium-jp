@@ -384,6 +384,14 @@ const list = [
   },
 
   {
+    name: "Vomnibar.activateHeadings",
+    desc: "List the headings of the page, and go to one",
+    group: "vomnibar",
+    topFrame: true,
+    noRepeat: true,
+  },
+
+  {
     name: "Vomnibar.activateTabSelection",
     desc: "Search through your open tabs",
     group: "vomnibar",

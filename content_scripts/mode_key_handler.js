@@ -34,7 +34,12 @@ class KeyHandlerMode extends Mode {
     }
     this.countPrefix = countPrefix;
     this.keyState = [this.keyMapping];
+    this.onKeyStateChange(null);
   }
+
+  // Called with the mapping of the keys which can come next when the user is part way through a
+  // command, and with null when they no longer are.
+  onKeyStateChange(_nextKeys) {}
 
   init(options) {
     const args = Object.assign(options, { keydown: this.onKeydown.bind(this) });
@@ -148,6 +153,8 @@ class KeyHandlerMode extends Mode {
       if ((this.options.count != null) && (--this.options.count <= 0)) {
         this.exit();
       }
+    } else {
+      this.onKeyStateChange(this.keyState[0]);
     }
     return this.suppressEvent;
   }
