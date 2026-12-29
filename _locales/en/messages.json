@@ -408,7 +408,7 @@
   "expand_widest": {"message": "There's nothing wider to select"},
   "expand_first": {"message": "That's where it started"},
   "options_peekLink": {"message": "Look into the page of a link with <tt>gp</tt>"},
-  "options_peekLink_help": {"message": "The page is asked for without cookies, so it shows what someone who isn't logged in sees."},
+  "options_peekLink_help": {"message": "A window shows the page. It may look as if you aren't logged in."},
   "options_detailInList": {"message": "Show the text of the selected entry next to the lists"},
   "options_detailInList_help": {"message": "For tabs, pages you've read and copied text. For history and bookmarks, <tt>Ctrl+O</tt> asks the site for the page."},
   "hints_peek": {"message": "Look into a link"},
@@ -416,9 +416,9 @@
   "peek_failed": {"message": "Couldn't read the page"},
   "peek_notPage": {"message": "This isn't a web page"},
   "peek_noText": {"message": "No text to read. You may have to log in, or the page puts its text together only when it opens."},
-  "peek_keys": {"message": "Enter: open   t: new tab   j k d u: scroll   q: close"},
+  "peek_keys": {"message": "Enter: open   t: new tab   j k d u: scroll   m: page or text   q: close"},
   "detail_noTabText": {"message": "This tab's text can't be read"},
-  "detail_canPeek": {"message": "Ctrl+O shows what's in it"},
+  "detail_canPeek": {"message": "Ctrl+O shows the page"},
   "command_LinkHints_activateModeToPeek": {"message": "Look into the page of a link without opening it"},
   "peek_action": {"message": "Opening this link may do something, so it isn't read"},
   "options_paceReading": {"message": "Light up each phrase in turn with <tt>gr</tt>, to read faster"},
@@ -454,5 +454,9 @@
   "command_LinkHints_writeNote": {"message": "Put a note on a paragraph"},
   "command_Vomnibar_activateNotes": {"message": "List your notes on all pages"},
   "vomnibar_notes": {"message": "Search your notes"},
-  "source_note": {"message": "note"}
+  "source_note": {"message": "note"},
+  "options_embedPages": {"message": "Show the page itself with <tt>gp</tt> and <tt>Ctrl+O</tt>"},
+  "options_embedPages_help": {"message": "If the site doesn't allow that, you see the text and pictures. Without this, you always do."},
+  "options_tabPictures": {"message": "Show small pictures of the tabs in the lists"},
+  "options_tabPictures_help": {"message": "What a tab looked like when you saw it last. They're kept in memory only, and never for incognito windows."}
 }

@@ -31,6 +31,7 @@ import { listTabs } from "./tab_list.js";
 import * as numberedTabs from "./numbered_tabs.js";
 import * as copyHistory from "./copy_history.js";
 import * as peek from "./peek.js";
+import * as tabPictures from "./tab_pictures.js";
 import * as notes from "./notes.js";
 
 // Allow Vimium's content scripts to access chrome.storage.session. Otherwise,
@@ -889,14 +890,28 @@ const sendRequestHandlers = {
       await chrome.tabs.update(tab.id, { url: note.url });
     }
   },
-  peek: ({ url }, sender) => peek.getPage(url, sender.tab.incognito),
-  // The text of a tab, or of a page the user has read. It asks no website for anything.
-  async getListDetail({ tabId, url }, sender) {
-    if (tabId != null) {
-      const tab = await chrome.tabs.get(tabId);
-      return tab.incognito && !sender.tab.incognito
-        ? null
-        : { text: (await tabText.readTab(tab)).text, title: tab.title };
+  async peek({ url, asText }, sender) {
+    const page = await peek.getPage(url, { asText, isIncognito: sender.tab.incognito });
+    return { ...page, tabId: sender.tab.id };
+  },
+  scrollPeekedPage({ frameId, amount }, sender) {
+    chrome.tabs.sendMessage(sender.tab.id, { handler: "scrollPeekedPage", amount }, { frameId })
+      .catch(() => {});
+  },
+  takeTabPicture: (_request, sender) => tabPictures.take(sender.tab),
+  // The text and picture of a tab, or the text of a page the user has read. It asks no website for
+  // anything. Every request has the sender's tab as `tabId`, so the tab in the list is `listedTabId`.
+  async getListDetail({ listedTabId, url }, sender) {
+    if (listedTabId != null) {
+      const tab = await chrome.tabs.get(listedTabId).catch(() => null);
+      if (!tab || (tab.incognito && !sender.tab.incognito)) {
+        return null;
+      }
+      const [{ text }, picture] = await Promise.all([
+        tabText.readTab(tab),
+        Settings.get("tabPictures") ? tabPictures.get(tab) : null,
+      ]);
+      return { text, picture, title: tab.title };
     }
     const page = await readPages.find(url);
     return page ? { text: page.text, title: page.title } : null;
@@ -1035,6 +1050,7 @@ chrome.tabs.onUpdated.addListener((_tabId, { url, title }, tab) => {
 });
 
 chrome.tabs.onRemoved.addListener(function (tabId) {
+  tabPictures.forget(tabId);
   if (tabLoadedHandlers[tabId]) {
     delete tabLoadedHandlers[tabId];
   }

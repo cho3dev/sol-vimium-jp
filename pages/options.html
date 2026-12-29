@@ -214,13 +214,25 @@ b: http://b.com/?q=%s description
           <input name="peekLink" type="checkbox" />
           <span data-i18n="options_peekLink">Look into the page of a link with <tt>gp</tt></span>
         </label>
-        <div class="example" data-i18n="options_peekLink_help">The page is asked for without cookies, so it shows what someone who isn't logged in sees.</div>
+        <div class="example" data-i18n="options_peekLink_help">A window shows the page. It may look as if you aren't logged in.</div>
 
         <label class="boolean-label">
           <input name="detailInList" type="checkbox" />
           <span data-i18n="options_detailInList">Show the text of the selected entry next to the lists</span>
         </label>
         <div class="example" data-i18n="options_detailInList_help">For tabs, pages you've read and copied text. For history and bookmarks, <tt>Ctrl+O</tt> asks the site for the page.</div>
+
+        <label class="boolean-label">
+          <input name="embedPages" type="checkbox" />
+          <span data-i18n="options_embedPages">Show the page itself with <tt>gp</tt> and <tt>Ctrl+O</tt></span>
+        </label>
+        <div class="example" data-i18n="options_embedPages_help">If the site doesn't allow that, you see the text and pictures. Without this, you always do.</div>
+
+        <label class="boolean-label">
+          <input name="tabPictures" type="checkbox" />
+          <span data-i18n="options_tabPictures">Show small pictures of the tabs in the lists</span>
+        </label>
+        <div class="example" data-i18n="options_tabPictures_help">What a tab looked like when you saw it last. They're kept in memory only, and never for incognito windows.</div>
 
         <label class="boolean-label">
           <input name="movePageWithList" type="checkbox" />

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Neovimium",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "__MSG_extensionDescription__",
   "default_locale": "en",
   "icons": {
@@ -51,7 +51,6 @@
         "lib/find_mode_history.js",
         "lib/migemo_client.js",
         "lib/markdown.js",
-        "lib/html_text.js",
         "content_scripts/mode.js",
         "content_scripts/ui_component.js",
         "content_scripts/collected_text.js",
@@ -75,6 +74,7 @@
         "content_scripts/pace_mode.js",
         "content_scripts/notes.js",
         "content_scripts/translation.js",
+        "content_scripts/tab_picture.js",
         "content_scripts/hud.js",
         "content_scripts/fixed_elements.js",
         "content_scripts/key_guide.js",
@@ -117,6 +117,7 @@
         "pages/hud_page.html",
         "pages/help_dialog_page.html",
         "pages/translation_page.html",
+        "pages/peek_page.html",
         "pages/doc_search_completion.html",
         "pages/command_listing.html",
         "resources/tlds.txt",

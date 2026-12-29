@@ -289,6 +289,52 @@ context("wiring", () => {
     assert.equal(0, (await get("https://b/x")).notes.length);
   });
 
+  should("show each entry's own text next to the lists", async () => {
+    await testHelper.jsdomStub("pages/vomnibar_page.html");
+    const vomnibarPage = await import("../../pages/vomnibar_page.js");
+    // As in the browser, the messages go through the background page.
+    stub(chrome.runtime, "sendMessage", async (message) => {
+      const answer = await send(JSON.parse(JSON.stringify(message)));
+      return answer === undefined ? undefined : JSON.parse(JSON.stringify(answer));
+    });
+    vomnibarPage.reset();
+    const wait = () => new Promise((resolve) => setTimeout(resolve, 200));
+    const listTexts = async (options) => {
+      await vomnibarPage.activate({ selectFirst: true, ...options });
+      const { ui } = vomnibarPage;
+      const texts = {};
+      for (const { tabId, url } of ui.completions) {
+        await wait();
+        texts[tabId ?? url] = ui.detail.textContent;
+        ui.selection += 1;
+        if (ui.selection < ui.completions.length) {
+          ui.updateSelection();
+        }
+      }
+      return texts;
+    };
+    let texts = await listTexts({ completer: "tabs" });
+    assert.equal("OneFirst page.", texts[1]);
+    assert.equal("TwoYou can cancel at any time.", texts[2]);
+    assert.equal("TwoHello", texts[3]);
+    assert.equal("This tab's text can't be read", texts[4]);
+    await chrome.storage.session.set({
+      tabPictures: { 2: { url: "https://b/", time: 1, length: 9 } },
+      "tabPicture:2": "data:image/webp;base64,AA",
+    });
+    assert.equal(
+      "data:image/webp;base64,AA",
+      (await send({ handler: "getListDetail", listedTabId: 2 })).picture,
+    );
+    tabs[1].url = "https://b/other";
+    assert.equal(null, (await send({ handler: "getListDetail", listedTabId: 2 })).picture);
+    assert.equal(null, await send({ handler: "getListDetail", listedTabId: 99 }));
+    texts = await listTexts({ completer: "tabText", query: "can" });
+    assert.equal("TwoYou can cancel at any time.", texts[2]);
+    // It isn't the text of the tab which the list is in.
+    assert.equal(null, await send({ handler: "getListDetail", url: "https://c/" }));
+  });
+
   should("handle each message which pages and content scripts send", () => {
     const directories = ["content_scripts", "pages", "lib"];
     const files = JSON.parse(readText("manifest.json")).content_scripts[0].js.concat([
@@ -300,6 +346,8 @@ context("wiring", () => {
       "pages/hud_page.js",
       "pages/list_detail.js",
       "pages/translation_page.js",
+      "pages/peek_page.js",
+      "pages/peek_view.js",
     ]);
     assert.isTrue(files.every((f) => directories.includes(f.split("/")[0])));
     const background = readText("background_scripts/main.js");

@@ -232,6 +232,28 @@ ul {
   line-height: 1.6;
 }
 
+#vomnibar.with-page #detail {
+  height: calc(100vh - 90px);
+  padding: 0;
+  overflow: hidden;
+}
+
+#detail .peek-view {
+  height: 100%;
+}
+
+#detail .peek-view:not(.has-frame) {
+  padding: 10px 14px;
+}
+
+.detail-picture {
+  display: block;
+  max-width: 100%;
+  max-height: 45vh;
+  margin-bottom: 10px;
+  border: 1px solid #ccc;
+}
+
 .detail-title {
   margin-bottom: 6px;
   font-weight: bold;
@@ -266,6 +288,14 @@ ul {
     min-width: 0;
     border-top: none;
     border-left: 1px solid #ccc;
+  }
+
+  #vomnibar.with-page ul {
+    flex-basis: 40%;
+  }
+
+  #vomnibar.with-page #detail {
+    flex-basis: 60%;
   }
 }
 

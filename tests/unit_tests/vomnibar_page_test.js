@@ -182,8 +182,8 @@ context("vomnibar page", () => {
           { url: "https://c/", description: "history", html: "" },
           { url: "javascript:x", description: "bookmark", html: "" },
         ],
-        getListDetail: () => message.tabId ? { text: texts[message.tabId], title: "T" } : null,
-        peek: () => ({ html: "<title>Peeked</title><p>From the site</p>" }),
+        getListDetail: () => message.listedTabId ? { text: texts[message.listedTabId], title: "T" } : null,
+        peek: () => ({ html: "<title>Peeked</title><p>From the site</p>", url: message.url }),
       }[message.handler]?.());
     });
     const wait = () => new Promise((resolve) => setTimeout(resolve, 110));
@@ -204,19 +204,19 @@ context("vomnibar page", () => {
     await down();
     assert.equal("This tab's text can't be read", ui.detail.textContent);
     await down();
-    assert.equal("Ctrl+O shows what's in it", ui.detail.textContent);
+    assert.equal("Ctrl+O shows the page", ui.detail.textContent);
     assert.isTrue(!asked.includes("peek"));
     await ui.onKeyEvent(newKeyEvent({ key: "o", ctrlKey: true }));
     await wait();
     assert.equal("PeekedFrom the site", ui.detail.textContent);
     await down();
     assert.isTrue(!ui.isDetailShown());
-    // Going back to an entry shows it at once.
+    // Going back doesn't ask the site again by itself.
     asked.length = 0;
     await ui.onKeyEvent(newKeyEvent({ key: "k", ctrlKey: true }));
     await wait();
-    assert.equal("PeekedFrom the site", ui.detail.textContent);
-    assert.isTrue(!asked.includes("peek") && !asked.includes("getListDetail"));
+    assert.equal("Ctrl+O shows the page", ui.detail.textContent);
+    assert.isTrue(!asked.includes("peek"));
     // The usual list stays as it is until the user asks.
     await vomnibarPage.activate({ completer: "omni", selectFirst: true, query: "x" });
     ui.selection = 2;

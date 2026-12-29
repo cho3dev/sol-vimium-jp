@@ -14,7 +14,7 @@ const messagesIn = Object.fromEntries(
 );
 const { en } = messagesIn;
 const others = languages.filter((l) => l !== "en");
-const pages = ["options", "action", "help_dialog_page", "command_listing", "doc_search_completion", "translation_page"];
+const pages = ["options", "action", "help_dialog_page", "command_listing", "doc_search_completion", "translation_page", "peek_page"];
 const sources = ["background_scripts", "background_scripts/completion", "content_scripts", "pages", "lib"]
   .flatMap((d) => fs.readdirSync(path.join(root, d)).filter((f) => f.endsWith(".js")).map((f) => `${d}/${f}`));
 const isPlural = (key) => /_(zero|one|two|few|many|other)$/.test(key) && `${key.replace(/_[a-z]+$/, "")}_other` in en;

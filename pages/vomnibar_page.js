@@ -20,6 +20,7 @@ import {
   maxSentences,
 } from "./page_list_filter.js";
 import { canHaveDetail, detailToHtml, getDetail, listsWithDetail } from "./list_detail.js";
+import { PeekView } from "./peek_view.js";
 import * as userSearchEngines from "../background_scripts/user_search_engines.js";
 
 // An instance of VomnibarUI. Exported for use by tests.
@@ -222,7 +223,8 @@ class VomnibarUI {
   hideDetail() {
     this.detailId = null;
     this.detail.replaceChildren();
-    this.box.classList.remove("with-detail");
+    this.peekView?.clear();
+    this.box.classList.remove("with-detail", "with-page");
   }
 
   // Shows what's in the selected entry next to the list. This asks a website for its page only if
@@ -230,6 +232,7 @@ class VomnibarUI {
   async updateDetail(peek = false) {
     const completion = this.completions[this.selection];
     this.isDetailWanted ||= peek;
+    this.peekView?.clear();
     if (
       this.isFloating || !canHaveDetail(this.completerName, completion) ||
       // Most of the time, the user of the other lists only wants to go somewhere.
@@ -239,62 +242,95 @@ class VomnibarUI {
       return;
     }
     const id = this.detailId = Utils.createUniqueId();
+    const isCurrent = () => this.detailId === id;
+    if (peek && completion.tabId == null && completion.copyId == null) {
+      await this.peek(completion.url);
+      return;
+    }
     const query = this.input.value;
-    if (peek) {
-      this.showDetail("", I18n.get("peek_loading"));
-    }
-    const detail = await this.readDetail(completion, peek);
-    if (!detail) {
-      return;
-    }
-    const { text, title, error, canPeek } = detail;
-    const html = text ? await detailToHtml(text, query, this.completerName) : null;
+    // Without this, what's in the last entry would seem to be in this one.
+    const timerId = setTimeout(() => {
+      if (isCurrent()) {
+        this.showDetail({ note: I18n.get("peek_loading") });
+      }
+    }, 150);
+    const detail = await this.readDetail(completion);
+    const html = detail?.text
+      ? await detailToHtml(detail.text, query, this.completerName)
+      : null;
+    clearTimeout(timerId);
     // The user may have gone on meanwhile.
-    if (this.detailId !== id) {
+    if (!isCurrent()) {
       return;
     }
-    if (html) {
-      this.showDetail(title ?? "", html, true);
-    } else {
-      this.showDetail("", canPeek ? I18n.get("detail_canPeek") : error);
-    }
+    const { title, picture, error, canPeek } = detail;
+    const note = canPeek ? I18n.get("detail_canPeek") : error;
+    this.showDetail({ title, picture, html, note });
   }
 
   // Returns null if the user has gone on before this started. Reading a long page takes a while, so
   // this waits until the user stops at an entry, and keeps the texts until the list closes.
-  async readDetail(completion, peek) {
+  async readDetail(completion) {
     const { copyId, tabId, url } = completion;
     const key = copyId ?? tabId ?? url;
     if (this.details.has(key)) {
       return this.details.get(key);
     }
     const id = this.detailId;
-    if (copyId == null && !peek) {
+    if (copyId == null) {
       await new Promise((resolve) => setTimeout(resolve, 80));
       if (this.detailId !== id) {
         return null;
       }
     }
-    const detail = await getDetail(completion, this.pageItems, peek);
-    if (detail.text) {
+    const detail = await getDetail(completion, this.pageItems);
+    if (detail.text || detail.picture) {
       this.details.set(key, detail);
     }
     return detail;
   }
 
-  showDetail(title, content, isHtml = false) {
-    const titleElement = document.createElement("div");
-    titleElement.className = "detail-title";
-    titleElement.textContent = title;
-    const body = document.createElement("div");
-    body.className = isHtml ? "detail-text" : "detail-note";
-    if (isHtml) {
-      body.innerHTML = content;
-    } else {
-      body.textContent = content;
+  // Shows the page itself.
+  peek(url) {
+    this.peekView ??= new PeekView(document.createElement("div"), {
+      keepFocus: () => {
+        globalThis.focus();
+        this.input.focus();
+      },
+      onEscape: () => this.input.focus(),
+    });
+    this.peekView.container.classList.add("peek-view");
+    this.detail.replaceChildren(this.peekView.container);
+    this.box.classList.add("with-detail", "with-page");
+    return this.peekView.show(url);
+  }
+
+  showDetail({ title, picture, html, note }) {
+    const create = (name, className) => {
+      const element = document.createElement(name);
+      element.className = className;
+      return element;
+    };
+    const titleElement = create("div", "detail-title");
+    titleElement.textContent = title ?? "";
+    const parts = [titleElement];
+    if (picture) {
+      const image = create("img", "detail-picture");
+      image.src = picture;
+      parts.push(image);
     }
-    this.detail.replaceChildren(titleElement, body);
+    if (html) {
+      const text = create("div", "detail-text");
+      text.innerHTML = html;
+      parts.push(text);
+    } else if (note) {
+      const noteElement = create("div", "detail-note");
+      noteElement.textContent = note;
+      parts.push(noteElement);
+    }
+    this.detail.replaceChildren(...parts);
     this.detail.scrollTop = 0;
+    this.box.classList.remove("with-page");
     this.box.classList.add("with-detail");
   }
 
@@ -462,8 +498,12 @@ class VomnibarUI {
     } else if (action === "peek") {
       this.updateDetail(true);
     } else if (action === "detail-down" || action === "detail-up") {
-      const step = this.detail.clientHeight / 2;
-      this.detail.scrollTop += action === "detail-down" ? step : -step;
+      const direction = action === "detail-down" ? 0.5 : -0.5;
+      if (this.peekView?.isActive()) {
+        this.peekView.scroll(String(direction));
+      } else {
+        this.detail.scrollTop += direction * this.detail.clientHeight;
+      }
     } else if (action === "remove" && this.canRemoveSelected()) {
       this.removeSelected();
     }

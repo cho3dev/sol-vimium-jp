@@ -408,7 +408,7 @@
   "expand_widest": {"message": "これ以上は広がりません"},
   "expand_first": {"message": "これ以上は戻れません"},
   "options_peekLink": {"message": "<tt>gp</tt>でリンク先を、開かずにのぞく"},
-  "options_peekLink_help": {"message": "Cookieを送らずに読みます。ログインしていない人に見える内容が出ます。"},
+  "options_peekLink_help": {"message": "小窓にページを出します。ログインしていない時の表示になることがあります。"},
   "options_detailInList": {"message": "一覧の横に、選んだ物の中身を出す"},
   "options_detailInList_help": {"message": "タブ、読んだページ、コピーの履歴が対象です。履歴とブックマークは、<tt>Ctrl+O</tt>を押した時だけサイトから読みます。"},
   "hints_peek": {"message": "リンク先をのぞく"},
@@ -416,9 +416,9 @@
   "peek_failed": {"message": "読めませんでした"},
   "peek_notPage": {"message": "ウェブページではないので、読めません"},
   "peek_noText": {"message": "読める文章がありません。ログインが要るか、開いた時に中身を組み立てるページです。"},
-  "peek_keys": {"message": "Enter 開く　t 新しいタブ　j k d u 動かす　q 閉じる"},
+  "peek_keys": {"message": "Enter 開く　t 新しいタブ　j k d u 動かす　m 見た目と文章を切り替え　q 閉じる"},
   "detail_noTabText": {"message": "このタブの中身は読めません"},
-  "detail_canPeek": {"message": "Ctrl+O で中身を見ます"},
+  "detail_canPeek": {"message": "Ctrl+O でページを見ます"},
   "command_LinkHints_activateModeToPeek": {"message": "リンク先を、開かずにのぞく"},
   "peek_action": {"message": "開くと何かが実行されるかもしれないリンクなので、読みません"},
   "options_paceReading": {"message": "<tt>gr</tt>で文節を順に光らせて、速く読む"},
@@ -454,5 +454,9 @@
   "command_LinkHints_writeNote": {"message": "段落に付箋を貼る"},
   "command_Vomnibar_activateNotes": {"message": "付箋を一覧で出す"},
   "vomnibar_notes": {"message": "付箋を探す"},
-  "source_note": {"message": "付箋"}
+  "source_note": {"message": "付箋"},
+  "options_embedPages": {"message": "<tt>gp</tt>と<tt>Ctrl+O</tt>で、ページそのものを出す"},
+  "options_embedPages_help": {"message": "サイトが断る時は、文章と画像を出します。オフにすると、いつも文章と画像です。"},
+  "options_tabPictures": {"message": "タブの一覧に、縮小画像を出す"},
+  "options_tabPictures_help": {"message": "最後に見た時の画面です。メモリの中だけに置き、シークレットウィンドウは写しません。"}
 }

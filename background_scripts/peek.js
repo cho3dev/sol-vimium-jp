@@ -1,12 +1,12 @@
-// Gets a page for the user to look into without opening it. The site isn't told who the user is: no
-// cookies are sent, so what's shown is what the page shows to someone who isn't logged in.
+// Finds out how to show a page to the user without opening it. The site isn't told who the user is: no
+// cookies are sent, so the HTML is what the page shows to someone who isn't logged in.
 import "../lib/utils.js";
 
 const maxBytes = 2000000;
 const maxWait = 8000;
 const maxPages = 20;
 
-// The pages got last, until the background page stops: url -> html.
+// The pages got last, until the background page stops: url -> { html, url }.
 const pages = new Map();
 
 // Only opening some links does something, such as leaving a mailing list, or using up a link which
@@ -14,44 +14,61 @@ const pages = new Map();
 const actions =
   /[/?&=_-](unsubscribe|opt-?out|log-?out|sign-?out)\b|[?&](token|code|otp|key|sig|signature)=/i;
 
-// Returns { html } or { error }: "type" if it isn't a page, "action" if opening it may do something,
-// or "failed".
-export async function getPage(url, isIncognito) {
+// Whether the site lets other pages show this one in a frame. Chrome goes by the first of these two
+// headers if the page has both.
+export function isFramingRefused(headers) {
+  const ancestors = /frame-ancestors([^;,]*)/i.exec(headers.get("content-security-policy") ?? "");
+  if (ancestors) {
+    return !ancestors[1].trim().split(/\s+/).includes("*");
+  }
+  return /deny|sameorigin/i.test(headers.get("x-frame-options") ?? "");
+}
+
+// Returns { canEmbed: true, url } if the page can be shown in a frame, and otherwise { html, url } or
+// { error }: "type" if it isn't a page, "action" if opening it may do something, or "failed".
+// asText: whether to return the HTML even if the page can be shown in a frame.
+export async function getPage(url, { isIncognito, asText }) {
   if (!/^https?:/i.test(url)) {
     return { error: "type" };
   }
   if (actions.test(url)) {
     return { error: "action" };
   }
-  url = url.replace(/#.*$/, "");
-  if (pages.has(url) && !isIncognito) {
-    return { html: pages.get(url) };
+  const key = url.replace(/#.*$/, "");
+  if (asText && pages.has(key) && !isIncognito) {
+    return pages.get(key);
   }
   try {
-    const response = await fetch(url, {
+    const response = await fetch(key, {
       credentials: "omit",
       referrerPolicy: "no-referrer",
       cache: isIncognito ? "no-store" : "default",
       signal: AbortSignal.timeout(maxWait),
     });
     const type = response.headers.get("content-type") ?? "";
-    if (!/html|text\/plain/i.test(type)) {
+    // The page may have moved.
+    const finalUrl = response.url || key;
+    const isPage = /html|text\/plain/i.test(type);
+    // The extension's own pages count as secure ones, so they can't hold a page without HTTPS.
+    const canEmbed = !asText && /^https:/i.test(finalUrl) && !isFramingRefused(response.headers) &&
+      (isPage || /^image\//i.test(type));
+    if (canEmbed || !isPage || !response.ok) {
       response.body?.cancel();
-      return { error: "type" };
-    }
-    if (!response.ok) {
-      response.body?.cancel();
-      return { error: "failed" };
+      if (canEmbed) {
+        return { canEmbed, url: finalUrl + (/#.*$/.exec(url)?.[0] ?? "") };
+      }
+      return { error: isPage ? "failed" : "type" };
     }
     const text = decode(await readStart(response), type);
     const html = /html/i.test(type) ? text : `<pre>${Utils.escapeHtml(text)}</pre>`;
+    const page = { html, url: finalUrl };
     if (!isIncognito) {
-      pages.set(url, html);
+      pages.set(key, page);
       if (pages.size > maxPages) {
         pages.delete(pages.keys().next().value);
       }
     }
-    return { html };
+    return page;
   } catch {
     return { error: "failed" };
   }

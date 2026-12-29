@@ -168,6 +168,8 @@ function installModes() {
   CopyHistory.init();
   CurrentSection.init();
   Notes.init();
+  TabPicture.init();
+  PeekedPage.init();
   new InsertMode({ permanent: true });
   if (isEnabledForUrl) {
     new GrabBackFocus();
@@ -402,6 +404,12 @@ const messageHandlers = {
     }
     Marks.setPreviousPosition();
     return await FindMode.goToMatch(query, (matches) => fromEnd ? matches.length - 1 : 0);
+  },
+  openPeekWindow({ url }) {
+    PeekWindow.open(url);
+  },
+  scrollPeekedPage({ amount }) {
+    PeekedPage.scroll(amount);
   },
   showNote({ id }) {
     Notes.showById(id);

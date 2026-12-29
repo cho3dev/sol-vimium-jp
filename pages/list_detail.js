@@ -1,6 +1,4 @@
 // What an entry in the Vomnibar's list holds: the text of the tab, of the page or of what was copied.
-import "../lib/markdown.js";
-import "../lib/html_text.js";
 import { getRegexps, getTerms, toHtml } from "./page_list_filter.js";
 
 const maxLength = 4000;
@@ -22,36 +20,20 @@ export function canHaveDetail(completerName, completion) {
       /^https?:/i.test(completion.url ?? ""));
 }
 
-// Returns { text, title }, { canPeek: true } if the page would have to be asked for, or { error }.
-// `peek`: whether to ask for it.
-export async function getDetail(completion, copies, peek) {
+// Returns { text, title, picture }, { canPeek: true } if the site would have to be asked, or { error }.
+export async function getDetail(completion, copies) {
   if (completion.copyId != null) {
     const copy = copies.find(({ id }) => id === completion.copyId);
     return { text: copy?.text ?? "", title: copy?.title };
   }
   const { tabId, url } = completion;
-  const detail = await chrome.runtime.sendMessage({ handler: "getListDetail", tabId, url })
+  const detail = await chrome.runtime
+    .sendMessage({ handler: "getListDetail", listedTabId: tabId, url })
     .catch(() => null);
-  if (detail?.text) {
+  if (detail?.text || detail?.picture) {
     return detail;
   }
-  if (tabId != null) {
-    return { error: I18n.get("detail_noTabText") };
-  }
-  if (!peek) {
-    return { canPeek: true };
-  }
-  const { html, error } = await chrome.runtime.sendMessage({ handler: "peek", url })
-    .catch(() => null) ?? { error: "failed" };
-  if (error) {
-    if (error === "type") {
-      return { error: I18n.get("peek_notPage") };
-    }
-    return { error: error === "action" ? I18n.get("peek_action") : I18n.get("peek_failed") };
-  }
-  const { title, paragraphs } = HtmlText.parse(html);
-  const text = paragraphs.map((paragraph) => paragraph.text).join("\n");
-  return text ? { text, title } : { error: I18n.get("peek_noText") };
+  return tabId != null ? { error: I18n.get("detail_noTabText") } : { canPeek: true };
 }
 
 // Returns the HTML of the text, from just before the first match if the list is for searching texts.

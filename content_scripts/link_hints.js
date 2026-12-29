@@ -170,7 +170,7 @@ const OPEN_INCOGNITO = {
 const PEEK = {
   name: "peek",
   indicator: "hints_peek",
-  linkActivator: (link) => new PeekWindow().init(link.href),
+  linkActivator: (link) => PeekWindow.open(link.href),
 };
 const DOWNLOAD_LINK_URL = {
   name: "download-link-url",

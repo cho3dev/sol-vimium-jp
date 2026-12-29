@@ -8,6 +8,7 @@ const options = {
   copyHistoryFromPages: "boolean",
   currentSection: "boolean",
   detailInList: "boolean",
+  embedPages: "boolean",
   expandSelection: "boolean",
   filterLinkHints: "boolean",
   grabBackFocus: "boolean",
@@ -55,6 +56,7 @@ const options = {
   sentenceList: "boolean",
   settingsVersion: "string", // This is a hidden field.
   smoothScroll: "boolean",
+  tabPictures: "boolean",
   tabTextSearch: "boolean",
   translateSelection: "boolean",
   userDefinedLinkHintCss: "string",

@@ -93,7 +93,7 @@ function openPage(html, { settings = {}, respond, url = "https://example.com/" }
     .filter((f) => f !== "content_scripts/vimium_frontend.js");
   w.eval(files.map(read).join("\n;\n") + `
     ;globalThis.windowIsFocused = () => true; globalThis.frameId = 0;
-    Object.assign(globalThis, { FindMode, HUD, PageText, MigemoClient, Settings, FindModeHistory, FilterHints, NormalModeCommands, AlphabetHints, LinkHintsMode, LocalHints, LinkHints, Markdown, ReadPage, ChatText, HintCoordinator, OPEN_BY_TEXT, Headings, KeyGuide, KeyboardUtils, NormalMode, Vomnibar, Marks, FixedElements, CollectedText, MarkdownCopy, Sentences, JumpMode, JapaneseWords, ExpandSelection, ListPreview, HtmlText, PeekWindow, PaceMode, Notes, Translation, CurrentSection, CopyHistory, VisualMode, Mode, COPY_BLOCK_AND_OPEN_CHAT });
+    Object.assign(globalThis, { FindMode, HUD, PageText, MigemoClient, Settings, FindModeHistory, FilterHints, NormalModeCommands, AlphabetHints, LinkHintsMode, LocalHints, LinkHints, Markdown, ReadPage, ChatText, HintCoordinator, OPEN_BY_TEXT, Headings, KeyGuide, KeyboardUtils, NormalMode, Vomnibar, Marks, FixedElements, CollectedText, MarkdownCopy, Sentences, JumpMode, JapaneseWords, ExpandSelection, ListPreview, PeekWindow, PeekedPage, TabPicture, PaceMode, Notes, Translation, CurrentSection, CopyHistory, VisualMode, Mode, COPY_BLOCK_AND_OPEN_CHAT });
     globalThis.isEnabledForUrl = true;
     Settings._settings = Object.assign({}, Settings.defaultOptions, ${JSON.stringify(settings)});
     FindModeHistory.rawQueryList = [];
@@ -1551,56 +1551,144 @@ const page = `<html><head><title> 解約の
   <article><h1>解約の手順</h1><p>更新日の<b>7日前</b>まで。<br>次の行。</p><img src=x onerror="window.ran = true"><ul><li>電話</li><li>窓口</li></ul>
   <pre>a = 1\nb = 2</pre><table><tr><td>料金</td><td>100円</td></tr></table><p hidden>見えない</p>${"<p>長い文章です。</p>".repeat(40)}</article><footer>会社</footer></body></html>`;
 
-test("リンク先の文章: 本文だけを取り出し、中の仕掛けは動かさない", () => {
+test("リンク先の文章と画像: 本文だけを取り出し、中の仕掛けは動かさない", () => {
   const { w } = openPage("");
-  const { title, paragraphs } = w.HtmlText.parse(page);
+  w.eval(read("lib/html_text.js"));
+  const parse = (html, url = "https://example.com/dir/page") => w.HtmlText.parse(html, url);
+  const { title, blocks } = parse(page);
   assert.equal(title, "解約の 手順");
-  assert.deepEqual([...paragraphs].slice(0, 8).map((p) => p.text), ["解約の手順", "更新日の7日前まで。", "次の行。", "電話", "窓口", "a = 1", "b = 2", "料金 100円"]);
-  assert.deepEqual([...paragraphs].slice(0, 2).map((p) => p.isHeading), [true, false]);
+  assert.deepEqual([...blocks].slice(0, 8).map((b) => `${b.type}:${b.text}`), ["heading:解約の手順", "text:更新日の7日前まで。", "text:次の行。", "image:", "item:電話", "item:窓口", "code:a = 1", "code:b = 2"]);
+  assert.equal(blocks[8].text, "料金 100円");
+  assert.equal(blocks[3].src, "https://example.com/dir/x");
   assert.equal(w.ran, undefined);
   // The page is put together by a script.
-  assert.deepEqual([...w.HtmlText.parse('<title>x</title><meta property="og:description" content="説明文"><div id=app></div>').paragraphs].map((p) => p.text), ["説明文"]);
-  assert.equal(w.HtmlText.parse("<title>x</title>").paragraphs.length, 0);
-  assert.ok(w.HtmlText.parse(`<body>${"<p>あいうえお</p>".repeat(20000)}`).paragraphs.length < 5000);
+  assert.deepEqual([...parse('<title>x</title><meta property="og:description" content="説明文"><meta property="og:image" content="/c.png"><div id=app></div>').blocks].map((b) => b.src ?? b.text), ["https://example.com/c.png", "説明文"]);
+  assert.equal(parse("<title>x</title>").blocks.length, 0);
+  assert.ok(parse(`<body>${"<p>あいうえお</p>".repeat(20000)}`).blocks.length < 5000);
+  const images = (html) => [...parse(html).blocks].filter((b) => b.type === "image").map((b) => b.src);
+  assert.deepEqual(images('<base href="https://cdn.example.com/i/"><p>a<img src="data:image/gif;base64,R0" data-src="1.png"><img src="2.png" srcset="2s.png 1x, 2l.png 2x"><img src="icon.png" width=16><img src="javascript:x">'), ["https://cdn.example.com/i/1.png", "https://cdn.example.com/i/2l.png"]);
+  assert.equal(images("<p>a</p>" + '<img src="a.png">'.repeat(100)).length, 30);
 });
 
-test("gp の小窓: 文章を出し、キーで動かし、開くか閉じる", async () => {
+test("gp: 拡張の小窓に渡し、開くのはこちらのページで行う", async () => {
   const { w, sent } = openPage("<p>x</p>");
-  let answer = { html: page };
-  w.chrome.runtime.sendMessage = async (m) => { sent.push(m); return m.handler === "peek" ? answer : undefined; };
-  w.Element.prototype.scrollBy = function ({ top }) { this.scrolled = (this.scrolled ?? 0) + top; };
-  const press = pressIn(w);
-  let last;
-  // The page can't see into the window.
-  const element = () => {
-    const host = w.document.querySelector(".vimium-peek-host");
-    if (!host) return null;
-    assert.equal(host.shadowRoot, null);
-    assert.ok(!w.document.documentElement.textContent.includes("次の行"));
-    return last.element;
-  };
-  const open = async () => { const mode = last = new w.PeekWindow(); await mode.init("https://example.com/a"); return mode; };
-  let mode = await open();
-  assert.equal(sent.at(-1).url, "https://example.com/a");
-  assert.equal(element().querySelector(".vimium-peek-title").textContent, "解約の 手順");
-  assert.equal(element().querySelectorAll(".vimium-peek-heading").length, 1);
-  press("j"); press("j"); press("k");
-  assert.equal(mode.body.scrolled, w.Settings.get("scrollStepSize"));
-  press("q");
-  assert.equal(element(), null);
-  mode = await open();
-  press("t");
-  assert.deepEqual([sent.at(-1).handler, sent.at(-1).url, element()], ["openUrlInNewTab", "https://example.com/a", null]);
-  await open();
-  press("Enter");
+  const shown = [];
+  w.PeekWindow.ui = { show: async (...args) => shown.push(args) };
+  w.PeekWindow.open("https://example.com/a");
+  assert.deepEqual([shown[0][0].name, shown[0][0].url, shown[0][1].focus], ["show", "https://example.com/a", true]);
+  w.PeekWindow.onMessage({ name: "openPeeked", url: "https://example.com/a", newTab: true });
+  assert.deepEqual([sent.at(-1).handler, sent.at(-1).url], ["openUrlInNewTab", "https://example.com/a"]);
+  w.PeekWindow.onMessage({ name: "openPeeked", url: "https://example.com/a", newTab: false });
   assert.equal(sent.at(-1).handler, "openUrlInCurrentTab");
-  for (const [a, message] of [[{ error: "type" }, /isn't a web page/], [{ error: "failed" }, /Couldn't read/], [{ html: "" }, /No text/], [undefined, /Couldn't read/]]) {
-    answer = a;
-    await open();
-    assert.match(element().textContent, message);
-    press("Escape");
-    assert.equal(element(), null);
+  // From a frame, the window opens in the page around it.
+  w.DomUtils.isTopFrame = () => false;
+  w.PeekWindow.open("https://example.com/b");
+  assert.equal(shown.length, 1);
+  assert.deepEqual([sent.at(-1).handler, sent.at(-1).frameId, sent.at(-1).message.url], ["sendMessageToFrames", 0, "https://example.com/b"]);
+  // Only a page which is right inside one of our own tells that it's there.
+  const count = () => sent.filter((m) => m.handler === "peekedPageIsReady").length;
+  w.PeekedPage.init();
+  assert.equal(count(), 0);
+  const scrolled = [];
+  w.Scroller.scrollBy = (...args) => scrolled.push(args);
+  w.Scroller.scrollTo = (...args) => scrolled.push(args);
+  for (const amount of [60, "0.5", "top", "bottom"]) w.PeekedPage.scroll(amount);
+  assert.deepEqual(scrolled, [["y", 60, 1, false], ["y", "viewSize", 0.5], ["y", 0], ["y", "max"]]);
+});
+
+test("タブの縮小画像: 見ている時だけ頼み、覆いが出ている間は頼まない", async () => {
+  const { w, sent } = openPage("<p>x</p>");
+  const count = () => sent.filter((m) => m.handler === "takeTabPicture").length;
+  w.TabPicture.delay = 10;
+  w.TabPicture.minInterval = 150;
+  w.Vomnibar.vomnibarUI = { showing: true };
+  w.TabPicture.init();
+  await tick(40);
+  assert.equal(count(), 0);
+  w.Vomnibar.vomnibarUI.showing = false;
+  for (let i = 0; i < 5; i++) w.dispatchEvent(new w.Event("scroll"));
+  await tick(40);
+  assert.equal(count(), 1);
+  w.dispatchEvent(new w.Event("scroll"));
+  await tick(40);
+  assert.equal(count(), 1);
+  await tick(150);
+  assert.equal(count(), 2);
+  w.Settings._settings.tabPictures = false;
+  w.TabPicture.lastTime = -Infinity;
+  w.TabPicture.take();
+  assert.equal(count(), 2);
+});
+
+test("タブの縮小画像: 小さくして残し、別のタブが写った時と古いページの分は捨てる", async () => {
+  const before = { chrome: globalThis.chrome, fetch: globalThis.fetch, bitmap: globalThis.createImageBitmap, canvas: globalThis.OffscreenCanvas };
+  const store = {};
+  const tabs = { 1: { id: 1, windowId: 5, active: true, url: "https://a/x#1" }, 2: { id: 2, windowId: 5, active: true, url: "https://b/" } };
+  let captured = 0;
+  let size = 1000;
+  const drawn = [];
+  globalThis.chrome = {
+    storage: { session: { get: async (k) => ({ [k]: structuredClone(store[k]) }), set: async (o) => Object.assign(store, structuredClone(o)), remove: async (ks) => [ks].flat().forEach((k) => delete store[k]) } },
+    tabs: { captureVisibleTab: async (id) => { captured++; assert.equal(id, 5); return "data:full"; }, get: async (id) => ({ ...tabs[id] }) },
+  };
+  globalThis.fetch = async () => new Response("full");
+  globalThis.createImageBitmap = async () => ({ width: 1440, height: 900, close() {} });
+  globalThis.OffscreenCanvas = class { constructor(w, h) { drawn.push([w, h]); } getContext() { return { drawImage() {} }; } async convertToBlob() { return new Blob([new Uint8Array(size)], { type: "image/webp" }); } };
+  const pictures = await import(path.join(root, "background_scripts/tab_pictures.js"));
+  await pictures.take(tabs[1]);
+  assert.deepEqual(drawn, [[720, 450]]);
+  assert.match(await pictures.get({ id: 1, url: "https://a/x#2" }), /^data:image\/webp;base64,AAAA/);
+  assert.equal(await pictures.get({ id: 1, url: "https://a/y" }), null);
+  assert.equal(await pictures.get({ id: 2, url: "https://b/" }), null);
+  // The user has gone to another tab before the picture was there.
+  const asked = { ...tabs[2] };
+  tabs[2].active = false;
+  await pictures.take(asked);
+  assert.equal(await pictures.get(tabs[2]), null);
+  await pictures.take({ ...tabs[1], incognito: true });
+  await pictures.take({ ...tabs[1], active: false });
+  assert.equal(captured, 2);
+  // The oldest ones go once there are too many.
+  size = 1200000;
+  for (const id of [11, 12, 13, 14]) {
+    tabs[id] = { id, windowId: 5, active: true, url: `https://t${id}/` };
+    await pictures.take(tabs[id]);
+    await tick(3);
   }
+  const kept = Object.keys(store).filter((k) => k.startsWith("tabPicture:"));
+  assert.deepEqual(kept.sort(), ["tabPicture:12", "tabPicture:13", "tabPicture:14"]);
+  assert.deepEqual(Object.keys(store.tabPictures), ["12", "13", "14"]);
+  await pictures.forget(13);
+  assert.equal(store["tabPicture:13"], undefined);
+  assert.equal(await pictures.get(tabs[13]), null);
+  Object.assign(globalThis, { chrome: before.chrome, fetch: before.fetch, createImageBitmap: before.bitmap, OffscreenCanvas: before.canvas });
+});
+
+test("リンク先の埋め込み: 断るサイトと、できない物を見分ける", async () => {
+  const peek = await import(path.join(root, "background_scripts/peek.js"));
+  const refused = (h) => peek.isFramingRefused(new Headers(h));
+  assert.equal(refused({}), false);
+  assert.equal(refused({ "x-frame-options": "SAMEORIGIN" }), true);
+  assert.equal(refused({ "x-frame-options": "DENY" }), true);
+  assert.equal(refused({ "content-security-policy": "default-src 'self'; frame-ancestors 'none'; x" }), true);
+  assert.equal(refused({ "content-security-policy": "frame-ancestors 'self' https://a.example" }), true);
+  assert.equal(refused({ "content-security-policy": "frame-ancestors *", "x-frame-options": "DENY" }), false);
+  assert.equal(refused({ "content-security-policy": "default-src 'self'" }), false);
+  const before = globalThis.fetch;
+  const answers = { "/ok": ["text/html", 200, {}], "/no": ["text/html", 200, { "x-frame-options": "DENY" }], "/image": ["image/png", 200, {}], "/pdf": ["application/pdf", 200, {}], "/bot": ["text/html", 403, {}], "/botno": ["text/html", 403, { "x-frame-options": "DENY" }] };
+  globalThis.fetch = async (url) => { const [type, status, headers] = answers[new URL(url).pathname]; return new Response("<p>x", { status, headers: { "content-type": type, ...headers } }); };
+  const get = async (p, more = {}, origin = "https://s.example") => { const r = await peek.getPage(origin + p, more); return r.canEmbed ? `embed ${r.url}` : r.error ?? r.html; };
+  assert.equal(await get("/ok#part"), "embed https://s.example/ok#part");
+  assert.equal(await get("/ok", { asText: true }), "<p>x");
+  assert.equal(await get("/no"), "<p>x");
+  assert.equal(await get("/ok", {}, "http://s.example"), "<p>x");
+  assert.equal(await get("/image"), "embed https://s.example/image");
+  assert.equal(await get("/image", { asText: true }), "type");
+  assert.equal(await get("/pdf"), "type");
+  // Such a site may only refuse requests which don't come from a page.
+  assert.equal(await get("/bot"), "embed https://s.example/bot");
+  assert.equal(await get("/botno"), "failed");
+  globalThis.fetch = before;
 });
 
 test("リンク先を読む: Cookieを送らず、文字コードを見分け、ページ以外は読まない", async () => {
@@ -1617,7 +1705,7 @@ test("リンク先を読む: Cookieを送らず、文字コードを見分け、
     if (!body) return new Response("no", { status: 404, headers: { "content-type": "text/html" } });
     return new Response(body, { headers: { "content-type": type } });
   };
-  const get = async (p, incognito) => { const r = await peek.getPage(`https://example.com${p}`, incognito); return r.html ?? r.error; };
+  const get = async (p, incognito) => { const r = await peek.getPage(`https://example.com${p}`, { isIncognito: incognito, asText: true }); return r.html ?? r.error; };
   assert.match(await get("/meta"), /解約/);
   assert.equal(await get("/header"), "解約");
   assert.equal(await get("/utf8#part"), "<p>解約");
@@ -1632,7 +1720,7 @@ test("リンク先を読む: Cookieを送らず、文字コードを見分け、
   assert.equal(asked.length, count);
   await get("/utf8", true);
   assert.deepEqual(asked.at(-1).slice(1), ["omit", "no-store"]);
-  assert.deepEqual(await peek.getPage("file:///etc/passwd"), { error: "type" });
+  assert.deepEqual(await peek.getPage("file:///etc/passwd", {}), { error: "type" });
   for (const url of ["/unsubscribe?u=1", "/logout", "/verify?token=abc", "/mail/opt-out"]) assert.equal(await get(url), "action", url);
   for (const url of ["/how-to-unsubscribed", "/tokens", "/a?q=code"]) assert.notEqual(await get(url), "action", url);
   globalThis.fetch = async () => { throw new Error("offline"); };
