@@ -359,11 +359,18 @@ test("s: 途中でどのリンクにも当たらなくても、意味の一致�
     const mode = hc.linkHintsMode = new w.LinkHintsMode(texts.map((t, i) => ({ frameId: 0, localIndex: i, linkText: t })), w.OPEN_BY_TEXT);
     const press = (keys) => keys.forEach((key) => mode.onKeyDownInMode({ key, code: "", type: "keydown", preventDefault() {}, stopImmediatePropagation() {} }));
     const typed = () => mode.markerMatcher.linkTextKeystrokeQueue.join("");
-    return { press, typed, mode, opened: () => opened };
+    const shown = () => sent.filter((m) => m.hud).at(-1).hud;
+    return { press, typed, mode, shown, opened: () => opened };
   };
   // "sa" fits only "Save", and "saku" fits nothing.
   const a = open(["Save", "Delete", "Help"]);
-  a.press([..."sakujo"]);
+  assert.equal(a.shown(), "Type a link's text.");
+  // The typed text comes first, so that it's never cut off.
+  for (const [key, text] of [["s", "s  (1 link, Enter)"], ["a", "sa  (1 link, Enter)"], ["k", "sak  (no link yet)"], ["u", "saku  (no link yet)"], ["j", "sakuj  (no link yet)"], ["o", "sakujo  (1 link, Enter)"]]) {
+    a.press([key]);
+    assert.equal(a.shown(), text);
+  }
+  assert.ok(a.mode.describeTypedText("x".repeat(60)).length <= 41);
   assert.equal(a.typed(), "sakujo");
   assert.equal(a.mode.markerMatcher.activeHintMarker.linkText, "Delete");
   assert.equal(a.opened(), null);

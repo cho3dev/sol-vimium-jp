@@ -33,6 +33,13 @@
   line-height: 20px;
 }
 
+/* There's only room for one line. Without this, the rest of a long message wraps out of sight. */
+#hud:not(.hud-find) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 span#hud-find-input,
 span#hud-match-count {
   display: inline;

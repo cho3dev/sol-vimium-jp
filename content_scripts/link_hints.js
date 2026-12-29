@@ -206,12 +206,12 @@ const FOCUS_LINK = {
 // These two always filter the links by their text, whatever the filterLinkHints setting is.
 const OPEN_BY_TEXT = Object.assign({}, OPEN_IN_CURRENT_TAB, {
   name: "open-by-text",
-  indicator: "Type the link's text (romaji works for Japanese)",
+  indicator: "Type a link's text",
   filterByText: true,
 });
 const OPEN_BY_TEXT_IN_NEW_TAB = Object.assign({}, OPEN_IN_NEW_BG_TAB, {
   name: "open-by-text-in-new-tab",
-  indicator: "Type the link's text to open it in a new tab (romaji works for Japanese)",
+  indicator: "Type a link's text, for a new tab",
   filterByText: true,
 });
 
@@ -630,10 +630,20 @@ class LinkHintsMode {
       const typedCharacters = this.markerMatcher.linkTextKeystrokeQueue
         ? this.markerMatcher.linkTextKeystrokeQueue.join("")
         : "";
-      const indicator = this.mode.indicator + (typedCharacters ? `: \"${typedCharacters}\"` : "") +
-        ".";
+      const indicator = this.mode.filterByText && typedCharacters
+        ? this.describeTypedText(typedCharacters)
+        : this.mode.indicator + (typedCharacters ? `: \"${typedCharacters}\"` : "") + ".";
       this.hintMode.setIndicator(indicator);
     }
+  }
+
+  // The HUD has room for one short line, so the typed text comes first.
+  describeTypedText(text) {
+    const maxLength = 24;
+    const shown = text.length > maxLength ? "…" + text.slice(1 - maxLength) : text;
+    const count = this.matchCount;
+    const status = count === 0 ? "no link yet" : count === 1 ? "1 link, Enter" : `${count} links`;
+    return `${shown}  (${status})`;
   }
 
   // Creates a link marker for the given link.
@@ -798,6 +808,7 @@ class LinkHintsMode {
       this.hintMarkers,
       tabCount,
     );
+    this.matchCount = linksMatched.length;
     const isTypingText = filterByText && linkTextKeystrokeQueue.length > 0 &&
       hintKeystrokeQueue.length === 0;
     if (linksMatched.length === 0 && !isTypingText) {
