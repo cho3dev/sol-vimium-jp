@@ -177,10 +177,10 @@ test("設定画面: 記録の削除は裏側に任せる（裏側の控えも消
 });
 
 test("設定: 意味の検索は、機能ごとに切れて、初めは全部オン", async () => {
-  const names = ["meaningsInFindMode", "meaningsInLinkHints", "meaningsInVomnibar", "meaningsInReadPages", "meaningsInHeadings"];
-  const users = ["lib/migemo_client.js", "background_scripts/main.js", "background_scripts/completion/completers.js", "background_scripts/read_pages.js", "pages/headings_filter.js"];
+  const names = ["meaningsInFindMode", "meaningsInLinkHints", "meaningsInVomnibar", "meaningsInReadPages", "meaningsInHeadings", "meaningsInTabText"];
+  const users = ["lib/migemo_client.js", "background_scripts/main.js", "background_scripts/completion/completers.js", "background_scripts/read_pages.js", "pages/headings_filter.js", "background_scripts/tab_text.js"];
   const { w } = openPage("<p>x</p>");
-  for (const name of ["japaneseInput", "headingsList", "showNextKeys"]) {
+  for (const name of ["japaneseInput", "headingsList", "showNextKeys", "tabTextSearch", "closeDuplicateTabs", "closeTabsInList"]) {
     assert.equal(w.Settings.defaultOptions[name], true);
     assert.ok(read("pages/options.html").includes(`name="${name}"`) && read("pages/options.js").includes(`${name}: "boolean"`), name);
   }
@@ -209,7 +209,7 @@ test("公開前の点検: 部品がそろい、外からコードを読まない
   assert.ok(m.name.length <= 75 && m.description.length <= 132, String(m.description.length));
   assert.deepEqual(m.permissions, ["tabs", "bookmarks", "history", "storage", "sessions", "notifications",
     "scripting", "favicon", "webNavigation", "search"]);
-  for (const f of ["background_scripts/migemo.js", "lib/migemo_client.js", "background_scripts/meanings.js", "background_scripts/read_pages.js", "content_scripts/read_page.js", "lib/markdown.js", "lib/kana.js", "content_scripts/headings.js", "content_scripts/key_guide.js", "pages/headings_filter.js", "lib/vendor/jsmigemo.mjs"]) {
+  for (const f of ["background_scripts/migemo.js", "lib/migemo_client.js", "background_scripts/meanings.js", "background_scripts/read_pages.js", "content_scripts/read_page.js", "lib/markdown.js", "lib/kana.js", "content_scripts/headings.js", "content_scripts/key_guide.js", "pages/headings_filter.js", "background_scripts/tab_text.js", "background_scripts/text_search.js", "background_scripts/duplicate_tabs.js", "lib/vendor/jsmigemo.mjs"]) {
     assert.ok(!/\beval\(|new Function|innerHTML|insertAdjacentHTML|https:\/\//.test(read(f)), f);
   }
   for (const f of ["MIT-LICENSE.txt", "THIRD_PARTY_LICENSES.txt"]) assert.ok(read(f).length > 500, f);
@@ -798,6 +798,79 @@ test("次のキーの案内: 少し止まると出て、続きを打つと消え
   assert.equal(b.guide(), null);
   b.press("g");
   assert.deepEqual(b.run, ["scrollToTop"]);
+});
+
+test("重なったタブ: 1つ残して閉じ、使っている物、固定、音の出ている物は閉じない", async () => {
+  const { findDuplicates } = await import(path.join(root, "background_scripts/duplicate_tabs.js"));
+  const recency = { 1: 0.1, 2: 0.9, 3: 0.5, 4: 0.2 };
+  const closed = (tabs) => findDuplicates(tabs.map((t, i) => ({ id: i + 1, url: "https://a.example/", ...t })), (id) => recency[id] ?? 0)
+    .map((t) => t.id).sort();
+  // The one used last stays.
+  assert.deepEqual(closed([{}, {}, {}]), [1, 3]);
+  // The one in use stays, even if the others were used more recently.
+  assert.deepEqual(closed([{ active: true }, {}, {}]), [2, 3]);
+  assert.deepEqual(closed([{ pinned: true }, {}, { audible: true }]), [2]);
+  assert.deepEqual(closed([{ url: "https://a.example/#a" }, { url: "https://a.example/#b" }, { url: "https://a.example/?q" }, {}]), []);
+  assert.deepEqual(closed([{ url: "https://a.example/#" }, {}]), [1]);
+  assert.deepEqual(closed([{ url: "about:blank" }, { url: "about:blank" }, { url: "" }, { url: undefined }]), []);
+  assert.deepEqual(closed([{}]), []);
+});
+
+test("全タブの本文: ローマ字と意味で探せ、読めないタブは題名だけで探す", async () => {
+  const before = globalThis.chrome;
+  const texts = { 1: "この製品の解約は7日前までに連絡してください。", 2: "You can cancel at any time.", 3: null, 5: "解約" };
+  const asked = [];
+  let tabs = [{ id: 1, title: "利用規約", url: "https://a/" }, { id: 2, title: "Help", url: "https://b/" }, { id: 3, title: "設定", url: "chrome://settings" },
+    { id: 4, title: "休止中 解約", url: "https://d/", discarded: true }, { id: 5, title: "秘密", url: "https://e/", incognito: true }, { id: 6, title: "固まった", url: "https://f/" }];
+  const listener = { addListener() {} };
+  globalThis.chrome = {
+    ...before,
+    tabs: { query: async () => tabs, onActivated: listener, onRemoved: listener, onReplaced: listener,
+      sendMessage: async (id, message, options) => {
+        asked.push(id);
+        assert.deepEqual([message.handler, options.frameId], ["getPageText", 0]);
+        if (id === 6) return new Promise(() => {});
+        if (texts[id] == null) throw new Error("no page");
+        return texts[id];
+      } },
+    windows: { onFocusChanged: listener },
+    storage: { ...before.storage, session: { get: async () => ({}), set: async () => {} } },
+  };
+  globalThis.fetch = storeFetch;
+  const tabText = await import(path.join(root, "background_scripts/tab_text.js"));
+  tabText.refresh();
+  const start = Date.now();
+  const find = async (...q) => (await tabText.search(q)).map((r) => r.tab.id);
+  assert.deepEqual((await find("kaiyaku")).sort(), [1, 2, 4]);
+  // A page which never answers holds this up for a second at most, and only once.
+  assert.ok(Date.now() - start < 1500);
+  assert.deepEqual(asked.sort(), [1, 2, 3, 6]);
+  assert.equal((await find("kaiyaku")).at(-1), 2);
+  assert.deepEqual(await find("riyou", "かいやく"), [1]);
+  assert.deepEqual(await find("settei"), [3]);
+  assert.deepEqual(await find(), []);
+  assert.match((await tabText.search(["kaiyaku"])).find((r) => r.tab.id === 1).snippet, /解約は7日前/);
+  // The word to look for on the page is one which is in its text, not only in its title.
+  assert.equal(await tabText.findTerm(1, ["riyou", "kaiyaku"]), "kaiyaku");
+  assert.equal(await tabText.findTerm(4, ["kaiyaku"]), null);
+  assert.equal(await tabText.findTerm(99, ["kaiyaku"]), null);
+  tabText.forget(1);
+  assert.deepEqual((await find("kaiyaku")).sort(), [2, 4]);
+  Settings._settings.meaningsInTabText = false;
+  assert.deepEqual(await find("kaiyaku"), [4]);
+  Settings._settings.meaningsInTabText = true;
+  // Fifty long pages.
+  tabs = Array.from({ length: 50 }, (_, i) => ({ id: 100 + i, title: `t${i}`, url: `https://x/${i}` }));
+  for (const t of tabs) texts[t.id] = "検索会議設定の利用規約に関する個人情報の取り扱いについての説明です。Terms apply. ".repeat(1500);
+  tabText.refresh();
+  for (const q of ["kaiyaku", "sai", "けん"]) {
+    const from = performance.now();
+    await tabText.search([q]);
+    const ms = performance.now() - from;
+    console.log(`50タブの検索 ${q}: ${Math.round(ms)}ms`);
+    assert.ok(ms < 1500, `${q}: ${ms}ms`);
+  }
+  globalThis.chrome = before;
 });
 
 // Last, since so many regular expressions make the browser engine slower for the rest of the process.

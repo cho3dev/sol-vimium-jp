@@ -386,6 +386,16 @@ const messageHandlers = {
       return HintCoordinator[request.messageType](request, sender);
     }
   },
+  // For searching the text of open tabs. Pages on which the user has turned this extension off are
+  // left alone.
+  getPageText() {
+    return isEnabledForUrl ? PageText.read(200000) : null;
+  },
+  async findInPage({ query }) {
+    Marks.setPreviousPosition();
+    await FindModeHistory.saveQuery(query);
+    await NormalModeCommands.performFind(1);
+  },
   showMessage(request) {
     HUD.show(request.message, 2000);
   },

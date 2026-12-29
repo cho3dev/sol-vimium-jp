@@ -18,6 +18,7 @@ import * as ranking from "./ranking.js";
 import * as migemo from "../migemo.js";
 import * as meanings from "../meanings.js";
 import * as readPages from "../read_pages.js";
+import * as tabText from "../tab_text.js";
 import "../../lib/settings.js";
 import * as allCommands from "../all_commands.js";
 import * as commands from "../commands.js";
@@ -526,6 +527,28 @@ export class ReadPages {
   }
 }
 
+// Searches the text of the open tabs. See tab_text.js.
+export class TabText {
+  refresh() {
+    tabText.refresh();
+  }
+
+  async filter({ queryTerms }) {
+    const results = await tabText.search(queryTerms);
+    return results.map(({ tab, snippet, score }) =>
+      new Suggestion({
+        queryTerms,
+        description: "tab",
+        url: tab.url,
+        title: snippet ? `${tab.title} — ${snippet}` : tab.title,
+        tabId: tab.id,
+        deDuplicate: false,
+        relevancy: score,
+      })
+    );
+  }
+}
+
 // The domain completer is designed to match a single-word query which looks like it is a domain.
 // This supports the user experience where they quickly type a partial domain, hit tab -> enter, and
 // expect to arrive there.
@@ -800,10 +823,13 @@ export class Multi {
 
     await Settings.onLoaded();
     ranking.RegexpCache.useMigemo = Boolean(Settings.get("migemo"));
-    const isReadPagesCompleter = this.completers.some((c) => c instanceof ReadPages);
-    ranking.RegexpCache.useMeanings = Boolean(
-      Settings.get(isReadPagesCompleter ? "meaningsInReadPages" : "meaningsInVomnibar"),
-    );
+    const has = (type) => this.completers.some((c) => c instanceof type);
+    const meaningsSetting = has(ReadPages)
+      ? "meaningsInReadPages"
+      : has(TabText)
+      ? "meaningsInTabText"
+      : "meaningsInVomnibar";
+    ranking.RegexpCache.useMeanings = Boolean(Settings.get(meaningsSetting));
     await Promise.all([
       ranking.RegexpCache.useMigemo && migemo.load(),
       ranking.RegexpCache.useMeanings && meanings.load(),
@@ -818,10 +844,13 @@ export class Multi {
 
   // Rank them, simplify the URLs, and de-duplicate suggestions with the same simplified URL.
   postProcessSuggestions(request, queryTerms, suggestions) {
+    // These rank pages by their text, which isn't here.
+    const areRankedByText = this.completers.some((c) =>
+      c instanceof ReadPages || c instanceof TabText
+    );
     for (const s of suggestions) {
       s.computeRelevancy(queryTerms);
-      // Pages the user has read are ranked by their text, which isn't here.
-      s.isRelated = s.description !== "read" &&
+      s.isRelated = !areRankedByText &&
         ranking.matchesOnlyByMeaning(queryTerms, s.url, s.title);
     }
     // Words with the same meaning come after all of the matches for the text itself.

@@ -92,7 +92,7 @@ class VomnibarUI {
   setCompleterName(name) {
     this.completerName = name;
     const capitalize = (s) => s[0].toUpperCase() + s.slice(1);
-    const placeholder = (name == "omni") ? "" : capitalize(name);
+    const placeholder = { omni: "", tabText: "Text of open tabs" }[name] ?? capitalize(name);
     this.input.setAttribute("placeholder", placeholder);
     this.reset();
   }
@@ -216,7 +216,13 @@ class VomnibarUI {
   }
 
   async onKeyEvent(event) {
-    const action = this.actionFromKeyEvent(event);
+    let action = this.actionFromKeyEvent(event);
+    // The Delete key of a Mac arrives as Backspace.
+    const isMacDelete = action === "delete" && event.shiftKey && event.key === "Backspace" &&
+      KeyboardUtils.platform === "Mac";
+    if (isMacDelete && this.canCloseSelectedTab()) {
+      action = "remove";
+    }
     if (!action) {
       return;
     }
@@ -275,13 +281,36 @@ class VomnibarUI {
       } else {
         return; // Do not suppress event.
       }
-    } else if ((action === "remove") && (this.selection >= 0)) {
-      const completion = this.completions[this.selection];
-      console.log(completion);
+    } else if (action === "remove" && this.canCloseSelectedTab()) {
+      this.closeSelectedTab();
     }
 
     event.stopImmediatePropagation();
     event.preventDefault();
+  }
+
+  canCloseSelectedTab() {
+    return Settings.get("closeTabsInList") && this.completions[this.selection]?.tabId != null;
+  }
+
+  // Closes the selected tab, and keeps the list open so that the user can go on to the next one.
+  async closeSelectedTab() {
+    if (this.isClosingTab) {
+      return;
+    }
+    this.isClosingTab = true;
+    const { selection } = this;
+    try {
+      await chrome.runtime.sendMessage({
+        handler: "closeTab",
+        id: this.completions[selection].tabId,
+      });
+      await this.updateCompletions();
+      this.selection = Math.min(selection, this.completions.length - 1);
+      this.updateSelection();
+    } finally {
+      this.isClosingTab = false;
+    }
   }
 
   async handleEnterKey(event) {
@@ -370,7 +399,7 @@ class VomnibarUI {
         });
       });
     } else {
-      this.hide(() => this.openCompletion(completion, openInNewTab));
+      this.hide(() => this.openCompletion(completion, openInNewTab, query));
     }
   }
 
@@ -499,9 +528,11 @@ class VomnibarUI {
     this.input.focus();
   }
 
-  openCompletion(completion, openInNewTab) {
+  openCompletion(completion, openInNewTab, query) {
     if (completion.headingIndex != null) {
       UIComponentMessenger.postMessage({ name: "goToHeading", index: completion.headingIndex });
+    } else if (this.completerName === "tabText") {
+      chrome.runtime.sendMessage({ handler: "goToTabText", id: completion.tabId, query });
     } else if (completion.description == "tab") {
       chrome.runtime.sendMessage({ handler: "selectSpecificTab", id: completion.tabId });
     } else {

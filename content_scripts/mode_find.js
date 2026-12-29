@@ -852,8 +852,6 @@ function revealMatch(range, element) {
 
 // Text shown on the page, for finding it again later: one string per block, in document order.
 const PageText = {
-  maxLength: 20000,
-
   // The page's menus and footers, which would crowd out the text the user is reading.
   isBoilerplate(run) {
     return run.pieces[0]?.node.parentElement?.closest(
@@ -865,7 +863,7 @@ const PageText = {
     return getTextRuns().filter((run) => run.pieces.length > 0 && run.text.trim().length > 1);
   },
 
-  read() {
+  read(maxLength = 20000) {
     const all = this.runs();
     const main = all.filter((run) => !this.isBoilerplate(run));
     const length = (runs) => runs.reduce((sum, run) => sum + run.text.length, 0);
@@ -873,7 +871,7 @@ const PageText = {
     let total = 0;
     for (const run of length(main) >= 200 ? main : all) {
       const text = run.text.trim();
-      if (total + text.length > this.maxLength) {
+      if (total + text.length > maxLength) {
         break;
       }
       total += text.length;

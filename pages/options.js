@@ -11,12 +11,15 @@ const options = {
   ignoreKeyboardLayout: "boolean",
   keyMappings: "string",
   migemo: "boolean",
+  closeDuplicateTabs: "boolean",
+  closeTabsInList: "boolean",
   headingsList: "boolean",
   japaneseInput: "boolean",
   meaningsInFindMode: "boolean",
   meaningsInHeadings: "boolean",
   meaningsInLinkHints: "boolean",
   meaningsInReadPages: "boolean",
+  meaningsInTabText: "boolean",
   meaningsInVomnibar: "boolean",
   showNextKeys: "boolean",
   aiChatUrl: "string",
@@ -32,6 +35,7 @@ const options = {
   searchEngines: "string",
   settingsVersion: "string", // This is a hidden field.
   smoothScroll: "boolean",
+  tabTextSearch: "boolean",
   userDefinedLinkHintCss: "string",
   waitForEnterForFilteredHints: "boolean",
 };

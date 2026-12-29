@@ -158,6 +158,28 @@ b: http://b.com/?q=%s description
         <div class="example"></div>
 
         <label class="boolean-label">
+          <input name="tabTextSearch" type="checkbox" />
+          <span>Search the text of open tabs with <tt>ga</tt></span>
+        </label>
+        <div class="example"></div>
+
+        <label class="boolean-label">
+          <input name="closeDuplicateTabs" type="checkbox" />
+          <span>Close tabs which show the same page with <tt>gd</tt></span>
+        </label>
+        <div class="example">
+          Leaves one tab for each page in the window. Tabs which are pinned or playing sound stay
+          open.
+        </div>
+
+        <label class="boolean-label">
+          <input name="closeTabsInList" type="checkbox" />
+          <span>Close tabs from the list with Shift+Delete (<tt>T</tt>, <tt>o</tt> and
+            <tt>ga</tt>)</span>
+        </label>
+        <div class="example"></div>
+
+        <label class="boolean-label">
           <input name="showNextKeys" type="checkbox" />
           Show which keys can come next
         </label>
@@ -185,6 +207,10 @@ b: http://b.com/?q=%s description
         <label class="boolean-label">
           <input name="meaningsInHeadings" type="checkbox" />
           <span>Headings (<tt>go</tt>)</span>
+        </label>
+        <label class="boolean-label">
+          <input name="meaningsInTabText" type="checkbox" />
+          <span>The text of open tabs (<tt>ga</tt>)</span>
         </label>
         <div class="example">
           <tt>pasokon</tt> also finds "PC", and <tt>delete</tt> finds 削除. These come after the

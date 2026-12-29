@@ -392,6 +392,14 @@ const list = [
   },
 
   {
+    name: "Vomnibar.activateTabText",
+    desc: "Search the text of your open tabs",
+    group: "vomnibar",
+    topFrame: true,
+    noRepeat: true,
+  },
+
+  {
     name: "Vomnibar.activateTabSelection",
     desc: "Search through your open tabs",
     group: "vomnibar",
@@ -574,6 +582,14 @@ const list = [
     // the browser.
     // `chrome` is undefined when the e2e test harness imports this file, outside of the extension.
     repeatLimit: globalThis.chrome?.sessions?.MAX_SESSION_RESULTS || 25,
+  },
+
+  {
+    name: "closeDuplicateTabs",
+    desc: "Close tabs which show the same page as another one in this window",
+    group: "tabs",
+    background: true,
+    noRepeat: true,
   },
 
   {

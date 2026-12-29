@@ -37,6 +37,13 @@ const Vomnibar = {
     this.open(sourceFrameId, { completer: "pages", selectFirst: true });
   },
 
+  // Searches the text of the open tabs.
+  activateTabText(sourceFrameId) {
+    if (Settings.get("tabTextSearch")) {
+      this.open(sourceFrameId, { completer: "tabText", selectFirst: true });
+    }
+  },
+
   // Lists the headings of the page, to jump to one.
   activateHeadings(sourceFrameId) {
     if (!Settings.get("headingsList")) {

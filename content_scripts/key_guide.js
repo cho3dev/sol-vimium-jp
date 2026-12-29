@@ -5,6 +5,12 @@ const KeyGuide = {
   element: null,
   timerId: null,
   labels: {},
+  // The settings which turn commands off.
+  settings: {
+    "Vomnibar.activateHeadings": "headingsList",
+    "Vomnibar.activateTabText": "tabTextSearch",
+    "closeDuplicateTabs": "closeDuplicateTabs",
+  },
 
   showAfterPause(nextKeys) {
     this.hide();
@@ -25,7 +31,7 @@ const KeyGuide = {
   async show(nextKeys) {
     const { timerId } = this;
     const keys = Object.entries(nextKeys).filter(([_, { command }]) =>
-      command !== "Vomnibar.activateHeadings" || Settings.get("headingsList")
+      !this.settings[command] || Settings.get(this.settings[command])
     );
     const commands = keys.map(([_, { command }]) => command).filter((command) => command);
     if (commands.some((command) => !this.labels[command])) {

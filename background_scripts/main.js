@@ -23,6 +23,8 @@ import * as TabOperations from "./tab_operations.js";
 import * as migemo from "./migemo.js";
 import * as meanings from "./meanings.js";
 import * as readPages from "./read_pages.js";
+import * as tabText from "./tab_text.js";
+import { findDuplicates } from "./duplicate_tabs.js";
 import { getCommandLabels } from "./command_labels.js";
 
 // Allow Vimium's content scripts to access chrome.storage.session. Otherwise,
@@ -45,6 +47,7 @@ const completionSources = {
   domains: new completers.Domain(),
   tabs: new completers.Tab(),
   pages: new completers.ReadPages(),
+  tabText: new completers.TabText(),
   searchEngines: new completers.SearchEngine(),
 };
 
@@ -423,6 +426,27 @@ const BackgroundCommands = {
     await removeTabsRelative("both", request);
   },
 
+  // Looks only at the current window, so that nothing closes out of sight.
+  async closeDuplicateTabs({ tabId }, sender) {
+    await Settings.onLoaded();
+    if (!Settings.get("closeDuplicateTabs")) {
+      return;
+    }
+    await bgUtils.tabRecency.init();
+    const tabs = await chrome.tabs.query(visibleTabsQueryArgs);
+    const duplicates = findDuplicates(tabs, (id) => bgUtils.tabRecency.recencyScore(id));
+    await chrome.tabs.remove(duplicates.map((tab) => tab.id));
+    const count = duplicates.length;
+    chrome.tabs.sendMessage(tabId, {
+      handler: "showMessage",
+      message: count === 0
+        ? "No duplicate tabs"
+        : count === 1
+        ? "Closed 1 tab. X reopens it"
+        : `Closed ${count} tabs. ${count}X reopens them`,
+    }, { frameId: sender.frameId });
+  },
+
   async visitPreviousTab({ count, tab }) {
     await bgUtils.tabRecency.init();
     let tabIds = bgUtils.tabRecency.getTabsByRecency();
@@ -775,6 +799,19 @@ const sendRequestHandlers = {
       chatToFill = null;
       return chat.text;
     }
+  },
+  // Goes to a tab found by its text, and to where the text is on the page.
+  async goToTabText({ id, query }) {
+    const terms = query.trim().split(/\s+/).filter((term) => term !== "");
+    const [term] = await Promise.all([tabText.findTerm(id, terms), selectSpecificTab({ id })]);
+    if (term) {
+      await chrome.tabs.sendMessage(id, { handler: "findInPage", query: term }, { frameId: 0 });
+    }
+  },
+  // Closes a tab from the Vomnibar's list.
+  async closeTab({ id }) {
+    await chrome.tabs.remove(id);
+    tabText.forget(id);
   },
   countReadPages: () => readPages.count(),
   clearReadPages: () => readPages.clear(),

@@ -18,6 +18,8 @@ const japaneseLabels = {
   "LinkHints.copyAsMarkdown": "Markdownで写す",
   "LinkHints.copyAsMarkdownAndOpenChat": "写してAIのチャットへ渡す",
   "Vomnibar.activateReadPages": "読んだページを探す",
+  "Vomnibar.activateTabText": "全タブの本文を探す",
+  "closeDuplicateTabs": "重なったタブを閉じる",
   "Vomnibar.activateHeadings": "見出しの一覧",
   "Vomnibar.activateEditUrl": "URLを直して開く",
   "Vomnibar.activateEditUrlInNewTab": "URLを直して新しいタブで開く",

@@ -89,6 +89,45 @@ context("vomnibar page", () => {
     assert.equal(2, opened);
   });
 
+  should("close the selected tab, and stay open", async () => {
+    let ids = [1, 2, 3];
+    const messages = [];
+    stub(
+      chrome.runtime,
+      "sendMessage",
+      testHelper.withPromise((message) => {
+        messages.push(message);
+        if (message.handler == "closeTab") {
+          ids = ids.filter((id) => id !== message.id);
+        } else if (message.handler == "filterCompletions") {
+          return ids.map((tabId) => ({ description: "tab", tabId, html: "" }));
+        }
+      }),
+    );
+    await vomnibarPage.activate({ completer: "tabs", selectFirst: true });
+    const pressDelete = async () => {
+      await ui.onKeyEvent(newKeyEvent({ key: "Delete", shiftKey: true }));
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    };
+    await ui.onKeyEvent(newKeyEvent({ key: "ArrowDown" }));
+    await pressDelete();
+    assert.equal("1,3", ids.join());
+    assert.equal(1, ui.selection);
+    await pressDelete();
+    assert.equal("1", ids.join());
+    assert.equal(0, ui.selection);
+    await Settings.set("closeTabsInList", false);
+    await pressDelete();
+    assert.equal("1", ids.join());
+    await Settings.set("closeTabsInList", true);
+    // Enter goes to where the text is.
+    await vomnibarPage.activate({ completer: "tabText", selectFirst: true, query: "abc" });
+    stub(ui, "hide", (onHidden) => onHidden());
+    await ui.onKeyEvent(newKeyEvent({ type: "keypress", key: "Enter" }));
+    const { handler, id, query } = messages.at(-1);
+    assert.equal("goToTabText,1,abc", [handler, id, query].join());
+  });
+
   should("open a URL-like query when enter is pressed", async () => {
     ui.setQuery("www.example.com");
     let handler = null;
