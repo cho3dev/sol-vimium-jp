@@ -29,6 +29,7 @@ import { findDuplicates } from "./duplicate_tabs.js";
 import { getCommandLabels } from "./command_labels.js";
 import { listTabs } from "./tab_list.js";
 import * as numberedTabs from "./numbered_tabs.js";
+import * as copyHistory from "./copy_history.js";
 
 // Allow Vimium's content scripts to access chrome.storage.session. Otherwise,
 // chrome.storage.session will be null in content scripts.
@@ -830,6 +831,26 @@ const sendRequestHandlers = {
   getCommandLabels: ({ commands }) => getCommandLabels(commands),
 
   // The open tabs as Markdown, or only those of the current window.
+  // For JumpMode: the pattern for the text, and those for the text with one more letter.
+  async getJumpPatterns({ text }) {
+    await Settings.onLoaded();
+    if (!Settings.get("migemo")) {
+      return { current: null, next: {} };
+    }
+    await migemo.load();
+    const letters = Array.from("abcdefghijklmnopqrstuvwxyz");
+    return {
+      current: migemo.pattern(text),
+      next: Object.fromEntries(letters.map((letter) => [letter, migemo.pattern(text + letter)])),
+    };
+  },
+  async addCopiedText({ text }, sender) {
+    if (!sender.tab.incognito) {
+      await copyHistory.add(text, sender.tab.title);
+    }
+  },
+  getCopiedTexts: () => copyHistory.list(),
+  removeCopiedText: ({ id }) => copyHistory.remove(id),
   async getTabList({ window }, sender) {
     const tabs = await chrome.tabs.query(window ? { windowId: sender.tab.windowId } : {});
     return listTabs(tabs, sender.tab);

@@ -104,6 +104,31 @@ context("vomnibar page", () => {
     assert.equal("tabText", saved.lastList.completer);
   });
 
+  should("list what was copied, and forget one of the texts", async () => {
+    const sent = [];
+    stub(chrome.runtime, "sendMessage", (message) => {
+      sent.push(message);
+      return Promise.resolve();
+    });
+    const copies = ["cancel <b>", "refund", "cancel later"].map((text, i) => ({
+      id: 9 - i,
+      text,
+      title: "Terms & more",
+      time: Date.now() - i * 60 * 60 * 1000,
+    }));
+    await vomnibarPage.activate({ completer: "copies", selectFirst: true, copies });
+    assert.equal(3, ui.completions.length);
+    assert.isTrue(ui.completions[0].html.includes("cancel &lt;b&gt;"));
+    assert.isTrue(/Terms &amp; more · 1 hr\.? ago/.test(ui.completions[1].html));
+    ui.input.value = "cancel";
+    await ui.onInput();
+    assert.equal("9,7", ui.completions.map((c) => c.copyId).join());
+    await ui.onKeyEvent(newKeyEvent({ key: "Delete", shiftKey: true }));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.equal(9, sent.find((m) => m.handler === "removeCopiedText").id);
+    assert.equal("7", ui.completions.map((c) => c.copyId).join());
+  });
+
   should("list the sentences which match, count them, and go to the selected one", async () => {
     const sentences = ["One.", "Two.", "Three."].map((text) => ({ text, heading: "" }));
     await vomnibarPage.activate({ completer: "sentences", selectFirst: true, sentences });

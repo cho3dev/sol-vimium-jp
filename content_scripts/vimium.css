@@ -280,6 +280,81 @@ div.vimium-key-guide-label {
   line-height: 18px;
 }
 
+/* The labels which the user types to go to a match. See jump_mode.js. */
+
+div.vimium-jump-labels {
+  position: fixed;
+  display: block;
+  inset: 0;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  background: transparent;
+  pointer-events: none;
+}
+
+div.vimium-jump-label {
+  position: absolute;
+  display: block;
+  padding: 0 3px;
+  background-color: #d6336c;
+  border-radius: 3px;
+  color: #fff;
+  font: bold 13px/17px monospace;
+}
+
+::highlight(vimium-jump-match) {
+  background-color: #ffe066;
+  color: #000000;
+}
+
+/* The heading of the section which the user is reading. See current_section.js. */
+
+div.vimium-current-section {
+  position: fixed;
+  display: flex;
+  box-sizing: border-box;
+  max-width: min(720px, calc(100vw - 24px));
+  padding: 3px 10px;
+  background-color: rgba(241, 241, 241, 0.95);
+  border: 1px solid #ccc;
+  border-top: none;
+  border-radius: 0 0 4px 4px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+  z-index: 2147483646;
+}
+
+div.vimium-current-section-heading {
+  display: block;
+  flex: 0 1 auto;
+  overflow: hidden;
+  color: #222;
+  font-size: 13px;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The outer headings make room for the innermost one. */
+div.vimium-current-section-heading:not(:last-child) {
+  flex-shrink: 20;
+  min-width: 3em;
+  color: #777;
+}
+
+div.vimium-current-section-heading + div.vimium-current-section-heading::before {
+  content: "\203A";
+  margin: 0 6px;
+  color: #777;
+}
+
+@media print {
+  div.vimium-current-section {
+    display: none;
+  }
+}
+
 div.vimium-flash {
   /* Let clicks and elementFromPoint pass through to element under the flash. */
   pointer-events: none;
@@ -324,6 +399,20 @@ iframe.vimium-non-clickable {
 
   div.vimium-key-guide-label {
     color: #e3e3e3;
+  }
+
+  div.vimium-current-section {
+    background-color: rgba(41, 42, 45, 0.95);
+    border-color: #555;
+  }
+
+  div.vimium-current-section-heading {
+    color: #e3e3e3;
+  }
+
+  div.vimium-current-section-heading:not(:last-child),
+  div.vimium-current-section-heading + div.vimium-current-section-heading::before {
+    color: #9aa0a6;
   }
 
   /* DarkReader is a popular dark mode browser extension. It can apply an invert filter to the whole

@@ -93,7 +93,7 @@ function openPage(html, { settings = {}, respond, url = "https://example.com/" }
     .filter((f) => f !== "content_scripts/vimium_frontend.js");
   w.eval(files.map(read).join("\n;\n") + `
     ;globalThis.windowIsFocused = () => true; globalThis.frameId = 0;
-    Object.assign(globalThis, { FindMode, HUD, PageText, MigemoClient, Settings, FindModeHistory, FilterHints, NormalModeCommands, AlphabetHints, LinkHintsMode, LocalHints, LinkHints, Markdown, ReadPage, ChatText, HintCoordinator, OPEN_BY_TEXT, Headings, KeyGuide, KeyboardUtils, NormalMode, Vomnibar, Marks, FixedElements, CollectedText, MarkdownCopy, Sentences, COPY_BLOCK_AND_OPEN_CHAT });
+    Object.assign(globalThis, { FindMode, HUD, PageText, MigemoClient, Settings, FindModeHistory, FilterHints, NormalModeCommands, AlphabetHints, LinkHintsMode, LocalHints, LinkHints, Markdown, ReadPage, ChatText, HintCoordinator, OPEN_BY_TEXT, Headings, KeyGuide, KeyboardUtils, NormalMode, Vomnibar, Marks, FixedElements, CollectedText, MarkdownCopy, Sentences, JumpMode, CurrentSection, CopyHistory, VisualMode, Mode, COPY_BLOCK_AND_OPEN_CHAT });
     globalThis.isEnabledForUrl = true;
     Settings._settings = Object.assign({}, Settings.defaultOptions, ${JSON.stringify(settings)});
     FindModeHistory.rawQueryList = [];
@@ -1202,6 +1202,208 @@ test("一覧を開き直す: 見出しと文は、いまのページから集め
   w.Settings._settings.resumeList = false;
   await w.Vomnibar.resume(0);
   assert.equal(opened.length, 1);
+});
+
+const jumpPatterns = ({ text }) => ({
+  current: migemo.pattern(text),
+  next: Object.fromEntries([..."abcdefghijklmnopqrstuvwxyz"].map((c) => [c, migemo.pattern(text + c)])),
+});
+const pressIn = (w) => (key, more = {}) =>
+  w.handlerStack.bubbleEvent("keydown", { key, code: "", type: "keydown", target: w.document.body, preventDefault() {}, stopImmediatePropagation() {}, ...more });
+// jsdom has no Selection.modify. This moves by characters within one text node.
+const addModify = (w) => {
+  Object.getPrototypeOf(w.getSelection()).modify = function (alter, direction, unit) {
+    if (unit !== "character") return;
+    const offset = Math.min(Math.max(this.focusOffset + (direction === "forward" ? 1 : -1), 0), this.focusNode.length);
+    alter === "move" ? this.collapse(this.focusNode, offset) : this.extend(this.focusNode, offset);
+  };
+};
+
+test("打った文字へ飛んで選択を始め、sで打った文字の所まで広げる", async () => {
+  const { w, sent, highlights } = openPage("<p>まず解約の前に会社へ連絡し、解約後は返金を待つ。</p><p hidden>解約</p>", { respond: jumpPatterns });
+  addModify(w);
+  w.chrome.runtime.sendMessage = async (m) => { sent.push(m); return jumpPatterns(m); };
+  const press = pressIn(w);
+  const type = async (keys) => { for (const k of keys) press(k); await tick(60); };
+  const labels = () => [...w.document.querySelectorAll(".vimium-jump-label")].map((l) => l.textContent);
+  w.handlerStack.reset?.();
+  w.NormalModeCommands.enterVisualModeAtText();
+  await type("k");
+  assert.deepEqual(labels(), []);
+  await type("a");
+  // 解約 and 会社 at least. No label is a letter which goes on with one of them.
+  assert.ok(labels().length >= 3);
+  assert.ok(!labels().includes("i"), labels().join());
+  assert.equal(highlights.get("vimium-jump-match").size, labels().length);
+  const before = labels();
+  await type("iya");
+  assert.equal(labels().length, 2);
+  assert.ok(!labels().includes("k"));
+  await type(["Backspace"]);
+  await type("a");
+  assert.equal(labels().length, 2);
+  await type([labels()[1]]);
+  assert.deepEqual(labels(), []);
+  assert.ok(!highlights.has("vimium-jump-match"));
+  const text = w.document.querySelector("p").firstChild;
+  const s = w.getSelection();
+  assert.deepEqual([s.anchorNode === text, s.anchorOffset, s.toString()], [true, text.data.lastIndexOf("解約"), "解"]);
+  // In visual mode, forwards takes the match in, and so does backwards.
+  await type("s");
+  await type("henkin");
+  await type(["Enter"]);
+  assert.equal(s.toString(), "解約後は返金");
+  await type("s");
+  await type("renraku");
+  await type(["Enter"]);
+  assert.equal(s.toString(), "連絡し、");
+  // Escape leaves the selection alone, and only ends the jump.
+  await type("s");
+  await type("kai");
+  await type(["Escape"]);
+  assert.deepEqual(labels(), []);
+  assert.equal(s.toString(), "連絡し、");
+  assert.ok(w.Mode.singletons["visual-mode-group"]);
+  assert.ok(before.length);
+});
+
+test("打った文字へ飛ぶ: 一致が多い時も、続きの文字とラベルが混ざらない", async () => {
+  const { w, sent } = openPage("<p>" + Array.from({ length: 60 }, (_, i) => `the${"abcdefghij"[i % 10]} `).join("") + "</p>");
+  w.chrome.runtime.sendMessage = async (m) => { sent.push(m); return jumpPatterns(m); };
+  const mode = new w.JumpMode();
+  let jumped = null;
+  mode.init({ onJump: (range) => jumped = range });
+  const press = pressIn(w);
+  press("t"); press("h"); press("e");
+  await tick(60);
+  const labels = [...w.document.querySelectorAll(".vimium-jump-label")].map((l) => l.textContent);
+  assert.ok(labels.every((l) => !"abcdefghij".includes(l)));
+  assert.equal(new Set(labels).size, labels.length);
+  assert.ok(labels.length > 26 && labels.length < 60, String(labels.length));
+  // Labels follow the page when it scrolls.
+  w.handlerStack.bubbleEvent("scroll", { type: "scroll" });
+  await tick(160);
+  assert.ok(mode.modeIsActive);
+  assert.deepEqual([...w.document.querySelectorAll(".vimium-jump-label")].map((l) => l.textContent), labels);
+  // Typing on narrows it down.
+  press("c");
+  await tick(60);
+  assert.equal(w.document.querySelectorAll(".vimium-jump-label").length, 6);
+  press("Q", { shiftKey: true });
+  await tick(20);
+  assert.ok(mode.modeIsActive === false || jumped === null);
+  if (!jumped) press("Enter");
+  await tick(20);
+  assert.match(String(jumped), /^thec$/);
+  assert.ok(!mode.modeIsActive);
+});
+
+test("いまの章: 上に消えた見出しを、親の見出しと一緒に出す", async () => {
+  const { w, sent } = openPage(`<header><h2>サイト名</h2></header><nav><h2>目次</h2></nav><main><h1>利用規約</h1><h2>料金</h2><h3>返金</h3><h2>解約</h2>
+    <h2><a href="/other">関連記事</a></h2><h3><a href="#x">手続き</a></h3></main><footer><h2>会社</h2></footer>`);
+  const tops = { サイト名: 0, 目次: 5, 利用規約: 100, 料金: 1000, 返金: 2000, 解約: 3000, 関連記事: 3500, 手続き: 4000, 会社: 5000 };
+  let scroll = 0;
+  w.Element.prototype.getBoundingClientRect = function () {
+    const top = (tops[this.textContent] ?? 0) - scroll;
+    return { top, bottom: top + 30, left: 60, right: 460, width: 400, height: 30 };
+  };
+  const { CurrentSection: c } = w;
+  c.isHidden = false;
+  const at = (y) => {
+    scroll = y;
+    c.update();
+    return [...w.document.querySelectorAll(".vimium-current-section-heading")].map((h) => h.textContent);
+  };
+  assert.deepEqual(at(0), []);
+  // The heading itself can still be seen.
+  assert.deepEqual(at(110), ["サイト名"].slice(1));
+  assert.deepEqual(at(500), ["利用規約"]);
+  assert.deepEqual(at(1500), ["利用規約", "料金"]);
+  assert.deepEqual(at(2500), ["利用規約", "料金", "返金"]);
+  assert.deepEqual(at(3600), ["利用規約", "解約"]);
+  assert.deepEqual(at(4500), ["利用規約", "解約", "手続き"]);
+  assert.deepEqual(at(5500), ["利用規約", "解約", "手続き"]);
+  assert.equal(w.document.querySelector(".vimium-current-section").style.left, "60px");
+  await c.toggle();
+  assert.equal(w.document.querySelector(".vimium-current-section"), null);
+  assert.match(sent.at(-1).hud, /zc brings it back/);
+  await c.toggle();
+  assert.equal(at(2500).length, 3);
+  w.Settings._settings.currentSection = false;
+  assert.deepEqual(at(2500), []);
+  // The site's own bar covers the top.
+  w.Settings._settings.currentSection = true;
+  const bar = w.document.createElement("div");
+  bar.style.position = "fixed";
+  w.document.body.append(bar);
+  bar.getBoundingClientRect = () => ({ top: 0, bottom: 64, height: 64 });
+  w.document.elementFromPoint = (_x, y) => y < 64 ? bar : w.document.body;
+  // 返金 is behind the bar.
+  assert.deepEqual(at(1980), ["利用規約", "料金", "返金"]);
+  assert.equal(w.document.querySelector(".vimium-current-section").style.top, "64px");
+});
+
+test("いまの章: 見出しが少ないページと、一覧のページでは出ない", () => {
+  for (const html of ["<h1>題名</h1><h2>章</h2>", ...["https://a.example/", "/item"].map((u) => `<h1>検索</h1>${`<h3><a href="${u}">結果</a></h3><a href="${u}"><h3>結果</h3></a>`.repeat(4)}`)]) {
+    const { w } = openPage(html);
+    w.Element.prototype.getBoundingClientRect = () => ({ top: -100, bottom: -70, left: 0, width: 100, height: 30 });
+    w.CurrentSection.isHidden = false;
+    w.CurrentSection.update();
+    assert.equal(w.document.querySelector(".vimium-current-section"), null);
+  }
+});
+
+test("コピーの履歴: Ctrl+Cで写した文章を残し、パスワード欄などは残さない", async () => {
+  const html = '<p>解約は7日前まで</p><input id=a value="注文 A-1024"><input id=b type=password value=secret><input id=c autocomplete="cc-number" value=4242>';
+  const { w, sent } = openPage(html);
+  // The events here come from a script.
+  w.forTrusted = (f) => f;
+  w.eval("forTrusted = (f) => f;");
+  w.CopyHistory.init();
+  const copied = () => sent.filter((m) => m.handler === "addCopiedText").map((m) => m.text);
+  const copy = async (element, onPage) => {
+    const event = new w.Event("copy", { bubbles: true, cancelable: true });
+    const data = {};
+    event.clipboardData = { setData: (_t, s) => data.s = s, getData: () => data.s ?? "" };
+    if (onPage) w.document.addEventListener("copy", onPage, { once: true });
+    element.dispatchEvent(event);
+    await tick();
+  };
+  const p = w.document.querySelector("p");
+  w.getSelection().setBaseAndExtent(p.firstChild, 0, p.firstChild, 2);
+  await copy(p);
+  assert.deepEqual(copied(), ["解約"]);
+  const [a, b, c] = ["a", "b", "c"].map((id) => w.document.getElementById(id));
+  for (const input of [a, b, c]) { input.focus(); input.setSelectionRange(3, 9); await copy(input); }
+  assert.deepEqual(copied(), ["解約", "A-1024"]);
+  // A page puts its own text on the clipboard, or doesn't let the user copy.
+  await copy(p, (e) => { e.clipboardData.setData("text/plain", "from the page"); e.preventDefault(); });
+  await copy(p, (e) => e.preventDefault());
+  assert.deepEqual(copied(), ["解約", "A-1024", "from the page"]);
+  w.Settings._settings.copyHistoryFromPages = false;
+  await copy(p);
+  assert.equal(copied().length, 3);
+  // Vimium's own commands.
+  w.document.execCommand = () => {
+    const event = new w.Event("copy", { bubbles: true, cancelable: true });
+    event.clipboardData = { setData() {} };
+    w.document.dispatchEvent(event);
+    return true;
+  };
+  w.Settings._settings.copyHistoryFromPages = true;
+  assert.equal(await w.HUD.copyToClipboard("https://example.com/"), true);
+  await tick();
+  assert.deepEqual(copied().slice(3), ["https://example.com/"]);
+  w.CopyHistory.listed = [{ id: 4, text: "解約は 更新日の7日前までにお申し出" }];
+  await w.CopyHistory.copyAgain(4);
+  assert.equal(copied().at(-1), "解約は 更新日の7日前までにお申し出");
+  assert.match(sent.findLast((m) => m.hud).hud, /解約は 更新日の7日前ま\.\.\./);
+  w.chrome.extension.inIncognitoContext = true;
+  await w.HUD.copyToClipboard("x");
+  w.chrome.extension.inIncognitoContext = false;
+  w.Settings._settings.copyHistory = false;
+  await w.HUD.copyToClipboard("y");
+  assert.equal(copied().length, 5);
 });
 
 // Last, since so many regular expressions make the browser engine slower for the rest of the process.

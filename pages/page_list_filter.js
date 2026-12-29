@@ -1,8 +1,13 @@
-// Filters the page's headings and sentences for the Vomnibar, by romaji and by meaning.
+// Filters the page's headings and sentences, and what the user has copied, for the Vomnibar, by romaji and by meaning.
 
 // Only so many sentences are shown at once.
 export const maxSentences = 200;
-const maxSentenceLength = 160;
+const maxTextLength = 160;
+
+// Copied text can have entities in it, such as "&lt;", which should be shown as they are.
+function escapeText(text) {
+  return Utils.escapeHtml(text.replaceAll("&", "&amp;"));
+}
 
 // The regular expressions for one search term: for the text itself, and for its meaning.
 async function getRegexps(term, meaningsSetting) {
@@ -33,7 +38,7 @@ function toHtml(text, regexps, maxLength = Infinity) {
     for (end = start + 1; end < to && isMatch[end] === isMatch[start];) {
       end++;
     }
-    const part = Utils.escapeHtml(text.slice(start, end));
+    const part = escapeText(text.slice(start, end));
     html += isMatch[start] ? `<span class="match">${part}</span>` : part;
   }
   return to < text.length ? html + "…" : html;
@@ -92,10 +97,46 @@ export async function filterSentences(sentences, query) {
   return {
     completions: shown.map(({ text, heading, sentenceIndex }) => ({
       sentenceIndex,
-      html: `<div class="sentence">${toHtml(text, regexps, maxSentenceLength)}</div>` +
-        (heading ? `<div class="sentence-heading">${Utils.escapeHtml(heading)}</div>` : ""),
+      html: `<div class="sentence">${toHtml(text, regexps, maxTextLength)}</div>` +
+        (heading ? `<div class="sentence-heading">${escapeText(heading)}</div>` : ""),
     })),
     selection: shown.length > 0 ? Math.max(0, direct) : -1,
     count: matches.length,
   };
+}
+
+// How long ago something was, such as "5 min. ago".
+function formatAge(time) {
+  const format = new Intl.RelativeTimeFormat(I18n.get("language") || "en", {
+    numeric: "auto",
+    style: "short",
+  });
+  const minutes = Math.floor((Date.now() - time) / 60000);
+  if (minutes < 1) {
+    return format.format(0, "second");
+  } else if (minutes < 60) {
+    return format.format(-minutes, "minute");
+  } else if (minutes < 24 * 60) {
+    return format.format(-Math.floor(minutes / 60), "hour");
+  }
+  return format.format(-Math.floor(minutes / 60 / 24), "day");
+}
+
+// copies: see CopyHistory.collect(). Returns the texts which have every term, newest first.
+export async function filterCopies(copies, query) {
+  const terms = getTerms(query);
+  const regexps = await Promise.all(terms.map((term) => getRegexps(term, "meaningsInCopies")));
+  const completions = [];
+  for (const { id, text, title, time } of copies) {
+    const line = text.replace(/\s+/g, " ").trim();
+    if (regexps.every(({ all }) => line.search(all) >= 0)) {
+      const source = [title, formatAge(time)].filter((part) => part).join(" · ");
+      completions.push({
+        copyId: id,
+        html: `<div class="sentence">${toHtml(line, regexps, maxTextLength)}</div>` +
+          `<div class="sentence-heading">${escapeText(source)}</div>`,
+      });
+    }
+  }
+  return { completions, selection: completions.length > 0 ? 0 : -1 };
 }

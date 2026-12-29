@@ -418,6 +418,22 @@ class VisualMode extends KeyHandlerMode {
     }
   }
 
+  // Extends the selection to the range, with the range in it.
+  extendTo(range) {
+    const { anchorNode, anchorOffset } = this.selection;
+    if (this.name === "caret") {
+      this.selection.collapse(range.startContainer, range.startOffset);
+      this.movement.extendByOneCharacter(forward);
+      return;
+    }
+    if (range.comparePoint(anchorNode, anchorOffset) > 0) {
+      this.selection.extend(range.startContainer, range.startOffset);
+    } else {
+      this.selection.extend(range.endContainer, range.endOffset);
+    }
+    this.extendSelection?.();
+  }
+
   // Yank the selection; always exits; collapses the selection; set @yankedText and return it.
   yank(args) {
     if (args == null) {
@@ -485,6 +501,15 @@ VisualMode.prototype.movements = {
   },
   "P"() {
     return chrome.runtime.sendMessage({ handler: "openUrlInNewTab", url: this.yank() });
+  },
+  // Extends the selection to a place which the user picks by typing some letters of it.
+  "s"() {
+    if (Settings.get("jumpToSelect")) {
+      new JumpMode().init({
+        from: this.selection.getRangeAt(0).cloneRange(),
+        onJump: (range) => this.extendTo(range),
+      });
+    }
   },
   "v"() {
     return new VisualMode().init();

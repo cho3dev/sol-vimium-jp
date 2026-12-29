@@ -172,6 +172,13 @@ const list = [
   },
 
   {
+    name: "enterVisualModeAtText",
+    desc: "Start selecting at the text you type",
+    group: "misc",
+    noRepeat: true,
+  },
+
+  {
     name: "enterVisualLineMode",
     desc: "Enter visual line mode",
     group: "navigation",
@@ -413,6 +420,14 @@ const list = [
   {
     name: "Vomnibar.resume",
     desc: "Open the last list again, with what you had typed",
+    group: "vomnibar",
+    topFrame: true,
+    noRepeat: true,
+  },
+
+  {
+    name: "Vomnibar.activateCopies",
+    desc: "List what you've copied, to copy it again",
     group: "vomnibar",
     topFrame: true,
     noRepeat: true,
@@ -766,6 +781,14 @@ const list = [
     name: "repeatLastCommand",
     desc: "Repeat the last command, other than scrolling",
     group: "misc",
+  },
+
+  {
+    name: "toggleCurrentSection",
+    desc: "Show or hide the current section's heading at the top",
+    group: "misc",
+    topFrame: true,
+    noRepeat: true,
   },
 
   {

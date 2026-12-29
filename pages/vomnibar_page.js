@@ -13,7 +13,12 @@ import "../lib/keyboard_utils.js";
 import "../lib/dom_utils.js";
 import "../lib/handler_stack.js";
 import * as UIComponentMessenger from "./ui_component_messenger.js";
-import { filterHeadings, filterSentences, maxSentences } from "./page_list_filter.js";
+import {
+  filterCopies,
+  filterHeadings,
+  filterSentences,
+  maxSentences,
+} from "./page_list_filter.js";
 import * as userSearchEngines from "../background_scripts/user_search_engines.js";
 
 // An instance of VomnibarUI. Exported for use by tests.
@@ -44,7 +49,7 @@ export async function activate(options) {
     ui = new VomnibarUI();
   }
   ui.setCompleterName(options.completer);
-  ui.setPageItems(options.headings ?? options.sentences);
+  ui.setPageItems(options.headings ?? options.sentences ?? options.copies);
   ui.refreshCompletions();
   ui.setInitialSelectionValue(options.selectFirst ? 0 : -1);
   ui.setForceNewTab(options.newTab);
@@ -100,14 +105,14 @@ class VomnibarUI {
     this.reset();
   }
 
-  // The page's headings or sentences, which this lists itself rather than asking the background
-  // page.
+  // The page's headings or sentences, or what the user has copied. This lists them itself rather than
+  // asking the background page.
   setPageItems(items) {
     this.pageItems = items;
   }
 
   isPageList() {
-    return ["headings", "sentences"].includes(this.completerName);
+    return ["headings", "sentences", "copies"].includes(this.completerName);
   }
 
   setPrefixCount(prefixCount) {
@@ -165,8 +170,8 @@ class VomnibarUI {
     if (!completion) {
       return null;
     }
-    const { headingIndex, sentenceIndex, tabId, url } = completion;
-    return { headingIndex, sentenceIndex, tabId, url };
+    const { headingIndex, sentenceIndex, copyId, tabId, url } = completion;
+    return { headingIndex, sentenceIndex, copyId, tabId, url };
   }
 
   select(key) {
@@ -272,7 +277,7 @@ class VomnibarUI {
     // The Delete key of a Mac arrives as Backspace.
     const isMacDelete = action === "delete" && event.shiftKey && event.key === "Backspace" &&
       KeyboardUtils.platform === "Mac";
-    if (isMacDelete && this.canCloseSelectedTab()) {
+    if (isMacDelete && this.canRemoveSelected()) {
       action = "remove";
     }
     if (!action) {
@@ -334,35 +339,40 @@ class VomnibarUI {
       } else {
         return; // Do not suppress event.
       }
-    } else if (action === "remove" && this.canCloseSelectedTab()) {
-      this.closeSelectedTab();
+    } else if (action === "remove" && this.canRemoveSelected()) {
+      this.removeSelected();
     }
 
     event.stopImmediatePropagation();
     event.preventDefault();
   }
 
-  canCloseSelectedTab() {
-    return Settings.get("closeTabsInList") && this.completions[this.selection]?.tabId != null;
+  canRemoveSelected() {
+    const { tabId, copyId } = this.completions[this.selection] ?? {};
+    return copyId != null || (Settings.get("closeTabsInList") && tabId != null);
   }
 
-  // Closes the selected tab, and keeps the list open so that the user can go on to the next one.
-  async closeSelectedTab() {
-    if (this.isClosingTab) {
+  // Closes the selected tab, or forgets the selected text. The list stays open so that the user can go
+  // on to the next one.
+  async removeSelected() {
+    if (this.isRemoving) {
       return;
     }
-    this.isClosingTab = true;
+    this.isRemoving = true;
     const { selection } = this;
     try {
-      await chrome.runtime.sendMessage({
-        handler: "closeTab",
-        id: this.completions[selection].tabId,
-      });
+      const { tabId, copyId } = this.completions[selection];
+      if (copyId != null) {
+        await chrome.runtime.sendMessage({ handler: "removeCopiedText", id: copyId });
+        this.pageItems = this.pageItems.filter(({ id }) => id !== copyId);
+      } else {
+        await chrome.runtime.sendMessage({ handler: "closeTab", id: tabId });
+      }
       await this.updateCompletions();
       this.selection = Math.min(selection, this.completions.length - 1);
       this.updateSelection();
     } finally {
-      this.isClosingTab = false;
+      this.isRemoving = false;
     }
   }
 
@@ -467,7 +477,8 @@ class VomnibarUI {
   async updatePageList() {
     const requestId = Utils.createUniqueId();
     this.lastRequestId = requestId;
-    const filter = this.completerName === "sentences" ? filterSentences : filterHeadings;
+    const filters = { headings: filterHeadings, sentences: filterSentences, copies: filterCopies };
+    const filter = filters[this.completerName];
     const { completions, selection, count } = await filter(this.pageItems, this.input.value);
     if (this.lastRequestId != requestId) {
       return;
@@ -598,6 +609,8 @@ class VomnibarUI {
         index: completion.sentenceIndex,
         query,
       });
+    } else if (completion.copyId != null) {
+      UIComponentMessenger.postMessage({ name: "copyAgain", id: completion.copyId });
     } else if (this.completerName === "tabText") {
       chrome.runtime.sendMessage({ handler: "goToTabText", id: completion.tabId, query });
     } else if (completion.description == "tab") {

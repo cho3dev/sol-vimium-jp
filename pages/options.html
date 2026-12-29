@@ -187,6 +187,30 @@ b: http://b.com/?q=%s description
         <div class="example" data-i18n="options_numberedTabs_help"><tt>'d</tt> takes a number away. A tab which was closed opens again.</div>
 
         <label class="boolean-label">
+          <input name="jumpToSelect" type="checkbox" />
+          <span data-i18n="options_jumpToSelect">Start selecting at the text you type, with <tt>gv</tt></span>
+        </label>
+        <div class="example" data-i18n="options_jumpToSelect_help">In visual mode, <tt>s</tt> extends the selection to the text you type.</div>
+
+        <label class="boolean-label">
+          <input name="copyHistory" type="checkbox" />
+          <span data-i18n="options_copyHistory">List what you've copied with <tt>gy</tt></span>
+        </label>
+        <div class="example" data-i18n="options_copyHistory_help">It's kept in memory only, until Chrome closes. Nothing from incognito windows is kept.</div>
+
+        <label class="boolean-label">
+          <input name="copyHistoryFromPages" type="checkbox" />
+          <span data-i18n="options_copyHistoryFromPages">Also keep what you copy with Ctrl+C</span>
+        </label>
+        <div class="example" data-i18n="options_copyHistoryFromPages_help">Password fields are left out.</div>
+
+        <label class="boolean-label">
+          <input name="currentSection" type="checkbox" />
+          <span data-i18n="options_currentSection">Show the heading of the section you're reading at the top</span>
+        </label>
+        <div class="example" data-i18n="options_currentSection_help"><tt>zc</tt> hides it and brings it back.</div>
+
+        <label class="boolean-label">
           <input name="closeDuplicateTabs" type="checkbox" />
           <span data-i18n="options_closeDuplicateTabs">Close tabs which show the same page with <tt>gd</tt></span>
         </label>
@@ -261,6 +285,10 @@ b: http://b.com/?q=%s description
         <label class="boolean-label">
           <input name="meaningsInSentences" type="checkbox" />
           <span data-i18n="options_meanings_sentences">Sentences (<tt>gl</tt>)</span>
+        </label>
+        <label class="boolean-label">
+          <input name="meaningsInCopies" type="checkbox" />
+          <span data-i18n="options_meanings_copies">What you've copied (<tt>gy</tt>)</span>
         </label>
         <label class="boolean-label">
           <input name="meaningsInTabText" type="checkbox" />

@@ -77,6 +77,7 @@ context("wiring", () => {
     // The Vomnibar filters what's on the page by itself.
     names.delete("headings");
     names.delete("sentences");
+    names.delete("copies");
     assert.isTrue(names.size >= 6);
     for (const completerName of names) {
       await send({ handler: "refreshCompletions", completerName });
@@ -205,6 +206,32 @@ context("wiring", () => {
     tabs.push({ id: 9, url: "https://s/", title: "Secret", incognito: true });
     await run("numberTab", 9);
     assert.equal("Incognito tabs can't have numbers", lastMessage());
+  });
+
+  should("keep what the user copies, newest first, and only outside of incognito windows", async () => {
+    const add = (text, tab = tabs[0]) => send({ handler: "addCopiedText", text }, { tab });
+    const texts = async () =>
+      (await send({ handler: "getCopiedTexts" })).map((copy) => `${copy.title}:${copy.text}`).join();
+    // These arrive at the same time, and none gets lost.
+    await Promise.all([add("a"), add("b", tabs[1]), add("c")]);
+    assert.equal("One:c,Two:b,One:a", await texts());
+    // Copying the same text again only moves it.
+    await add("a", tabs[1]);
+    await add("secret", { ...tabs[0], incognito: true });
+    await add("x".repeat(200001));
+    assert.equal("Two:a,One:c,Two:b", await texts());
+    const ids = (await send({ handler: "getCopiedTexts" })).map((copy) => copy.id);
+    assert.equal(3, new Set(ids).size);
+    await send({ handler: "removeCopiedText", id: ids[1] });
+    assert.equal("Two:a,Two:b", await texts());
+    for (let i = 0; i < 60; i++) {
+      await add(`text ${i}`);
+    }
+    assert.equal(50, (await send({ handler: "getCopiedTexts" })).length);
+    for (let i = 0; i < 6; i++) {
+      await add(String(i).repeat(190000));
+    }
+    assert.equal(5, (await send({ handler: "getCopiedTexts" })).length);
   });
 
   should("list the open tabs as Markdown", async () => {

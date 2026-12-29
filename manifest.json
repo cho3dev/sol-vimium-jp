@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Neovimium",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "__MSG_extensionDescription__",
   "default_locale": "en",
   "icons": {
@@ -64,6 +64,9 @@
         "content_scripts/mode_find.js",
         "content_scripts/mode_key_handler.js",
         "content_scripts/mode_visual.js",
+        "content_scripts/jump_mode.js",
+        "content_scripts/copy_history.js",
+        "content_scripts/current_section.js",
         "content_scripts/hud.js",
         "content_scripts/fixed_elements.js",
         "content_scripts/key_guide.js",

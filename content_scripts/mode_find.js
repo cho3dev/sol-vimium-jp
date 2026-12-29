@@ -595,9 +595,9 @@ function countMatchesBefore(matches, range) {
 // block boundary. This is how Chrome and Firefox's own find works.
 //
 // Matches which overlap one of `excluded`, another global RegExp, are left out.
-function findMatches(pattern, excluded) {
+function findMatches(pattern, excluded, runs = textRunCache.get()) {
   const matches = [];
-  for (const run of textRunCache.get()) {
+  for (const run of runs) {
     const taken = excluded ? [...run.text.matchAll(excluded)].filter((m) => m[0]) : [];
     for (const match of run.text.matchAll(pattern)) {
       if (!match[0]) {

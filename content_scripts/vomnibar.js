@@ -56,6 +56,8 @@ const Vomnibar = {
       this.activateHeadings(sourceFrameId, null, lastList);
     } else if (lastList.completer === "sentences") {
       this.activateSentences(sourceFrameId, null, lastList);
+    } else if (lastList.completer === "copies") {
+      await this.activateCopies(sourceFrameId, null, lastList);
     } else {
       this.open(sourceFrameId, lastList);
     }
@@ -85,6 +87,19 @@ const Vomnibar = {
       return;
     }
     this.open(sourceFrameId, { completer: "sentences", selectFirst: true, sentences, ...lastList });
+  },
+
+  // Lists what the user has copied, to copy one of the texts again.
+  async activateCopies(sourceFrameId, _registryEntry, lastList) {
+    if (!Settings.get("copyHistory")) {
+      return;
+    }
+    const copies = await CopyHistory.collect();
+    if (copies.length === 0) {
+      HUD.show(I18n.get("vomnibar_noCopies"), 2000);
+      return;
+    }
+    this.open(sourceFrameId, { completer: "copies", selectFirst: true, copies, ...lastList });
   },
 
   activateBookmarks(sourceFrameId, registryEntry) {
@@ -137,6 +152,8 @@ const Vomnibar = {
           Headings.goTo(data.index);
         } else if (data.name === "goToSentence") {
           Sentences.goTo(data.index, data.query);
+        } else if (data.name === "copyAgain") {
+          CopyHistory.copyAgain(data.id);
         }
       });
     }

@@ -225,16 +225,21 @@ const HUD = {
   // Returns whether the text got into the clipboard.
   async copyToClipboard(text) {
     if (this.copyFromPage(text)) {
+      CopyHistory.add(text);
       return true;
     }
     await DomUtils.documentComplete();
     await this.init();
-    return await new Promise((resolve) => {
+    const copied = await new Promise((resolve) => {
       this.onClipboardResult = resolve;
       // Don't leave the caller waiting if the HUD's frame can't answer.
       setTimeout(() => resolve(false), 1500);
       this.hudUI.postMessage({ name: "copyToClipboard", data: text });
     });
+    if (copied) {
+      CopyHistory.add(text);
+    }
+    return copied;
   },
 
   // Copies without the HUD's frame. That frame can only write to the clipboard while it's visible
@@ -248,11 +253,13 @@ const HUD = {
       copied = true;
     };
     globalThis.addEventListener("copy", onCopy, true);
+    this.isCopying = true;
     try {
       return Boolean(document.execCommand?.("copy")) && copied;
     } catch {
       return false;
     } finally {
+      this.isCopying = false;
       globalThis.removeEventListener("copy", onCopy, true);
     }
   },

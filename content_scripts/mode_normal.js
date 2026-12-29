@@ -310,6 +310,20 @@ const NormalModeCommands = {
     return mode;
   },
 
+  // Starts selecting at a place which the user picks by typing some letters of it.
+  enterVisualModeAtText() {
+    new JumpMode().init({
+      onJump: (range) => {
+        globalThis.getSelection().collapse(range.startContainer, range.startOffset);
+        new VisualMode().init();
+      },
+    });
+  },
+
+  toggleCurrentSection() {
+    return CurrentSection.toggle();
+  },
+
   enterVisualLineMode() {
     const mode = new VisualLineMode();
     mode.init({ userLaunchedMode: true });
@@ -489,6 +503,7 @@ const NormalModeCommands = {
   "Vomnibar.activateHeadings": Vomnibar.activateHeadings.bind(Vomnibar),
   "Vomnibar.activateSentences": Vomnibar.activateSentences.bind(Vomnibar),
   "Vomnibar.resume": Vomnibar.resume.bind(Vomnibar),
+  "Vomnibar.activateCopies": Vomnibar.activateCopies.bind(Vomnibar),
   "Vomnibar.activateCommandSelection": Vomnibar.activateCommandSelection.bind(Vomnibar),
   "Vomnibar.activateEditUrl": Vomnibar.activateEditUrl.bind(Vomnibar),
   "Vomnibar.activateEditUrlInNewTab": Vomnibar.activateEditUrlInNewTab.bind(Vomnibar),

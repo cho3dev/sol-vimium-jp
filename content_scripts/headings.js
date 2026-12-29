@@ -3,19 +3,30 @@ const Headings = {
   // The elements of the headings listed last.
   elements: [],
 
-  // Returns [{ text, level, isCurrent }], in the order of the page. The current heading is the one
-  // whose section is at the top of the window.
+  // Returns [{ element, text, level }], in the order of the page.
+  find() {
+    return Array.from(document.querySelectorAll("h1,h2,h3,h4,h5,h6,[role=heading]"))
+      .map((element) => ({
+        element,
+        text: this.getText(element),
+        level: this.getLevel(element),
+      }))
+      .filter(({ element, text }) => text !== "" && this.isVisible(element));
+  },
+
+  getText(element) {
+    return element.textContent.replace(/\s+/g, " ").trim().slice(0, 200);
+  },
+
+  // Returns [{ text, level, isCurrent }]. The current heading is the one whose section is at the top
+  // of the window.
   collect() {
     const headings = [];
     this.elements = [];
     let currentTop = -Infinity;
     let current = null;
-    for (const element of document.querySelectorAll("h1,h2,h3,h4,h5,h6,[role=heading]")) {
-      const text = element.textContent.replace(/\s+/g, " ").trim().slice(0, 200);
-      if (text === "" || !this.isVisible(element)) {
-        continue;
-      }
-      const heading = { text, level: this.getLevel(element), isCurrent: false };
+    for (const { element, text, level } of this.find()) {
+      const heading = { text, level, isCurrent: false };
       const { top } = element.getBoundingClientRect();
       // Leave some room, since goTo() may put a heading below a bar at the top of the page.
       if (top <= globalThis.innerHeight / 4 && top >= currentTop) {
@@ -64,21 +75,29 @@ const Headings = {
   moveBelowBar(element) {
     const rect = element.getBoundingClientRect();
     const x = rect.left + Math.min(rect.width / 2, 40);
-    let covering = document.elementFromPoint?.(x, rect.top + rect.height / 2);
-    if (!covering || element.contains(covering)) {
-      return;
+    const bar = this.findBar(
+      document.elementFromPoint?.(x, rect.top + rect.height / 2),
+      element,
+    );
+    if (bar) {
+      const { bottom } = bar.getBoundingClientRect();
+      this.getScroller(element).scrollBy({ top: rect.top - bottom - 8, behavior: "instant" });
     }
-    while (covering && !covering.contains(element)) {
+  },
+
+  // Returns the bar which `covering` is a part of, or null. `element` is a part of the page's text.
+  findBar(covering, element) {
+    if (element.contains(covering)) {
+      return null;
+    }
+    for (; covering && !covering.contains(element); covering = covering.parentElement) {
       if (["fixed", "sticky"].includes(getComputedStyle(covering).position)) {
-        const { bottom, height } = covering.getBoundingClientRect();
         // Something as tall as this is a dialog rather than a bar.
-        if (height < globalThis.innerHeight / 2) {
-          this.getScroller(element).scrollBy({ top: rect.top - bottom - 8, behavior: "instant" });
-        }
-        return;
+        const isBar = covering.getBoundingClientRect().height < globalThis.innerHeight / 2;
+        return isBar ? covering : null;
       }
-      covering = covering.parentElement;
     }
+    return null;
   },
 
   getScroller(element) {

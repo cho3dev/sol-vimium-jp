@@ -438,6 +438,7 @@ const defaultKeyMappings = {
   "i": "enterInsertMode",
   "v": "enterVisualMode",
   "V": "enterVisualLineMode",
+  "gv": "enterVisualModeAtText",
 
   // Link hints
   "f": "LinkHints.activateMode",
@@ -465,6 +466,7 @@ const defaultKeyMappings = {
   "go": "Vomnibar.activateHeadings",
   "gl": "Vomnibar.activateSentences",
   "g.": "Vomnibar.resume",
+  "gy": "Vomnibar.activateCopies",
   "b": "Vomnibar.activateBookmarks",
   "B": "Vomnibar.activateBookmarksInNewTab",
   ":": "Vomnibar.activateCommandSelection",
@@ -519,6 +521,7 @@ const defaultKeyMappings = {
   "zo": "zoomOut",
   "z0": "zoomReset",
   "zx": "toggleFixedElements",
+  "zc": "toggleCurrentSection",
 
   // Marks
   "m": "Marks.activateCreateMode",

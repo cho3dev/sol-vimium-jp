@@ -4,12 +4,17 @@ import * as commands from "../background_scripts/commands.js";
 import * as userSearchEngines from "../background_scripts/user_search_engines.js";
 
 const options = {
+  copyHistory: "boolean",
+  copyHistoryFromPages: "boolean",
+  currentSection: "boolean",
   filterLinkHints: "boolean",
   grabBackFocus: "boolean",
   hideHud: "boolean",
   hideUpdateNotifications: "boolean",
   ignoreKeyboardLayout: "boolean",
+  jumpToSelect: "boolean",
   keyMappings: "string",
+  meaningsInCopies: "boolean",
   migemo: "boolean",
   closeDuplicateTabs: "boolean",
   closeTabsInList: "boolean",

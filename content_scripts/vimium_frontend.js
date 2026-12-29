@@ -165,6 +165,8 @@ function installModes() {
   // Initialize components upon which normal mode depends.
   Scroller.init();
   FindModeHistory.init();
+  CopyHistory.init();
+  CurrentSection.init();
   new InsertMode({ permanent: true });
   if (isEnabledForUrl) {
     new GrabBackFocus();
