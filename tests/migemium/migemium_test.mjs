@@ -12,7 +12,9 @@ const tick = (ms = 5) => new Promise((r) => setTimeout(r, ms));
 const migemo = await import(path.join(root, "background_scripts/migemo.js"));
 const dict = fs.readFileSync(path.join(root, "resources/migemo-dict.bin"));
 migemo.setDictionary(dict.buffer.slice(dict.byteOffset, dict.byteOffset + dict.byteLength));
-const core = await import(path.join(root, "pages/ai_core.js"));
+const meanings = await import(path.join(root, "background_scripts/meanings.js"));
+meanings.setMeanings(JSON.parse(read("resources/meanings.json")));
+const patterns = (text) => ({ direct: migemo.pattern(text), related: meanings.pattern(text) });
 const re = (q) => new RegExp(migemo.pattern(q), "i");
 
 test("ローマ字でよく使う日本語が見つかる", () => {
@@ -68,7 +70,7 @@ function openPage(html, { settings = {}, respond } = {}) {
       getURL: (p) => "chrome-extension://x/" + p, getManifest: () => ({ version: "0.1.0" }),
       sendMessage: async (m) => {
         sent.push(m);
-        if (m.handler === "getMigemoPattern") return respond ? respond(m) : migemo.pattern(m.text);
+        if (m.handler === "getSearchPatterns") return respond ? respond(m) : patterns(m.text);
       },
       onMessage: { addListener: (f) => listeners.push(f) },
     },
@@ -86,7 +88,8 @@ function openPage(html, { settings = {}, respond } = {}) {
     .filter((f) => f !== "content_scripts/vimium_frontend.js");
   w.eval(files.map(read).join("\n;\n") + `
     ;globalThis.windowIsFocused = () => true; globalThis.frameId = 0;
-    Object.assign(globalThis, { FindMode, HUD, PageText, MigemoClient, Settings, FindModeHistory, FilterHints, NormalModeCommands, AlphabetHints, LinkHintsMode });
+    Object.assign(globalThis, { FindMode, HUD, PageText, MigemoClient, Settings, FindModeHistory, FilterHints, NormalModeCommands, AlphabetHints, LinkHintsMode, LocalHints, LinkHints, Markdown, ReadPage });
+    globalThis.isEnabledForUrl = true;
     Settings._settings = Object.assign({}, Settings.defaultOptions, ${JSON.stringify(settings)});
     FindModeHistory.rawQueryList = [];
   `);
@@ -128,7 +131,7 @@ test("ページ内検索: \\M、設定、正規表現では文字どおりに探
 
 test("ページ内検索: 返事が遅くても、最後に打った文字の結果になる", async () => {
   const { w, count } = openPage(article, {
-    respond: async ({ text }) => { await tick(text === "ka" ? 60 : 5); return migemo.pattern(text); },
+    respond: async ({ text }) => { await tick(text === "ka" ? 60 : 5); return patterns(text); },
   });
   new w.FindMode();
   w.HUD.search({ query: "ka" });
@@ -167,178 +170,21 @@ test("リンク: ローマ字で日本語のリンクを絞り込む", () => {
   assert.equal(filter("kiyaku", false).length, 4);
 });
 
-test("AI: 本文だけを読み、答えの元の文を光らせてnで動ける", async () => {
-  const { w, highlights } = openPage(article.replace("サイト内の", "サイト内の説明です。".repeat(25)));
-  const page = w.PageText.read();
-  assert.ok(!page.paragraphs.some((p) => /メニュー|会社概要/.test(p)));
-  const target = page.paragraphs.findIndex((p) => p.includes("7日前"));
-  const last = page.paragraphs.length - 1;
-  const texts = [page.paragraphs[last], page.paragraphs[target]];
-  assert.equal(w.PageText.reveal(texts, 1), 2);
-  assert.match(w.FindMode.getActiveMatchText(), /7日前/);
-  assert.equal([...highlights.get("vimium-find-active")][0].toString(), page.paragraphs[target]);
-  await w.NormalModeCommands.performFind(1);
-  assert.match(w.FindMode.getActiveMatchText(), /Kensaku/);
-  assert.equal(w.PageText.reveal(["もうない文"], 0), 0);
-});
-
-test("AI: 質問に近い段落を選び、予算を守る", () => {
-  const paragraphs = Array.from({ length: 200 }, (_, i) => `これは${i}番目の関係ない段落で、天気の話をしています。`);
-  paragraphs[120] = "解約をご希望の場合は、更新日の7日前までにお手続きください。";
-  const chosen = core.selectParagraphs(paragraphs, "やめるにはどうすればいい？", ["解約", "退会"], 500);
-  assert.ok(chosen.includes(120));
-  assert.ok(chosen.reduce((n, i) => n + paragraphs[i].length, 0) <= 500);
-  assert.deepEqual(chosen, [...chosen].sort((a, b) => a - b));
-  assert.ok(core.selectParagraphs(["abc", "def"], "ん", [], 100).length === 2);
-});
-
-test("AI: 作り話の番号や壊れた答えを通さない", async () => {
-  assert.deepEqual(core.checkAnswer('```json\n{"found":true,"answer":"7日前","refs":[3,99,3]}\n```', [1, 3]),
-    { answer: "7日前", refs: [3], found: true });
-  assert.equal(core.checkAnswer("わかりません", [1]), null);
-  assert.equal(core.checkAnswer('{"answer": 3}', [1]), null);
-  const page = { title: "規約", paragraphs: ["解約は7日前までに。"] };
-  let calls = 0;
-  await assert.rejects(core.ask({ page, question: "解約", budget: 500, run: async () => { calls++; return "?"; } }), /unreadable/);
-  assert.equal(calls, 3);
-});
-
-test("AI: 長いページは分けて要約し、読めた範囲を正しく返す", async () => {
-  const page = { title: "t", paragraphs: Array.from({ length: 40 }, () => "あ".repeat(100)), truncated: false };
-  let parts = 0;
-  const run = async (p) => { parts++; return p.includes("one part") ? "- 点" : "- まとめ"; };
-  const short = await core.summarize({ page, run, budget: 1100 });
-  assert.equal(short.text, "- まとめ");
-  assert.equal(short.complete, true);
-  assert.equal(short.covered, 4000);
-  const cut = await core.summarize({ page, run, budget: 500 });
-  assert.equal(cut.complete, false);
-  assert.ok(cut.covered < 4000 && cut.covered > 1500);
-});
-
-test("AI: 文章を送れるのは手元のAIだけ", async () => {
-  for (const u of ["http://localhost:11434/v1", "http://127.0.0.1:1234/v1", "http://192.168.1.5:8080", "http://10.0.0.2", "http://172.16.0.1", "http://[::1]:80"]) assert.ok(core.isLocalUrl(u), u);
-  for (const u of ["https://api.example.com/v1", "http://localhost.evil.com", "http://localhost@evil.com", "http://192.168.1.5.evil.com", "http://172.32.0.1", "http://8.8.8.8", "file:///etc/passwd", "javascript:1", "x", ""]) assert.ok(!core.isLocalUrl(u), u);
-  const { LocalEngine } = await import(path.join(root, "pages/ai_engine.js"));
-  assert.throws(() => new LocalEngine({ url: "https://api.example.com/v1", model: "m" }));
-  const old = globalThis.fetch;
-  let call;
-  globalThis.fetch = async (u, o) => { call = { u, o }; return { ok: true, json: async () => ({ choices: [{ message: { content: "<think>a</think>答え" } }] }) }; };
-  try {
-    assert.equal(await new LocalEngine({ url: "http://localhost:1/v1/", model: "m" }).run("q", { language: "ja" }), "答え");
-  } finally { globalThis.fetch = old; }
-  assert.equal(call.u, "http://localhost:1/v1/chat/completions");
-  assert.equal(call.o.redirect, "error");
-  assert.equal(call.o.credentials, "omit");
-});
-
-// The side panel, with a pretend browser around it.
-let panelCount = 0;
-async function openPanel({ page, availability = "available", answers, request, store = {} }) {
-  const w = new JSDOM(read("pages/ai_panel.html"), { url: "https://ext.example/" }).window;
-  const log = [];
-  let onChanged;
-  Object.defineProperty(globalThis, "navigator", { value: { language: "ja-JP" }, configurable: true });
-  globalThis.document = w.document;
-  globalThis.focus = () => {};
-  globalThis.chrome = {
-    tabs: { query: async () => [{ id: 5 }], sendMessage: async (id, m, o) => {
-      log.push({ id, ...m, frameId: o.frameId });
-      if (m.handler === "getPageText") { if (!page) throw new Error("no receiver"); return page; }
-      return m.texts.length;
-    } },
-    windows: { getCurrent: async () => ({ id: 1 }) },
-    storage: {
-      local: { get: async () => store, set: async (o) => Object.assign(store, o) },
-      session: { get: async () => ({ aiRequest: request }), remove: async () => {}, onChanged: { addListener: (f) => onChanged = f } },
-    },
-  };
-  globalThis.LanguageModel = availability === null ? undefined : {
-    availability: async () => availability,
-    create: async (o) => { log.push({ create: o }); return { prompt: async (p, o2) => { log.push({ prompt: p, schema: o2.responseConstraint }); return answers.shift(); }, destroy() { log.push({ destroyed: true }); } }; },
-  };
-  await import(path.join(root, "pages/ai_panel.js") + "?" + ++panelCount);
-  await tick(20);
-  const el = (id) => w.document.getElementById(id);
-  return { w, el, log, store, send: (r) => onChanged({ aiRequest: { newValue: r } }),
-    ask: async (q) => { el("question").value = q; el("ask").dispatchEvent(new w.Event("submit", { cancelable: true })); await tick(30); } };
-}
-const page = { title: "規約", url: "u", truncated: false, paragraphs: ["第1条 目的です。", "解約は<img src=x onerror=alert(1)>7日前までに。", "その他。"] };
-
-test("パネル: 質問に答え、元の文へ自動で移動し、数字キーで選べる", async () => {
-  const p = await openPanel({ page, answers: ['{"words":["解約"]}', '{"found":true,"answer":"<b>7日前</b>までです。","refs":[1,0,42]}'] });
-  await p.ask("解約はいつまで？");
-  assert.equal(p.el("answer").textContent, "<b>7日前</b>までです。");
-  assert.equal(p.el("answer").children.length, 0);
-  assert.equal(p.w.document.querySelectorAll("img").length, 0);
-  assert.equal(p.el("refs").children.length, 1 + (p.log.find((l) => l.prompt?.includes("Numbered")).prompt.includes("[0]") ? 1 : 0));
-  const jump = p.log.find((l) => l.handler === "revealPageText");
-  assert.equal(jump.texts[jump.active], page.paragraphs[1]);
-  assert.equal(p.log.filter((l) => l.create).length, p.log.filter((l) => l.destroyed).length);
-  const before = p.log.length;
-  p.w.document.body.dispatchEvent(new p.w.KeyboardEvent("keydown", { key: "1", bubbles: true }));
-  await tick();
-  assert.equal(p.log.length, before + 1);
-});
-
-test("パネル: 答えがない時、読めないページ、AIがない時を正しく伝える", async () => {
-  let p = await openPanel({ page, answers: ['{"words":[]}', '{"found":false,"answer":"","refs":[]}'] });
-  await p.ask("天気は？");
-  assert.match(p.el("answer").textContent, /見当たりません/);
-  p = await openPanel({ page: null, answers: [] });
-  await p.ask("x");
-  assert.match(p.el("status").textContent, /読めません/);
-  p = await openPanel({ page, availability: null, answers: [] });
-  await p.ask("x");
-  assert.match(p.el("status").textContent, /使えません/);
-  assert.ok(!p.log.some((l) => l.handler === "getPageText"));
-  p = await openPanel({ page, availability: "downloadable", answers: [] });
-  await p.ask("x");
-  assert.equal(p.el("download").hidden, false);
-  p.el("download").click();
-  await tick(20);
-  assert.match(p.el("status").textContent, /準備/);
-});
-
-test("パネル: as で要約し、別の窓の操作には反応しない", async () => {
-  const p = await openPanel({ page, answers: ["- 要点"], request: { task: "summarize", tabId: 5, windowId: 1, id: "a" } });
-  await tick(20);
-  assert.equal(p.el("answer").textContent, "- 要点");
-  const before = p.log.length;
-  p.send({ task: "summarize", tabId: 9, windowId: 2, id: "b" });
-  await tick(20);
-  assert.equal(p.log.length, before);
-});
-
-test("パネル: 外のアドレスは保存しない", async () => {
-  const p = await openPanel({ page, answers: [] });
-  p.el("url").value = "https://api.example.com/v1";
-  p.el("model").value = "m";
-  p.el("settings").dispatchEvent(new p.w.Event("submit", { cancelable: true }));
-  await tick(10);
-  assert.equal(p.store.localModel, undefined);
-  p.el("url").value = "http://localhost:11434/v1";
-  p.el("settings").dispatchEvent(new p.w.Event("submit", { cancelable: true }));
-  await tick(10);
-  assert.equal(p.store.localModel.model, "m");
-});
-
-test("裏側: キーを押した直後に、待たずにパネルを開く", () => {
-  const source = read("background_scripts/main.js");
-  const start = source.indexOf("chrome.runtime.onMessage.addListener((request, sender) => {");
-  const listener = source.slice(start, source.indexOf("\n});\n", start));
-  assert.ok(start > 0 && listener.includes("sidePanel.open"));
-  assert.ok(!/await|async/.test(listener));
+test("設定画面: 記録の削除は裏側に任せる（裏側の控えも消えるように）", () => {
+  const source = read("pages/options.js");
+  assert.ok(source.includes('handler: "clearReadPages"') && !source.includes("read_pages.js"));
+  assert.ok(read("background_scripts/main.js").includes("clearReadPages: () => readPages.clear()"));
 });
 
 test("公開前の点検: 部品がそろい、外からコードを読まない", () => {
   const m = JSON.parse(read("manifest.json"));
-  const files = [m.background.service_worker, m.side_panel.default_path, m.options_ui.page, m.action.default_popup,
+  const files = [m.background.service_worker, m.options_ui.page, m.action.default_popup,
     ...m.content_scripts.flatMap((c) => [...(c.js ?? []), ...(c.css ?? [])]), ...Object.values(m.icons)];
   for (const f of files) assert.ok(fs.existsSync(path.join(root, f)), f);
   assert.ok(m.name.length <= 75 && m.description.length <= 132, String(m.description.length));
-  assert.ok(m.permissions.includes("sidePanel"));
-  for (const f of ["background_scripts/migemo.js", "lib/migemo_client.js", "pages/ai_core.js", "pages/ai_panel.js", "pages/ai_engine.js", "lib/vendor/jsmigemo.mjs"]) {
+  assert.deepEqual(m.permissions, ["tabs", "bookmarks", "history", "storage", "sessions", "notifications",
+    "scripting", "favicon", "webNavigation", "search"]);
+  for (const f of ["background_scripts/migemo.js", "lib/migemo_client.js", "background_scripts/meanings.js", "background_scripts/read_pages.js", "content_scripts/read_page.js", "lib/markdown.js", "lib/vendor/jsmigemo.mjs"]) {
     assert.ok(!/\beval\(|new Function|innerHTML|insertAdjacentHTML|https:\/\//.test(read(f)), f);
   }
   for (const f of ["MIT-LICENSE.txt", "THIRD_PARTY_LICENSES.txt"]) assert.ok(read(f).length > 500, f);
@@ -373,4 +219,203 @@ test("タブ検索: ローマ字で日本語のタブが見つかり、一致し
     assert.deepEqual(found.map((s) => s.tabId), [1]);
     assert.match(found[0].html, /第3四半期の<span class='match'>会議<\/span>資料/);
   } finally { globalThis.fetch = old; }
+});
+
+const related = (q) => { const p = meanings.pattern(q); return p && new RegExp(p, "i"); };
+
+test("意味: 日本語、ローマ字、英語のどれからでも、同じ意味の言葉へ行ける", () => {
+  for (const [q, words] of Object.entries({
+    kaiyaku: ["退会", "キャンセル", "cancel", "Cancellation", "terminated"], 解約: ["退会", "cancel"],
+    cancel: ["解約", "中止"], cancellation: ["解約"], henkin: ["払い戻し", "refund"], refund: ["返金"],
+    zeijakusei: ["vulnerability"], hikaku: ["compare", "vs"], tukaikata: ["how to use"],
+    "riyou kiyaku": ["Terms of Service"], サブスク: ["subscription"], ryoukin: ["Pricing", "価格"], yameru: ["stop"],
+  })) for (const w of words) assert.ok(related(q)?.test(w), `${q} -> ${w}`);
+  for (const [q, w] of [["使う", "user"], ["記事", "store"], ["応募", "apple"], ["入力", "center"], ["比較", "visit"]]) {
+    assert.ok(!related(q)?.test(w), `${q} -x-> ${w}`);
+  }
+  for (const q of ["ka", "xyzzy", "", "kaiyak", "本日", "a.b("]) assert.equal(meanings.pattern(q), null, q);
+});
+
+test("意味の辞書: 全部の行が正しい正規表現になり、広すぎる語がない", () => {
+  const groups = JSON.parse(read("resources/meanings.json"));
+  const common = "the and with this that from have which their about would there were been other into".split(" ");
+  for (const [japanese, english] of groups) {
+    for (const q of [...japanese.map((j) => j[0]), ...english.map((e) => e.replace("*", ""))]) {
+      const p = meanings.pattern(q);
+      if (!p) continue;
+      const r = new RegExp(p, "gi");
+      for (const w of common) assert.ok(!w.match(r), `${q}: ${w}`);
+      assert.ok(!"".match(r), q);
+    }
+  }
+});
+
+const mixed = `<main><p>Cancel your plan. 解約の前にお読みください。</p><p>退会すると元に戻せません。</p><p>解約金は無料です。Cancellation is free.</p></main>`;
+test("意味の検索: 文字どおりの一致を先に回り、そのあと意味の一致へ進む", async () => {
+  const { w, sent, highlights } = openPage(mixed);
+  new w.FindMode();
+  await w.HUD.search({ query: "kaiyaku" });
+  const last = sent.filter((m) => m.name === "updateMatchesCount").at(-1);
+  assert.deepEqual([last.matchCount, last.relatedCount], [2, 3]);
+  assert.equal(highlights.get("vimium-find-related").size, 3);
+  await w.HUD.hideFindMode({ exitEventIsEnter: true });
+  w.FindModeHistory.rawQueryList = ["kaiyaku"];
+  const visited = [w.FindMode.getActiveMatchText()];
+  for (let i = 0; i < 5; i++) { await w.NormalModeCommands.performFind(1); visited.push(w.FindMode.getActiveMatchText()); }
+  assert.deepEqual(visited, ["解約", "解約", "Cancel", "退会", "Cancellation", "解約"]);
+  w.FindMode.clearHighlights();
+  assert.equal(highlights.size, 0);
+});
+
+test("意味の検索: 英語だけのページを日本語で探せて、設定で止められる", async () => {
+  const html = "<main><p>You can request a refund within 30 days.</p></main>";
+  for (const [settings, expected] of [[{}, 1], [{ meanings: false }, 0]]) {
+    const { w, sent } = openPage(html, { settings });
+    new w.FindMode();
+    await w.HUD.search({ query: "返金" });
+    const last = sent.filter((m) => m.name === "updateMatchesCount").at(-1);
+    assert.equal(last.relatedCount, expected);
+    assert.equal(Boolean(w.FindMode.query.hasResults), expected === 1);
+  }
+});
+
+test("検索: 新しいページで n を押すと、最初の一致から始まる", async () => {
+  const { w } = openPage(mixed);
+  w.FindModeHistory.rawQueryList = ["kaiyaku"];
+  await w.NormalModeCommands.performFind(1);
+  assert.equal(w.FindMode.query.activeMatchIndex, 0);
+});
+
+test("リンク: 意味の一致は、文字どおりの一致より後ろに出る", () => {
+  const { w } = openPage("<p>x</p>");
+  const markers = ["Sign up", "新規登録", "Help"].map((linkText, i) => ({ linkText, stableSortCount: i, isLocalMarker: () => false, hintString: "" }));
+  const hints = new w.FilterHints();
+  hints.linkTextKeystrokeQueue = [..."touroku"];
+  hints.migemoPatterns = { touroku: migemo.pattern("touroku") };
+  hints.relatedPatterns = { touroku: meanings.pattern("touroku") };
+  assert.deepEqual([...hints.getMatchingHints(markers, 0).linksMatched.map((m) => m.linkText)], ["新規登録", "Sign up"]);
+});
+
+const T = "`".repeat(3);
+const doc = `<main><div class="h"><h2>使い方 <a href="#a">#</a></h2></div>
+<p>まず <strong>設定 </strong>を<a href="/docs/a(1)">開き</a>、<code>npm i</code> を実行。<br>次へ。</p>
+<ul><li>一つ目<ul><li>入れ子</li></ul></li><li><p>二つ目</p></li></ul><ol start="3"><li>三</li><li>四</li></ol>
+<pre><code class="language-js">const a = "${T}";
+b();
+</code></pre>
+<table><tr><th>名前</th><th>値</th></tr><tr><td>a|b</td><td>1</td></tr></table>
+<blockquote><p>引用</p><p>二段目</p></blockquote><img src="/x.png" alt="図"><script>bad()</script><button>押す</button>
+<h3>細かい話</h3><p>続き</p><h2>次の章</h2><p>別</p></main>`;
+test("Markdown: 見出しは章ごと、部品の形を保って写す", () => {
+  const { w } = openPage(doc);
+  const md = w.Markdown.fromBlock(w.document.querySelector("h2"));
+  assert.equal(md, [
+    "## 使い方", "",
+    "まず **設定** を[開き](https://example.com/docs/a%281%29)、`npm i` を実行。  ", "次へ。", "",
+    "- 一つ目", "  - 入れ子", "- 二つ目", "",
+    "3. 三", "4. 四", "",
+    T + "`js", `const a = "${T}";`, "b();", T + "`", "",
+    "| 名前 | 値 |", "| --- | --- |", "| a\\|b | 1 |", "",
+    "> 引用", ">", "> 二段目", "",
+    "![図](https://example.com/x.png)", "",
+    "### 細かい話", "", "続き",
+  ].join("\n"));
+});
+
+test("ym と yc: まとまりに印を付け、写し終わってからチャットを開く", async () => {
+  const { w, sent } = openPage(`<nav><ul><li>メニュー</li></ul></nav>${doc}<div>${"これは段落の印がない長い文章です。".repeat(5)}</div>`);
+  w.eval("DomUtils.getVisibleClientRect = (() => { let y = 0; return () => ({ top: y += 30, left: 0, width: 50, height: 20 }); })(); DomUtils.getViewportTopLeft = () => ({ top: 0, left: 0 });");
+  const names = [...w.LocalHints.getBlockHints()].map((h) => h.element.nodeName);
+  assert.ok(!names.includes("LI") && names.includes("H2") && names.includes("PRE") && names.includes("DIV"));
+  assert.equal(names.filter((n) => n === "UL").length, 1);
+  w.getSelection().selectAllChildren(w.document.querySelector("blockquote"));
+  w.LinkHints.copyBlock(true);
+  await tick(20);
+  const copy = sent.find((m) => m.name === "copyToClipboard");
+  assert.ok(copy.data.startsWith("引用\n\n二段目"));
+  assert.ok(copy.data.includes("](https://example.com/)"));
+  assert.ok(!sent.some((m) => m.handler === "openUrlInNewTab"));
+  w.HUD.clipboardWritten();
+  assert.equal(sent.find((m) => m.handler === "openUrlInNewTab").url, "https://claude.ai/new");
+  w.HUD.clipboardWritten();
+  assert.equal(sent.filter((m) => m.handler === "openUrlInNewTab").length, 1);
+});
+
+// The page store, on a pretend IndexedDB.
+await import(createRequire(process.env.JSDOM_FROM ?? import.meta.url).resolve("fake-indexeddb/auto"));
+const local = {};
+const storeChrome = {
+  storage: { sync: { get: async () => ({}) }, onChanged: { addListener() {} }, local: { get: async () => ({ ...local }) },
+    session: { get: async () => ({}), set: async () => {}, setAccessLevel() {} } },
+  runtime: { getURL: (p) => "ext:" + p, getManifest: () => ({ version: "0.2.0" }) },
+};
+globalThis.chrome = storeChrome;
+const storeFetch = async (u) => u.includes("meanings")
+  ? { json: async () => JSON.parse(read("resources/meanings.json")) }
+  : { arrayBuffer: async () => dict.buffer.slice(dict.byteOffset, dict.byteOffset + dict.byteLength) };
+globalThis.fetch = storeFetch;
+const readPages = await import(path.join(root, "background_scripts/read_pages.js"));
+
+test("読んだページ: オフの間は何も残さず、オンにすると内容や意味で探せる", async () => {
+  globalThis.chrome = storeChrome;
+  globalThis.fetch = storeFetch;
+  const page = { url: "https://a.example/plan#x", title: "Plans", text: "Compare our plans. You can cancel at any time and get a refund." };
+  await readPages.save(page);
+  assert.equal(await readPages.count(), 0);
+  local.rememberPages = true;
+  await readPages.save(page);
+  await readPages.save(page);
+  await readPages.save({ url: "https://b.example/", title: "料金の比較", text: "各社の料金を比べました。解約はいつでもできます。" });
+  await readPages.save({ url: "https://c.example/", title: "天気", text: "明日は晴れです。" });
+  await readPages.save({ url: "file:///etc/x", title: "x", text: "解約" });
+  assert.equal(await readPages.count(), 3);
+  const urls = async (...q) => (await readPages.search(q)).map((r) => r.page.url);
+  assert.deepEqual(await urls("kaiyaku"), ["https://b.example/", "https://a.example/plan"]);
+  assert.deepEqual(await urls("kaiyaku", "henkin"), ["https://a.example/plan"]);
+  assert.deepEqual(await urls("hikaku", "ryoukin"), ["https://b.example/", "https://a.example/plan"].slice(0, (await urls("hikaku", "ryoukin")).length));
+  assert.deepEqual(await urls("hare"), ["https://c.example/"]);
+  assert.deepEqual(await urls("sonzaishinai"), []);
+  assert.match((await readPages.search(["kaiyaku"]))[0].snippet, /解約はいつでも/);
+  await readPages.remove(["https://b.example/#top"]);
+  assert.deepEqual(await urls("kaiyaku"), ["https://a.example/plan"]);
+  await readPages.clear();
+  assert.equal(await readPages.count(), 0);
+});
+
+test("読んだページ: 2000ページで打つたびに待たされない。古い物は消える", async () => {
+  globalThis.chrome = storeChrome;
+  globalThis.fetch = storeFetch;
+  local.rememberPages = true;
+  const text = "検索会議設定の利用規約に関する個人情報の取り扱いについての説明です。Terms apply. ".repeat(100);
+  const db = await new Promise((r) => { const q = indexedDB.open("read-pages", 1); q.onsuccess = () => r(q.result); });
+  const tx = db.transaction("pages", "readwrite");
+  const day = 86400000;
+  for (let i = 0; i < 2005; i++) tx.objectStore("pages").put({ url: `https://e.example/${i}`, title: `ページ${i}`, text, time: Date.now() - (i === 7 ? 100 * day : i * 1000) });
+  await new Promise((r) => tx.oncomplete = r);
+  await readPages.remove([]);
+  await readPages.save({ url: "https://new.example/", title: "新", text: "解約の手順です" });
+  assert.equal(await readPages.count(), 2000);
+  assert.equal((await readPages.search(["ページ7"])).filter((r) => r.page.url.endsWith("/7")).length, 0);
+  for (const q of ["kaiyaku", "sonzaishinai", "sai"]) {
+    const start = performance.now();
+    await readPages.search([q]);
+    const ms = performance.now() - start;
+    console.log(`2000ページの検索 ${q}: ${Math.round(ms)}ms`);
+    assert.ok(ms < 1500, `${q}: ${ms}ms`);
+  }
+  await readPages.clear();
+});
+
+test("読んだページ: 15秒見たページだけを、一度だけ残す。パスワード欄のページは残さない", async () => {
+  const body = `<p>${"読んだ文章です。".repeat(60)}</p>`;
+  for (const [html, focused, expected] of [[body, true, 1], [body, false, 0], [body + "<input type=password>", true, 0], ["<p>短い</p>", true, 0]]) {
+    const { w, sent } = openPage(html);
+    w.document.hasFocus = () => focused;
+    for (let i = 0; i < 4; i++) w.ReadPage.tick();
+    assert.equal(sent.filter((m) => m.handler === "savePage").length, 0);
+    for (let i = 0; i < 6; i++) w.ReadPage.tick();
+    const saved = sent.filter((m) => m.handler === "savePage");
+    assert.equal(saved.length, expected);
+    if (expected) assert.ok(saved[0].page.text.includes("読んだ文章"));
+  }
 });

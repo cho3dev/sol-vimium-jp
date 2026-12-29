@@ -450,10 +450,8 @@ const defaultKeyMappings = {
   "yf": "LinkHints.activateModeToCopyLinkUrl",
   "s": "LinkHints.activateModeByText",
   "S": "LinkHints.activateModeByTextInNewTab",
-
-  // AI
-  "aa": "AI.ask",
-  "as": "AI.summarize",
+  "ym": "LinkHints.copyAsMarkdown",
+  "yc": "LinkHints.copyAsMarkdownAndOpenChat",
 
   // Using find
   "/": "enterFindMode",
@@ -466,6 +464,7 @@ const defaultKeyMappings = {
   "o": "Vomnibar.activate",
   "O": "Vomnibar.activateInNewTab",
   "T": "Vomnibar.activateTabSelection",
+  "gh": "Vomnibar.activateReadPages",
   "b": "Vomnibar.activateBookmarks",
   "B": "Vomnibar.activateBookmarksInNewTab",
   ":": "Vomnibar.activateCommandSelection",

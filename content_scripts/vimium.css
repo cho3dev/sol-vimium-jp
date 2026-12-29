@@ -203,6 +203,11 @@ iframe.vimium-hud-frame {
   color: #000000;
 }
 
+::highlight(vimium-find-related) {
+  background-color: #a5e3ff;
+  color: #000000;
+}
+
 ::highlight(vimium-find-active) {
   background-color: #ff9632;
   color: #000000;

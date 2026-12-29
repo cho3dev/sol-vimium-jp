@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Migemium (prototype)",
-  "version": "0.1.0",
-  "description": "Keyboard browsing for Japanese pages: search and open links by typing romaji, and ask on-device AI. Based on Vimium.",
+  "version": "0.2.0",
+  "description": "Keyboard browsing for Japanese: search by romaji or by meaning, copy as Markdown, find pages you've read. Based on Vimium.",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
@@ -31,8 +31,7 @@
     "scripting",
     "favicon",
     "webNavigation",
-    "search",
-    "sidePanel"
+    "search"
   ],
   "content_scripts": [
     {
@@ -49,6 +48,7 @@
         "lib/settings.js",
         "lib/find_mode_history.js",
         "lib/migemo_client.js",
+        "lib/markdown.js",
         "content_scripts/mode.js",
         "content_scripts/ui_component.js",
         "content_scripts/link_hints.js",
@@ -61,7 +61,8 @@
         "content_scripts/mode_visual.js",
         "content_scripts/hud.js",
         "content_scripts/mode_normal.js",
-        "content_scripts/vimium_frontend.js"
+        "content_scripts/vimium_frontend.js",
+        "content_scripts/read_page.js"
       ],
       "css": [
         "content_scripts/vimium.css"
@@ -105,8 +106,5 @@
         "<all_urls>"
       ]
     }
-  ],
-  "side_panel": {
-    "default_path": "pages/ai_panel.html"
-  }
+  ]
 }

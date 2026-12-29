@@ -192,7 +192,7 @@ export const handlers = {
     findMode.executeQuery({});
   },
 
-  updateMatchesCount({ matchCount, showMatchText }) {
+  updateMatchesCount({ matchCount, relatedCount, showMatchText }) {
     const countEl = document.querySelector("#hud-match-count");
     // Don't do anything if we're not in find mode.
     if (countEl == null) {
@@ -202,9 +202,12 @@ export const handlers = {
     if (Utils.isFirefox()) {
       document.querySelector("#hud-find-input").focus();
     }
+    // relatedCount is how many words with the same meaning there are, besides the matches.
     const countText = matchCount > 0
-      ? ` (${matchCount} Match${matchCount === 1 ? "" : "es"})`
-      : " (No matches)";
+      ? ` (${matchCount} Match${matchCount === 1 ? "" : "es"}${
+        relatedCount > 0 ? ` + ${relatedCount} similar` : ""
+      })`
+      : (relatedCount > 0 ? ` (${relatedCount} similar)` : " (No matches)");
     countEl.textContent = showMatchText ? countText : "";
   },
 
@@ -227,6 +230,7 @@ export const handlers = {
       }
       globalThis.parent.focus();
       UIComponentMessenger.postMessage({ name: "unfocusIfFocused" });
+      UIComponentMessenger.postMessage({ name: "clipboardWritten" });
     });
   },
 

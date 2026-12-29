@@ -242,6 +242,14 @@ class FindMode extends Mode {
     }
 
     this.query.matches = findMatches(pattern);
+    // Words with the same meaning come after all of the matches for the text itself.
+    this.query.directCount = this.query.matches.length;
+    const related = useMigemo && !this.query.isRegex
+      ? MigemoClient.getRelated(this.query.parsedQuery)
+      : null;
+    if (related) {
+      this.query.matches.push(...findMatches(new RegExp(related, "gi"), pattern));
+    }
     this.selectMatchAtSelection();
     return this.query.matchCount = this.query.matches.length;
   }
@@ -251,14 +259,22 @@ class FindMode extends Mode {
   static selectMatchAtSelection() {
     const selection = globalThis.getSelection();
     const range = selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
-    const index = range ? countMatchesBefore(this.query.matches, range) : 0;
-    this.query.activeMatchIndex = index < this.query.matches.length ? index : 0;
+    const matches = this.matchesToStartFrom();
+    const index = range ? countMatchesBefore(matches, range) : 0;
+    this.query.activeMatchIndex = index < matches.length ? index : 0;
+  }
+
+  // The matches for the text itself, which are in document order, or those for its meaning if there
+  // are none.
+  static matchesToStartFrom() {
+    const { matches, directCount } = this.query;
+    return directCount > 0 ? matches.slice(0, directCount) : matches;
   }
 
   // Makes the last match which starts before `range` the active one, wrapping around to the page's
   // last match if there is none.
   static selectLastMatchBefore(range) {
-    const matches = this.query.matches;
+    const matches = this.query.matches && this.matchesToStartFrom();
     if (!matches?.length) {
       return;
     }
@@ -285,13 +301,18 @@ class FindMode extends Mode {
 
   // Returns null if no search has been performed yet.
   static getQuery(backwards) {
-    if (!this.query) {
+    // check if the query has been changed by a script in another frame, or on another page.
+    const mostRecentQuery = FindModeHistory.getQuery();
+    if (!this.query && !mostRecentQuery) {
       return;
     }
-    // check if the query has been changed by a script in another frame
-    const mostRecentQuery = FindModeHistory.getQuery();
+    this.query ??= { rawQuery: "", backwards: false };
     if (mostRecentQuery !== this.query.rawQuery) {
       this.updateQuery(mostRecentQuery);
+      // This is a new search on this page, so start at its first match rather than skipping it.
+      if (!backwards && this.query.matches?.length > 0) {
+        return this.getActiveMatchText();
+      }
     }
 
     return this.selectNextMatch(backwards);
@@ -322,7 +343,11 @@ class FindMode extends Mode {
 
     if (options.colorSelection) {
       if (result) {
-        matchHighlights.show(this.query.matches, this.query.activeMatchIndex);
+        matchHighlights.show(
+          this.query.matches,
+          this.query.activeMatchIndex,
+          this.query.directCount,
+        );
       } else {
         matchHighlights.clear();
       }
@@ -487,7 +512,8 @@ const matchHighlights = {
   maxMatches: 1000,
   activeRange: null,
 
-  show(matches, activeIndex) {
+  // The matches from index `directCount` on are for the query's meaning, and get another color.
+  show(matches, activeIndex, directCount = matches.length) {
     this.activeRange = createMatchRange(matches[activeIndex]);
     CSS.highlights.set("vimium-find-active", new Highlight(this.activeRange));
     document.addEventListener("selectionchange", this.onSelectionChange, true);
@@ -495,13 +521,15 @@ const matchHighlights = {
     const start = Math.min(Math.max(0, activeIndex - this.maxMatches / 2), lastStart);
     const end = Math.min(matches.length, start + this.maxMatches);
     const highlight = new Highlight();
+    const relatedHighlight = new Highlight();
     for (let i = start; i < end; i++) {
       const range = i === activeIndex ? null : createMatchRange(matches[i]);
       if (range) {
-        highlight.add(range);
+        (i < directCount ? highlight : relatedHighlight).add(range);
       }
     }
     CSS.highlights.set("vimium-find-match", highlight);
+    CSS.highlights.set("vimium-find-related", relatedHighlight);
   },
 
   clear() {
@@ -509,6 +537,7 @@ const matchHighlights = {
     document.removeEventListener("selectionchange", this.onSelectionChange, true);
     CSS.highlights.delete("vimium-find-active");
     CSS.highlights.delete("vimium-find-match");
+    CSS.highlights.delete("vimium-find-related");
   },
 
   // A selection the user makes, such as with a click, ends the search, as Escape does. A caret at
@@ -545,15 +574,21 @@ function countMatchesBefore(matches, range) {
 // order. Each match is { text, startNode, startOffset, endNode, endOffset }. A match can span
 // several text nodes, such as a phrase split across syntax-highlighting spans (#4623), but not a
 // block boundary. This is how Chrome and Firefox's own find works.
-function findMatches(pattern) {
+//
+// Matches which overlap one of `excluded`, another global RegExp, are left out.
+function findMatches(pattern, excluded) {
   const matches = [];
   for (const run of textRunCache.get()) {
+    const taken = excluded ? [...run.text.matchAll(excluded)].filter((m) => m[0]) : [];
     for (const match of run.text.matchAll(pattern)) {
       if (!match[0]) {
         continue;
       }
       const start = match.index;
       const end = start + match[0].length;
+      if (taken.some((m) => m.index < end && start < m.index + m[0].length)) {
+        continue;
+      }
       const startPiece = findPiece(run.pieces, start, false);
       const endPiece = findPiece(run.pieces, end, true);
       matches.push({
@@ -814,9 +849,9 @@ function revealMatch(range, element) {
   }
 }
 
-// Text shown on the page, for the AI panel: one string per block, in document order.
+// Text shown on the page, for finding it again later: one string per block, in document order.
 const PageText = {
-  maxLength: 60000,
+  maxLength: 20000,
 
   // The page's menus and footers, which would crowd out the text the user is reading.
   isBoilerplate(run) {
@@ -835,67 +870,15 @@ const PageText = {
     const length = (runs) => runs.reduce((sum, run) => sum + run.text.length, 0);
     const paragraphs = [];
     let total = 0;
-    let truncated = false;
     for (const run of length(main) >= 200 ? main : all) {
       const text = run.text.trim();
       if (total + text.length > this.maxLength) {
-        truncated = true;
         break;
       }
       total += text.length;
       paragraphs.push(text);
     }
-    return { title: document.title, url: location.href, paragraphs, truncated };
-  },
-
-  // Highlights the given paragraphs, and scrolls to the one at `active`. n and N then move between
-  // them, as they do between the matches of a search. Returns how many are still on the page.
-  reveal(texts, active) {
-    const byText = new Map();
-    for (const run of this.runs()) {
-      const text = run.text.trim();
-      if (!byText.has(text)) {
-        byText.set(text, run);
-      }
-    }
-    const found = texts.map((text) => byText.get(text));
-    const matches = [];
-    let activeMatchIndex = 0;
-    found.forEach((run, i) => {
-      if (!run) {
-        return;
-      }
-      const start = run.text.length - run.text.trimStart().length;
-      const end = run.text.trimEnd().length;
-      const startPiece = findPiece(run.pieces, start, false);
-      const endPiece = findPiece(run.pieces, end, true);
-      if (i === active) {
-        activeMatchIndex = matches.length;
-      }
-      matches.push({
-        text: run.text.slice(start, end),
-        startNode: startPiece.node,
-        startOffset: nodeOffset(startPiece, start, false),
-        endNode: endPiece.node,
-        endOffset: nodeOffset(endPiece, end, true),
-      });
-    });
-    if (matches.length === 0 || !found[active]) {
-      return 0;
-    }
-    Marks.setPreviousPosition();
-    FindMode.query = {
-      // n and N search again if this differs from the last search, so say that it doesn't.
-      rawQuery: FindModeHistory.getQuery(),
-      parsedQuery: "",
-      ignoreCase: true,
-      backwards: false,
-      matches,
-      activeMatchIndex,
-      matchCount: matches.length,
-    };
-    FindMode.query.hasResults = FindMode.execute(FindMode.getActiveMatchText());
-    return matches.length;
+    return paragraphs.join("\n");
   },
 };
 

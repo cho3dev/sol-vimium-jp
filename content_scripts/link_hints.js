@@ -215,6 +215,20 @@ const OPEN_BY_TEXT_IN_NEW_TAB = Object.assign({}, OPEN_IN_NEW_BG_TAB, {
   filterByText: true,
 });
 
+// These two put hints on blocks of text rather than on links.
+const COPY_BLOCK = {
+  name: "copy-block",
+  indicator: "Copy as Markdown",
+  blocks: true,
+  linkActivator: (block) => MarkdownCopy.copy(Markdown.fromBlock(block)),
+};
+const COPY_BLOCK_AND_OPEN_CHAT = {
+  name: "copy-block-and-open-chat",
+  indicator: "Copy as Markdown, and open the AI chat",
+  blocks: true,
+  linkActivator: (block) => MarkdownCopy.copy(Markdown.fromBlock(block), true),
+};
+
 const filtersByText = (mode) => Boolean(mode?.filterByText || Settings.get("filterLinkHints"));
 
 const availableModes = [
@@ -230,6 +244,8 @@ const availableModes = [
   FOCUS_LINK,
   OPEN_BY_TEXT,
   OPEN_BY_TEXT_IN_NEW_TAB,
+  COPY_BLOCK,
+  COPY_BLOCK_AND_OPEN_CHAT,
 ];
 
 const HintCoordinator = {
@@ -307,6 +323,8 @@ const HintCoordinator = {
     // selecting command names).
     if (requestedByHelpDialog && !globalThis.isVimiumHelpDialog) {
       this.localHints = [];
+    } else if (availableModes[modeIndex].blocks) {
+      this.localHints = LocalHints.getBlockHints();
     } else {
       this.localHints = LocalHints.getLocalHints(
         requireHref,
@@ -392,6 +410,24 @@ const HintCoordinator = {
   },
 };
 
+const MarkdownCopy = {
+  copy(markdown, openChat) {
+    const title = document.title.replace(/[\[\]\n]/g, " ").trim() || location.host;
+    const text = `${markdown}\n\n[${title}](${location.href})\n`;
+    HUD.copyToClipboard(text, () => {
+      if (openChat) {
+        chrome.runtime.sendMessage({
+          handler: "openUrlInNewTab",
+          url: Settings.get("aiChatUrl"),
+          count: 1,
+        });
+      } else {
+        HUD.show(`Copied ${markdown.length} characters as Markdown`, 2000);
+      }
+    });
+  },
+};
+
 const LinkHints = {
   activateMode(count, { mode, registryEntry }) {
     if (count == null) {
@@ -438,6 +474,15 @@ const LinkHints = {
   },
   activateModeByTextInNewTab(count) {
     this.activateMode(count, { mode: OPEN_BY_TEXT_IN_NEW_TAB });
+  },
+  // If some text is selected, copies that, without showing any hints.
+  copyBlock(openChat) {
+    const selection = Markdown.fromSelection(globalThis.getSelection());
+    if (selection) {
+      MarkdownCopy.copy(selection, openChat);
+    } else {
+      this.activateMode(1, { mode: openChat ? COPY_BLOCK_AND_OPEN_CHAT : COPY_BLOCK });
+    }
   },
   activateModeWithQueue() {
     this.activateMode(1, { mode: OPEN_WITH_QUEUE });
@@ -721,10 +766,13 @@ class LinkHintsMode {
     });
   }
 
-  updateKeyState({ hintKeystrokeQueue, linkTextKeystrokeQueue, tabCount, migemoPatterns }) {
+  updateKeyState(
+    { hintKeystrokeQueue, linkTextKeystrokeQueue, tabCount, migemoPatterns, relatedPatterns },
+  ) {
     Object.assign(this.markerMatcher, { hintKeystrokeQueue, linkTextKeystrokeQueue });
     // The background page adds these, so that every frame filters its links in the same way.
     this.markerMatcher.migemoPatterns = migemoPatterns ?? {};
+    this.markerMatcher.relatedPatterns = relatedPatterns ?? {};
 
     const { linksMatched, userMightOverType } = this.markerMatcher.getMatchingHints(
       this.hintMarkers,
@@ -1043,6 +1091,8 @@ class FilterHints {
     this.activeHintMarker = null;
     // { word: pattern } for the typed words which are romaji.
     this.migemoPatterns = {};
+    // The same, for other words with the same meaning.
+    this.relatedPatterns = {};
     // The regexp for splitting typed text and link texts. We split on sequences of non-word
     // characters and link-hint numbers.
     this.splitRegexp = new RegExp(
@@ -1174,9 +1224,10 @@ class FilterHints {
   // the start of a word, and a considerably higher score still for matches which are whole words.
   scoreLinkHint(linkSearchString) {
     const searchWords = linkSearchString.trim().toLowerCase().split(this.splitRegexp);
-    const migemoRegexps = searchWords.map((word) =>
-      this.migemoPatterns[word] ? new RegExp(this.migemoPatterns[word], "i") : null
-    );
+    const toRegexps = (patterns) =>
+      searchWords.map((word) => patterns[word] ? new RegExp(patterns[word], "i") : null);
+    const migemoRegexps = toRegexps(this.migemoPatterns);
+    const relatedRegexps = toRegexps(this.relatedPatterns);
     return (linkMarker) => {
       if (!(searchWords.length > 0)) {
         return 0;
@@ -1219,7 +1270,10 @@ class FilterHints {
         const position = linkMarker.linkText.search(migemoRegexps[searchWordIndex] ?? /$^/);
         const migemoScore = position < 0 ? 0 : (position === 0 ? 6 : 2);
 
-        return Math.max(0, migemoScore, ...linkWordScores);
+        // Lower than any match for the text itself.
+        const relatedScore = relatedRegexps[searchWordIndex]?.test(linkMarker.linkText) ? 0.5 : 0;
+
+        return Math.max(relatedScore, migemoScore, ...linkWordScores);
       });
 
       if (searchWordScores.includes(0)) {
@@ -1657,6 +1711,44 @@ const LocalHints = {
       }
     }
     return nonOverlappingHints;
+  },
+
+  // Hints for the blocks of text in view: headings (which stand for their whole section),
+  // paragraphs, lists, tables, code and quotes.
+  getBlockHints() {
+    const selector = "h1, h2, h3, h4, h5, h6, p, pre, table, ul, ol, dl, blockquote, article, main";
+    const containers = "pre, table, ul, ol, dl, blockquote";
+    const { top, left } = DomUtils.getViewportTopLeft();
+    const elements = new Set(document.querySelectorAll(selector));
+    // Many sites put text straight into a div.
+    for (const div of document.querySelectorAll("div, section")) {
+      const ownText = [...div.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE)
+        .map((n) => n.data).join("").trim();
+      if (ownText.length >= 40) {
+        elements.add(div);
+      }
+    }
+    const hints = [];
+    for (const element of elements) {
+      const isMenu = element.closest("nav, [role=navigation], [role=menu]") != null;
+      if (isMenu || element.parentElement?.closest(containers) || !element.textContent.trim()) {
+        continue;
+      }
+      const rect = DomUtils.getVisibleClientRect(element, true);
+      if (!rect) {
+        continue;
+      }
+      // A block often starts where the block around it does. Move its hint aside to show both.
+      while (hints.some((h) => Math.abs(h.x - rect.left) < 20 && Math.abs(h.y - rect.top) < 12)) {
+        rect.left += 26;
+      }
+      hints.push({ element, x: rect.left, y: rect.top, rect, linkText: "", showLinkText: false });
+    }
+    for (const hint of hints) {
+      hint.rect.top += top;
+      hint.rect.left += left;
+    }
+    return hints;
   },
 
   generateLinkText(hint) {

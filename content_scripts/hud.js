@@ -26,6 +26,7 @@ const HUD = {
       search: this.search,
       findInputFocused: this.findInputFocused,
       unfocusIfFocused: this.unfocusIfFocused,
+      clipboardWritten: this.clipboardWritten,
       pasteResponse: this.pasteResponse,
       showClipboardUnavailableMessage: this.showClipboardUnavailableMessage,
     };
@@ -137,7 +138,13 @@ const HUD = {
     // Show the number of matches in the HUD UI.
     const matchCount = FindMode.query.parsedQuery.length > 0 ? FindMode.query.matchCount : 0;
     const showMatchText = FindMode.query.rawQuery.length > 0;
-    this.hudUI.postMessage({ name: "updateMatchesCount", matchCount, showMatchText });
+    const relatedCount = matchCount - (FindMode.query.directCount ?? matchCount);
+    this.hudUI.postMessage({
+      name: "updateMatchesCount",
+      matchCount: Math.max(0, matchCount - relatedCount),
+      relatedCount: Math.max(0, relatedCount),
+      showMatchText,
+    });
   },
 
   // Hide the HUD.
@@ -214,10 +221,19 @@ const HUD = {
   // * we don't want to disrupt the focus in the page, in case the page is listening for focus/blur
   // * events.
   // * the HUD shouldn't be active for this frame while any of the copy/paste commands are running.
-  async copyToClipboard(text) {
+  // `onWritten` is called once the text is in the clipboard. Opening a tab before then would take the
+  // focus away, and the browser only lets a focused page write to the clipboard.
+  async copyToClipboard(text, onWritten) {
+    this.onClipboardWritten = onWritten;
     await DomUtils.documentComplete();
     await this.init();
     this.hudUI.postMessage({ name: "copyToClipboard", data: text });
+  },
+
+  clipboardWritten() {
+    const callback = this.onClipboardWritten;
+    this.onClipboardWritten = null;
+    callback?.();
   },
 
   async pasteFromClipboard(pasteListener) {

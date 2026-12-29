@@ -378,21 +378,19 @@ const NormalModeCommands = {
     .bind(LinkHints),
   "LinkHints.activateModeByText": LinkHints.activateModeByText.bind(LinkHints),
   "LinkHints.activateModeByTextInNewTab": LinkHints.activateModeByTextInNewTab.bind(LinkHints),
+  "LinkHints.copyAsMarkdown": () => LinkHints.copyBlock(false),
+  "LinkHints.copyAsMarkdownAndOpenChat": () => LinkHints.copyBlock(true),
   "LinkHints.activateModeWithQueue": LinkHints.activateModeWithQueue.bind(LinkHints),
   "LinkHints.activateModeToOpenIncognito": LinkHints.activateModeToOpenIncognito.bind(LinkHints),
   "LinkHints.activateModeToDownloadLink": LinkHints.activateModeToDownloadLink.bind(LinkHints),
   "LinkHints.activateModeToCopyLinkUrl": LinkHints.activateModeToCopyLinkUrl.bind(LinkHints),
-
-  // The background page must open the panel while the key press still counts as a user gesture, so
-  // these send their message at once.
-  "AI.ask": () => chrome.runtime.sendMessage({ handler: "openAiPanel", task: "ask" }),
-  "AI.summarize": () => chrome.runtime.sendMessage({ handler: "openAiPanel", task: "summarize" }),
 
   "Vomnibar.activate": Vomnibar.activate.bind(Vomnibar),
   "Vomnibar.activateInNewTab": Vomnibar.activateInNewTab.bind(Vomnibar),
   "Vomnibar.activateTabSelection": Vomnibar.activateTabSelection.bind(Vomnibar),
   "Vomnibar.activateBookmarks": Vomnibar.activateBookmarks.bind(Vomnibar),
   "Vomnibar.activateBookmarksInNewTab": Vomnibar.activateBookmarksInNewTab.bind(Vomnibar),
+  "Vomnibar.activateReadPages": Vomnibar.activateReadPages.bind(Vomnibar),
   "Vomnibar.activateCommandSelection": Vomnibar.activateCommandSelection.bind(Vomnibar),
   "Vomnibar.activateEditUrl": Vomnibar.activateEditUrl.bind(Vomnibar),
   "Vomnibar.activateEditUrlInNewTab": Vomnibar.activateEditUrlInNewTab.bind(Vomnibar),

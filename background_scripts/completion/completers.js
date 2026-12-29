@@ -16,6 +16,7 @@ import * as completionSearch from "./search_wrapper.js";
 import * as userSearchEngines from "../user_search_engines.js";
 import * as ranking from "./ranking.js";
 import * as migemo from "../migemo.js";
+import * as readPages from "../read_pages.js";
 import "../../lib/settings.js";
 import * as allCommands from "../all_commands.js";
 import * as commands from "../commands.js";
@@ -503,6 +504,22 @@ export class History {
     // Average out the word score and the recency. Recency has the ability to pull the score up, but
     // not down.
     return (wordRelevancy + Math.max(recencyScore, wordRelevancy)) / 2;
+  }
+}
+
+// Searches the text of pages the user has read. See read_pages.js.
+export class ReadPages {
+  async filter({ queryTerms }) {
+    const results = await readPages.search(queryTerms);
+    return results.map(({ page, snippet, score }) =>
+      new Suggestion({
+        queryTerms,
+        description: "read",
+        url: page.url,
+        title: snippet ? `${page.title} — ${snippet}` : page.title,
+        relevancy: score,
+      })
+    );
   }
 }
 

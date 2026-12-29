@@ -145,6 +145,35 @@ b: http://b.com/?q=%s description
 
         <h2></h2>
         <label class="boolean-label">
+          <input name="meanings" type="checkbox" />
+          Also search by meaning
+        </label>
+        <div class="example">
+          <tt>kaiyaku</tt> also finds 退会 and "cancel". Words with the same meaning are shown in blue,
+          and come after the others.
+        </div>
+
+        <h2>Pages you've read</h2>
+        <label class="boolean-label">
+          <input id="remember-pages" type="checkbox" />
+          Keep the text of pages you read, so that <tt>gh</tt> can search it
+        </label>
+        <div class="example">
+          Pages you look at for 15 seconds or more are kept on this computer for 90 days, and aren't
+          sent anywhere. Pages with a password box and incognito windows are never kept. Deleting a
+          page from Chrome's history deletes its text too.
+          <span id="read-pages-status"></span>
+          <button id="clear-read-pages" type="button">Delete all</button>
+        </div>
+
+        <h2>AI chat page</h2>
+        <input name="aiChatUrl" type="text" />
+        <div class="example">
+          The page which <tt>yc</tt> opens after copying text as Markdown, to paste it into.
+        </div>
+
+        <h2></h2>
+        <label class="boolean-label">
           <input name="filterLinkHints" type="checkbox" />
           Use the link's name and characters for link-hint filtering
         </label>

@@ -11,6 +11,8 @@ const options = {
   ignoreKeyboardLayout: "boolean",
   keyMappings: "string",
   migemo: "boolean",
+  meanings: "boolean",
+  aiChatUrl: "string",
   linkHintCharacters: "string",
   linkHintNumbers: "string",
   newTabCustomUrl: "string",
@@ -27,8 +29,31 @@ const options = {
   waitForEnterForFilteredHints: "boolean",
 };
 
+// The text of pages the user has read. It's kept on this computer only, so it isn't one of the
+// settings, which Chrome syncs.
+async function initReadPages() {
+  const checkbox = document.querySelector("#remember-pages");
+  const status = document.querySelector("#read-pages-status");
+  const update = async () => {
+    checkbox.checked = Boolean((await chrome.storage.local.get("rememberPages")).rememberPages);
+    // The background page does this, since it also holds the pages in memory.
+    const count = await chrome.runtime.sendMessage({ handler: "countReadPages" }) ?? 0;
+    status.textContent = `${count} page${count === 1 ? "" : "s"} kept.`;
+  };
+  checkbox.addEventListener("change", async () => {
+    await chrome.storage.local.set({ rememberPages: checkbox.checked });
+    await update();
+  });
+  document.querySelector("#clear-read-pages").addEventListener("click", async () => {
+    await chrome.runtime.sendMessage({ handler: "clearReadPages" });
+    await update();
+  });
+  await update();
+}
+
 export async function init() {
   await Settings.onLoaded();
+  initReadPages();
 
   const shortcutLabel = document.querySelector("#shortcut-to-save-all");
   shortcutLabel.textContent = KeyboardUtils.platform == "Mac" ? "Cmd-Enter" : "Ctrl-Enter";

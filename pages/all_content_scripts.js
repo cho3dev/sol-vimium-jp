@@ -12,6 +12,7 @@ import "../lib/handler_stack.js";
 import "../lib/settings.js";
 import "../lib/find_mode_history.js";
 import "../lib/migemo_client.js";
+import "../lib/markdown.js";
 
 import "../content_scripts/mode.js";
 import "../content_scripts/ui_component.js";
@@ -26,3 +27,4 @@ import "../content_scripts/mode_visual.js";
 import "../content_scripts/hud.js";
 import "../content_scripts/mode_normal.js";
 import "../content_scripts/vimium_frontend.js";
+import "../content_scripts/read_page.js";

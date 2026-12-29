@@ -386,12 +386,6 @@ const messageHandlers = {
       return HintCoordinator[request.messageType](request, sender);
     }
   },
-  getPageText() {
-    return PageText.read();
-  },
-  revealPageText({ texts, active }) {
-    return PageText.reveal(texts, active);
-  },
   showMessage(request) {
     HUD.show(request.message, 2000);
   },

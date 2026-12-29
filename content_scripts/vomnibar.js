@@ -24,6 +24,19 @@ const Vomnibar = {
     });
   },
 
+  // Searches the text of pages the user has read. Nothing is kept until the user agrees to it here.
+  async activateReadPages(sourceFrameId) {
+    const { rememberPages } = await chrome.storage.local.get("rememberPages");
+    if (!rememberPages) {
+      if (confirm(ReadPage.question)) {
+        await chrome.storage.local.set({ rememberPages: true });
+        HUD.show(ReadPage.enabledMessage, 5000);
+      }
+      return;
+    }
+    this.open(sourceFrameId, { completer: "pages", selectFirst: true });
+  },
+
   activateBookmarks(sourceFrameId, registryEntry) {
     const options = Object.assign({}, registryEntry.options, {
       completer: "bookmarks",

@@ -21,26 +21,8 @@ import * as completers from "./completion/completers.js";
 
 import * as TabOperations from "./tab_operations.js";
 import * as migemo from "./migemo.js";
-
-// Opens the AI panel. This has its own listener, since chrome.sidePanel.open() fails unless it's
-// called while the message from the user's key press is being handled, before anything is awaited.
-chrome.runtime.onMessage.addListener((request, sender) => {
-  if (request.handler !== "openAiPanel" || !sender.tab) {
-    return false;
-  }
-  chrome.sidePanel.open({ tabId: sender.tab.id }).catch((error) => {
-    console.error("Could not open the AI panel", error);
-  });
-  chrome.storage.session.set({
-    aiRequest: {
-      task: request.task,
-      tabId: sender.tab.id,
-      windowId: sender.tab.windowId,
-      id: crypto.randomUUID(), // So that asking for the same thing twice counts as a change.
-    },
-  });
-  return false;
-});
+import * as meanings from "./meanings.js";
+import * as readPages from "./read_pages.js";
 
 // Allow Vimium's content scripts to access chrome.storage.session. Otherwise,
 // chrome.storage.session will be null in content scripts.
@@ -61,6 +43,7 @@ const completionSources = {
   history: new completers.History(),
   domains: new completers.Domain(),
   tabs: new completers.Tab(),
+  pages: new completers.ReadPages(),
   searchEngines: new completers.SearchEngine(),
 };
 
@@ -75,6 +58,7 @@ const completersByName = {
   bookmarks: new completers.Multi([completionSources.bookmarks]),
   commands: new completers.Multi([completionSources.commands]),
   tabs: new completers.Multi([completionSources.tabs]),
+  pages: new completers.Multi([completionSources.pages]),
 };
 
 // A query dictionary for `chrome.tabs.query` that will return only the visible tabs.
@@ -102,6 +86,11 @@ function onURLChange(details) {
 // have to use the webNavigation API in our background script.
 chrome.webNavigation.onHistoryStateUpdated.addListener(onURLChange); // history.pushState.
 chrome.webNavigation.onReferenceFragmentUpdated.addListener(onURLChange); // Hash changed.
+
+// When the user deletes something from their browsing history, forget its text too.
+chrome.history?.onVisitRemoved?.addListener(({ allHistory, urls }) =>
+  allHistory ? readPages.clear() : readPages.remove(urls)
+);
 
 if (!globalThis.isUnitTests) {
   // Cache "content_scripts/vimium.css" in chrome.storage.session for UI components.
@@ -690,14 +679,17 @@ const sendRequestHandlers = {
   async broadcastLinkHintsMessage(request, sender) {
     // Every message waits here, not only those which need the dictionary, so that Enter can't overtake
     // the letters typed before it while the dictionary loads.
-    if (Settings.get("migemo")) {
-      await migemo.load();
-    }
-    if (request.messageType === "updateKeyState" && Settings.get("migemo")) {
+    await Promise.all([migemo.load(), meanings.load()]);
+    if (request.messageType === "updateKeyState") {
       const words = (request.linkTextKeystrokeQueue ?? []).join("").trim().split(/[\s\d]+/);
-      request.migemoPatterns = Object.fromEntries(
-        words.map((word) => [word, migemo.pattern(word)]).filter(([_, pattern]) => pattern),
-      );
+      const patterns = (setting, source) =>
+        Settings.get(setting)
+          ? Object.fromEntries(
+            words.map((word) => [word, source.pattern(word)]).filter(([_, pattern]) => pattern),
+          )
+          : {};
+      request.migemoPatterns = patterns("migemo", migemo);
+      request.relatedPatterns = patterns("meanings", meanings);
     }
     HintCoordinator.broadcastLinkHintsMessage(request, sender);
   },
@@ -757,9 +749,17 @@ const sendRequestHandlers = {
     return response;
   },
 
-  async getMigemoPattern({ text }) {
-    await migemo.load();
-    return migemo.pattern(text);
+  async getSearchPatterns({ text }) {
+    await Promise.all([migemo.load(), meanings.load()]);
+    return { direct: migemo.pattern(text), related: meanings.pattern(text) };
+  },
+
+  countReadPages: () => readPages.count(),
+  clearReadPages: () => readPages.clear(),
+  savePage({ page }, sender) {
+    if (!sender.tab.incognito) {
+      return readPages.save(page);
+    }
   },
 
   async getBrowserInfo() {

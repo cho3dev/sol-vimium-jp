@@ -209,6 +209,20 @@ const list = [
   },
 
   {
+    name: "LinkHints.copyAsMarkdown",
+    desc: "Copy a block of text, or the selection, as Markdown",
+    group: "navigation",
+    noRepeat: true,
+  },
+
+  {
+    name: "LinkHints.copyAsMarkdownAndOpenChat",
+    desc: "Copy a block of text as Markdown, and open the AI chat to paste it into",
+    group: "navigation",
+    noRepeat: true,
+  },
+
+  {
     name: "LinkHints.activateModeToOpenInNewTab",
     desc: "Open a link in a new tab",
     group: "navigation",
@@ -357,6 +371,14 @@ const list = [
     options: {
       query: "The text to prefill the Vomnibar with.",
     },
+    topFrame: true,
+    noRepeat: true,
+  },
+
+  {
+    name: "Vomnibar.activateReadPages",
+    desc: "Search the text of pages you've read",
+    group: "vomnibar",
     topFrame: true,
     noRepeat: true,
   },
@@ -644,20 +666,6 @@ const list = [
   //
   // Misc
   //
-
-  {
-    name: "AI.ask",
-    desc: "Ask about the page, and jump to where the answer is",
-    group: "misc",
-    noRepeat: true,
-  },
-
-  {
-    name: "AI.summarize",
-    desc: "Summarize the page with on-device AI",
-    group: "misc",
-    noRepeat: true,
-  },
 
   {
     name: "toggleViewSource",
