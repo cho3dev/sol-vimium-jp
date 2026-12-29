@@ -63,6 +63,7 @@ const completersByName = {
   commands: new completers.Multi([completionSources.commands]),
   tabs: new completers.Multi([completionSources.tabs]),
   pages: new completers.Multi([completionSources.pages]),
+  tabText: new completers.Multi([completionSources.tabText]),
 };
 
 // A query dictionary for `chrome.tabs.query` that will return only the visible tabs.
