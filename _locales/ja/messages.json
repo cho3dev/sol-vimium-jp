@@ -346,8 +346,6 @@
   "command_toggleViewSource": {"message": "ページのソースを見る"},
   "command_showHelp": {"message": "ヘルプを出す"},
   "options_sentenceList": {"message": "<tt>gl</tt>で一致した文だけの一覧を出す"},
-  "options_searchResultKeys": {"message": "上下キーで検索結果を選ぶ"},
-  "options_searchResultKeys_help": {"message": "Enterで開きます。Google、Bing、Yahoo! JAPAN、DuckDuckGo、Brave、Startpage、Ecosiaで使えます。"},
   "options_copyTabList": {"message": "<tt>ya</tt>で全タブの題名とURLをコピー"},
   "options_meanings_sentences": {"message": "文の一覧（<tt>gl</tt>）"},
   "vomnibar_sentences": {"message": "このページの文に含まれる言葉"},

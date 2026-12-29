@@ -93,7 +93,7 @@ function openPage(html, { settings = {}, respond, url = "https://example.com/" }
     .filter((f) => f !== "content_scripts/vimium_frontend.js");
   w.eval(files.map(read).join("\n;\n") + `
     ;globalThis.windowIsFocused = () => true; globalThis.frameId = 0;
-    Object.assign(globalThis, { FindMode, HUD, PageText, MigemoClient, Settings, FindModeHistory, FilterHints, NormalModeCommands, AlphabetHints, LinkHintsMode, LocalHints, LinkHints, Markdown, ReadPage, ChatText, HintCoordinator, OPEN_BY_TEXT, Headings, KeyGuide, KeyboardUtils, NormalMode, Vomnibar, Marks, FixedElements, CollectedText, MarkdownCopy, Sentences, SearchResults, COPY_BLOCK_AND_OPEN_CHAT });
+    Object.assign(globalThis, { FindMode, HUD, PageText, MigemoClient, Settings, FindModeHistory, FilterHints, NormalModeCommands, AlphabetHints, LinkHintsMode, LocalHints, LinkHints, Markdown, ReadPage, ChatText, HintCoordinator, OPEN_BY_TEXT, Headings, KeyGuide, KeyboardUtils, NormalMode, Vomnibar, Marks, FixedElements, CollectedText, MarkdownCopy, Sentences, COPY_BLOCK_AND_OPEN_CHAT });
     globalThis.isEnabledForUrl = true;
     Settings._settings = Object.assign({}, Settings.defaultOptions, ${JSON.stringify(settings)});
     FindModeHistory.rawQueryList = [];
@@ -1113,61 +1113,6 @@ test("文の一覧: 打った言葉で絞れ、件数と文字どおりの一致
   assert.deepEqual([shown.length, count], [maxSentences, 5000]);
   assert.ok(performance.now() - start < 500);
   [globalThis.chrome, globalThis.Settings, globalThis.Utils] = before;
-});
-
-test("検索結果: 上下キーで結果を移り、広告、横の欄、検索サイト自身へのリンクは飛ばす", () => {
-  const result = (href, title, attributes = "") => `<div ${attributes}><a href="${href}"><h3>${title}</h3></a></div>`;
-  const pages = {
-    // The title is a heading in a link on some sites, and a link in a heading on others.
-    "https://www.google.co.jp/search?q=x": result("https://ad.example/", "広告", `id="tads"`) + result("https://a.example/", "A") + result("/search?q=x&udm=2", "画像") + result("https://b.example/", "B") + result("https://side.example/", "横", `class="side"`),
-    "https://www.bing.com/search?q=x": `<li class="b_ad"><h2><a href="https://ad.example/">広告</a></h2></li><h2><a href="https://www.bing.com/ck/a?u=1">A</a></h2><h2>People also ask</h2><h2><a href="https://www.bing.com/ck/a?u=2">B</a></h2>`,
-    "https://search.yahoo.co.jp/search?p=x": result("https://a.example/", "A") + result("https://search.yahoo.co.jp/realtime/search?p=x", "リアルタイム") + result("https://b.example/", "B"),
-    "https://duckduckgo.com/?q=x": `<article><h2><a href="https://a.example/">A</a></h2></article><article><h2><a href="https://b.example/">B</a></h2></article>`,
-    "https://example.com/search?q=x": result("https://a.example/", "A") + result("https://b.example/", "B"),
-  };
-  const open = (url, settings = {}) => {
-    const { w } = openPage(`<input><select></select>${pages[url]}`, { settings, url });
-    let scroll = 0;
-    w.Element.prototype.getBoundingClientRect = function () {
-      const top = 100 + 600 * [...w.document.querySelectorAll("a")].indexOf(this) - scroll;
-      return { top, bottom: top + 20, height: 20, width: 200, left: this.closest(".side") ? 900 : 100 };
-    };
-    w.Element.prototype.scrollIntoView = function () { scroll += this.getBoundingClientRect().top - 100; };
-    const mode = new w.NormalMode();
-    mode.init();
-    mode.setKeyMapping({ g: { g: { command: "scrollToTop" } } });
-    // Returns the title of the selected result, or null if the key goes to the page.
-    const press = (key, more = {}) => {
-      const isHandled = mode.onKeydown({ key, code: "", type: "keydown", target: w.document.body, preventDefault() {}, stopImmediatePropagation() {}, ...more }) === w.handlerStack.suppressEvent;
-      return isHandled ? w.document.activeElement.textContent : null;
-    };
-    return { w, press, scrollBy: (y) => { scroll += y; } };
-  };
-  for (const url of Object.keys(pages)) {
-    const { w, press } = open(url);
-    const keys = ["ArrowDown", "ArrowDown", "ArrowDown", "ArrowUp", "ArrowUp"].map((key) => press(key));
-    assert.deepEqual(keys, url.includes("example.com") ? [null, null, null, null, null] : ["A", "B", null, "A", null], url);
-    if (!url.includes("example.com")) assert.equal(w.document.querySelectorAll(".vimium-search-result").length, 1);
-  }
-  const google = Object.keys(pages)[0];
-  const { w, press, scrollBy } = open(google);
-  assert.equal(press("ArrowDown", { ctrlKey: true }), null);
-  w.document.querySelector("select").focus();
-  assert.equal(press("ArrowDown"), null);
-  w.document.activeElement.blur();
-  assert.equal(press("ArrowDown"), "A");
-  // After scrolling away with other keys, this goes on from what's in view.
-  scrollBy(-3000);
-  assert.equal(press("ArrowDown"), null);
-  scrollBy(3000 + 1200);
-  assert.equal(press("ArrowUp"), "B");
-  // Visual mode uses the arrow keys itself.
-  w.eval(`Mode.singletons = { "visual-mode-group": {} };`);
-  assert.equal(press("ArrowUp"), null);
-  assert.equal(open(google, { searchResultKeys: false }).press("ArrowDown"), null);
-  for (const [url, expected] of [["https://www.google.com/search?q=a", true], ["https://www.google.com/maps", false], ["https://www.google.evil.example/search", false], ["https://search.brave.com/search?q=a", true], ["https://duckduckgo.com/about", false]]) {
-    assert.equal(w.SearchResults.isSearchPage(new URL(url)), expected, url);
-  }
 });
 
 test("全タブのコピー: ウィンドウごとに題名とURLを並べ、yc で渡す分にも入れる", async () => {

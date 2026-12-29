@@ -30,16 +30,6 @@ class NormalMode extends KeyHandlerMode {
     });
   }
 
-  onKeydown(event) {
-    const isMapped = this.isMappedKey(KeyboardUtils.getKeyCharString(event));
-    // In visual mode, the arrow keys move the end of the selection.
-    const isSelecting = Mode.singletons?.["visual-mode-group"] != null;
-    if (!isMapped && !isSelecting && SearchResults.onKeydown(event)) {
-      return this.suppressEvent;
-    }
-    return super.onKeydown(event);
-  }
-
   onKeyStateChange(nextKeys) {
     if (nextKeys) {
       KeyGuide.showAfterPause(nextKeys);

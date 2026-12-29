@@ -198,14 +198,6 @@ iframe.vimium-hud-frame {
 }
 
 /* Find mode's highlights, in Chrome's find colors. See matchHighlights in mode_find.js. */
-/* The result of a web search which the up and down keys have selected. */
-a.vimium-search-result {
-  outline: 3px solid #4a90e2 !important;
-  outline-offset: 4px !important;
-  border-radius: 2px;
-  scroll-margin-block: 25vh !important;
-}
-
 ::highlight(vimium-find-match) {
   background-color: #ffff00;
   color: #000000;

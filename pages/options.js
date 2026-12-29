@@ -40,7 +40,6 @@ const options = {
   resumeList: "boolean",
   scrollStepSize: "number",
   searchEngines: "string",
-  searchResultKeys: "boolean",
   sentenceList: "boolean",
   settingsVersion: "string", // This is a hidden field.
   smoothScroll: "boolean",

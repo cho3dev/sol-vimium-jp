@@ -346,8 +346,6 @@
   "command_toggleViewSource": {"message": "View page source"},
   "command_showHelp": {"message": "Show help"},
   "options_sentenceList": {"message": "List the sentences of the page which match with <tt>gl</tt>"},
-  "options_searchResultKeys": {"message": "Go through the results of a web search with the up and down keys"},
-  "options_searchResultKeys_help": {"message": "Enter opens the selected result. For Google, Bing, Yahoo! JAPAN, DuckDuckGo, Brave, Startpage and Ecosia."},
   "options_copyTabList": {"message": "Copy the titles and URLs of all open tabs with <tt>ya</tt>"},
   "options_meanings_sentences": {"message": "Sentences (<tt>gl</tt>)"},
   "vomnibar_sentences": {"message": "Words in a sentence of this page"},

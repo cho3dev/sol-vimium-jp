@@ -21,7 +21,6 @@ import "../content_scripts/collected_text.js";
 import "../content_scripts/link_hints.js";
 import "../content_scripts/headings.js";
 import "../content_scripts/sentences.js";
-import "../content_scripts/search_results.js";
 import "../content_scripts/vomnibar.js";
 import "../content_scripts/scroller.js";
 import "../content_scripts/marks.js";
