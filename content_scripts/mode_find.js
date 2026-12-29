@@ -319,6 +319,24 @@ class FindMode extends Mode {
     return this.selectNextMatch(backwards);
   }
 
+  // Searches for the query, and goes to the match which `choose` returns the index of. Returns false
+  // if there is no such match.
+  static async goToMatch(query, choose) {
+    await MigemoClient.prepare(query);
+    this.query = { rawQuery: "", backwards: false };
+    this.updateQuery(query);
+    const matches = this.query.matches ?? [];
+    this.query.activeMatchIndex = choose(matches);
+    if (!matches[this.query.activeMatchIndex]) {
+      return false;
+    }
+    this.query.hasResults = Boolean(this.execute(this.getActiveMatchText()));
+    if (this.query.hasResults) {
+      await FindModeHistory.saveQuery(query);
+    }
+    return this.query.hasResults;
+  }
+
   static saveQuery() {
     FindModeHistory.saveQuery(this.query.rawQuery);
   }

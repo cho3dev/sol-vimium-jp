@@ -67,6 +67,43 @@ context("vomnibar page", () => {
     assert.equal("http://hello.com", ui.input.value);
   });
 
+  should("open the last list again with the same query and selection", async () => {
+    const saved = {};
+    stub(chrome.storage.session, "set", (items) => Object.assign(saved, items));
+    stub(chrome.runtime, "sendMessage", (message) =>
+      Promise.resolve(
+        message.handler == "filterCompletions"
+          ? ["https://a/", "https://b/", "https://c/"].map((url, i) => ({ url, tabId: i, html: "" }))
+          : undefined,
+      ));
+    await vomnibarPage.activate({ completer: "tabText", selectFirst: true });
+    // Nothing is kept until the user types something.
+    ui.hide();
+    assert.equal(undefined, saved.lastList);
+    await vomnibarPage.activate({ completer: "tabText", selectFirst: true });
+    ui.input.value = "cancel";
+    await ui.onInput();
+    await ui.onKeyEvent(newKeyEvent({ key: "down" }));
+    ui.hide();
+    // This comes once the list is hidden, and has nothing to add.
+    ui.onHidden();
+    const { lastList } = saved;
+    assert.equal("tabText cancel 1", [
+      lastList.completer,
+      lastList.query,
+      lastList.selected.tabId,
+    ].join(" "));
+    await vomnibarPage.activate(JSON.parse(JSON.stringify(lastList)));
+    assert.equal("cancel", ui.input.value);
+    assert.equal(1, ui.selection);
+    // The tab was closed since.
+    await vomnibarPage.activate({ ...lastList, selected: { tabId: 9, url: "https://z/" } });
+    assert.equal(0, ui.selection);
+    await vomnibarPage.activate({ completer: "commands", query: "zoom" });
+    ui.hide();
+    assert.equal("tabText", saved.lastList.completer);
+  });
+
   should("list the sentences which match, count them, and go to the selected one", async () => {
     const sentences = ["One.", "Two.", "Three."].map((text) => ({ text, heading: "" }));
     await vomnibarPage.activate({ completer: "sentences", selectFirst: true, sentences });

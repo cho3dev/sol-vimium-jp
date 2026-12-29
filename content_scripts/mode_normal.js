@@ -168,6 +168,24 @@ function findSelectedHelper(backwards) {
   FindMode.findNext(false);
 }
 
+async function walkTabMatches(step) {
+  const { rawQuery, matches, activeMatchIndex } = FindMode.query ?? {};
+  const result = await chrome.runtime.sendMessage({
+    handler: "walkTabMatches",
+    step,
+    query: rawQuery,
+    // The user may have searched for something else in another tab since then.
+    hasMore: Boolean(matches?.[activeMatchIndex + step]) && FindModeHistory.getQuery() === rawQuery,
+  });
+  if (result === "here") {
+    FindMode.findNext(step < 0);
+  } else if (result === "end") {
+    HUD.show(I18n.get("walk_end"), 2000);
+  } else if (result === "none") {
+    HUD.show(I18n.get("walk_none"), 2000);
+  }
+}
+
 const NormalModeCommands = {
   // Scrolling.
   scrollToBottom() {
@@ -328,6 +346,14 @@ const NormalModeCommands = {
     }
   },
 
+  // Goes through what `ga` found, across the tabs.
+  nextTabMatch() {
+    return walkTabMatches(1);
+  },
+  previousTabMatch() {
+    return walkTabMatches(-1);
+  },
+
   findSelected() {
     findSelectedHelper(false);
   },
@@ -472,6 +498,7 @@ const NormalModeCommands = {
   "Vomnibar.activateTabText": Vomnibar.activateTabText.bind(Vomnibar),
   "Vomnibar.activateHeadings": Vomnibar.activateHeadings.bind(Vomnibar),
   "Vomnibar.activateSentences": Vomnibar.activateSentences.bind(Vomnibar),
+  "Vomnibar.resume": Vomnibar.resume.bind(Vomnibar),
   "Vomnibar.activateCommandSelection": Vomnibar.activateCommandSelection.bind(Vomnibar),
   "Vomnibar.activateEditUrl": Vomnibar.activateEditUrl.bind(Vomnibar),
   "Vomnibar.activateEditUrlInNewTab": Vomnibar.activateEditUrlInNewTab.bind(Vomnibar),

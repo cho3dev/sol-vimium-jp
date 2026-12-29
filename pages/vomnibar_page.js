@@ -60,6 +60,9 @@ export async function activate(options) {
   // Use await here for vomnibar_test.js, so that this page doesn't get unloaded while a test is
   // running.
   await ui.update();
+  if (options.selected) {
+    ui.select(options.selected);
+  }
 }
 
 class VomnibarUI {
@@ -125,6 +128,7 @@ class VomnibarUI {
   // This ensures that the vomnibar is actually hidden before any new tab is created, and avoids
   // flicker after opening a link in a new tab then returning to the original tab. See #1485.
   hide(onHiddenCallback = null) {
+    this.saveList();
     this.onHiddenCallback = onHiddenCallback;
     this.input.blur();
     this.reset();
@@ -135,7 +139,49 @@ class VomnibarUI {
     }, 0);
   }
 
+  // Keeps what's in the list, for opening it again with `g.`. See Vomnibar.resume().
+  saveList() {
+    const query = (this.previousInputValue ?? this.input.value).trim();
+    if (
+      query === "" || this.completerName === "commands" || chrome.extension.inIncognitoContext
+    ) {
+      return;
+    }
+    const lastList = {
+      completer: this.completerName,
+      query,
+      newTab: Boolean(this.forceNewTab),
+      selectFirst: this.initialSelectionValue === 0,
+      selected: this.getKey(this.completions[this.selection]),
+    };
+    if (this.isUserSearchEngineActive()) {
+      lastList.keyword = this.activeUserSearchEngine.keyword;
+    }
+    chrome.storage.session.set({ lastList });
+  }
+
+  // What tells an entry of the list from the others, the next time that it's opened.
+  getKey(completion) {
+    if (!completion) {
+      return null;
+    }
+    const { headingIndex, sentenceIndex, tabId, url } = completion;
+    return { headingIndex, sentenceIndex, tabId, url };
+  }
+
+  select(key) {
+    const index = this.completions.findIndex((completion) =>
+      Object.entries(this.getKey(completion)).every(([name, value]) => value === key[name])
+    );
+    if (index >= 0) {
+      this.selection = index;
+      this.updateSelection();
+    }
+  }
+
   onHidden() {
+    // The user may have clicked on the page.
+    this.saveList();
     this.onHiddenCallback?.();
     this.onHiddenCallback = null;
     this.reset();

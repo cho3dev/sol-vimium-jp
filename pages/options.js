@@ -32,10 +32,12 @@ const options = {
   newTabCustomUrl: "string",
   newTabDestination: "option",
   nextPatterns: "string",
+  numberedTabs: "boolean",
   openVomnibarOnNewTabPage: "boolean",
   previousPatterns: "string",
   regexFindMode: "boolean",
   repeatWithDot: "boolean",
+  resumeList: "boolean",
   scrollStepSize: "number",
   searchEngines: "string",
   searchResultKeys: "boolean",
@@ -45,6 +47,7 @@ const options = {
   tabTextSearch: "boolean",
   userDefinedLinkHintCss: "string",
   waitForEnterForFilteredHints: "boolean",
+  walkTabMatches: "boolean",
 };
 
 // The text of pages the user has read. It's kept on this computer only, so it isn't one of the

@@ -391,10 +391,13 @@ const messageHandlers = {
   getPageText() {
     return isEnabledForUrl ? PageText.read(200000) : null;
   },
-  async findInPage({ query }) {
+  // Goes to the first match on the page, or to the last one if `fromEnd`.
+  async goToMatch({ query, fromEnd }) {
+    if (!isEnabledForUrl) {
+      return false;
+    }
     Marks.setPreviousPosition();
-    await FindModeHistory.saveQuery(query);
-    await NormalModeCommands.performFind(1);
+    return await FindMode.goToMatch(query, (matches) => fromEnd ? matches.length - 1 : 0);
   },
   showMessage(request) {
     HUD.show(request.message, 2000);

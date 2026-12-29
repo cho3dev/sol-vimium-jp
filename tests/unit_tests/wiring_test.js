@@ -43,6 +43,7 @@ context("wiring", () => {
 
   setup(async () => {
     await Settings.load();
+    await chrome.storage.session.clear();
     tabs = [
       { id: 1, title: "One", url: "https://a/", active: true },
       { id: 2, title: "Two", url: "https://b/" },
@@ -107,10 +108,103 @@ context("wiring", () => {
     assert.equal("tab", completion.description);
     assert.isTrue(completion.html.includes("at any time"));
     await send({ handler: "goToTabText", id: 2, query: "cancel" });
-    assert.equal("select,2 findInPage,2,cancel", sent.slice(-2).join(" "));
+    assert.equal("select,2 goToMatch,2,cancel", sent.slice(-2).join(" "));
     await send({ handler: "closeTab", id: 2 });
     assert.equal("2", removed.join());
     assert.equal("", await ids("cancel"));
+  });
+
+  should("go through the matches in each tab", async () => {
+    const pages = { 1: "cancel cancel", 2: "You can cancel.", 3: "Nothing any more", 4: "cancel" };
+    const visited = [];
+    stub(chrome.tabs, "sendMessage", async (id, message) => {
+      if (message.handler === "getPageText") {
+        return id === 3 ? "cancel" : pages[id];
+      } else if (message.handler === "goToMatch") {
+        if (id === 4) {
+          throw new Error("The tab is asleep.");
+        }
+        visited.push(`${id}${message.fromEnd ? "-" : "+"}`);
+        return pages[id].includes(message.query);
+      } else {
+        visited.push(message.message);
+      }
+    });
+    const walk = (id, step, more = {}) =>
+      send(
+        { handler: "walkTabMatches", step, query: null, hasMore: false, ...more },
+        { tab: tabs.find((t) => t.id === id) },
+      );
+    assert.equal("none", await walk(1, 1));
+    await send({ handler: "refreshCompletions", completerName: "tabText" });
+    const results = await send({
+      handler: "filterCompletions",
+      completerName: "tabText",
+      queryTerms: ["cancel"],
+      query: "cancel",
+    });
+    assert.equal(4, results.length);
+    const order = results.map((r) => r.tabId);
+    await send({ handler: "goToTabText", id: order[0], query: "cancel" });
+    assert.equal("here", await walk(order[0], 1, { hasMore: true, query: "cancel" }));
+    visited.length = 0;
+    // Tabs which are asleep or have changed are left out.
+    let id = order[0];
+    const seen = [id];
+    while (await walk(id, 1) === "moved") {
+      id = Number(visited.at(-2)[0]);
+      seen.push(id);
+    }
+    assert.equal(order.filter((i) => i < 3).join(), seen.join());
+    assert.isTrue(/^Tab \d of 4$/.test(visited.findLast((v) => v.startsWith("Tab"))));
+    // Going back starts from the end of the page.
+    assert.equal("moved", await walk(id, -1));
+    assert.equal(`${seen[0]}-`, visited.at(-2));
+    assert.equal("end", await walk(seen[0], -1));
+  });
+
+  should("give tabs numbers, and go back to them even after they were closed", async () => {
+    const run = (command, id, options = {}) =>
+      send(
+        { handler: "runBackgroundCommand", registryEntry: { command, options } },
+        { tab: tabs.find((t) => t.id === id) },
+      );
+    const lastMessage = () => sent.findLast(([handler]) => handler === "showMessage").at(-1);
+    await run("numberTab", 1);
+    assert.equal("This tab is number 1. '1 comes back", lastMessage());
+    await run("numberTab", 2);
+    await run("numberTab", 1);
+    assert.equal("This tab is number 1. '1 comes back", lastMessage());
+    assert.equal('{"1":"One","2":"Two"}', JSON.stringify(await send({ handler: "getNumberedTabs" })));
+    await run("goToNumberedTab", 1, { number: "2" });
+    assert.equal("select,2", sent.at(-1).join());
+    await run("goToNumberedTab", 1, { number: "7" });
+    assert.equal("There's no tab with number 7", lastMessage());
+    // Another tab shows the same page, so this goes there.
+    tabs = tabs.filter((t) => t.id !== 2);
+    await run("goToNumberedTab", 1, { number: "2" });
+    assert.equal("select,3", sent.at(-1).join());
+    // Now the page isn't open anywhere.
+    tabs = tabs.filter((t) => t.id !== 3);
+    const opened = [];
+    stub(chrome.tabs, "create", async ({ url }) => {
+      opened.push(url);
+      tabs.push({ id: 8, url, title: "New" });
+      return tabs.at(-1);
+    });
+    await run("goToNumberedTab", 1, { number: "2" });
+    assert.equal("https://b/", opened.join());
+    assert.equal("select,8", sent.at(-1).join());
+    await run("unnumberTab", 1);
+    assert.equal("Took number 1 away", lastMessage());
+    await run("unnumberTab", 1);
+    assert.equal("This tab has no number", lastMessage());
+    // The number is free again.
+    await run("numberTab", 4);
+    assert.equal("This tab is number 1. '1 comes back", lastMessage());
+    tabs.push({ id: 9, url: "https://s/", title: "Secret", incognito: true });
+    await run("numberTab", 9);
+    assert.equal("Incognito tabs can't have numbers", lastMessage());
   });
 
   should("list the open tabs as Markdown", async () => {

@@ -44,8 +44,25 @@ const Vomnibar = {
     }
   },
 
+  // Opens the list which was closed last again, with what the user had typed and selected.
+  async resume(sourceFrameId) {
+    if (!Settings.get("resumeList")) {
+      return;
+    }
+    const { lastList } = await chrome.storage.session.get("lastList");
+    if (!lastList) {
+      HUD.show(I18n.get("vomnibar_nothingToResume"), 2000);
+    } else if (lastList.completer === "headings") {
+      this.activateHeadings(sourceFrameId, null, lastList);
+    } else if (lastList.completer === "sentences") {
+      this.activateSentences(sourceFrameId, null, lastList);
+    } else {
+      this.open(sourceFrameId, lastList);
+    }
+  },
+
   // Lists the headings of the page, to jump to one.
-  activateHeadings(sourceFrameId) {
+  activateHeadings(sourceFrameId, _registryEntry, lastList) {
     if (!Settings.get("headingsList")) {
       return;
     }
@@ -54,11 +71,11 @@ const Vomnibar = {
       HUD.show(I18n.get("vomnibar_noHeadings"), 2000);
       return;
     }
-    this.open(sourceFrameId, { completer: "headings", selectFirst: true, headings });
+    this.open(sourceFrameId, { completer: "headings", selectFirst: true, headings, ...lastList });
   },
 
   // Lists the sentences of the page which match what the user types, to jump to one.
-  activateSentences(sourceFrameId) {
+  activateSentences(sourceFrameId, _registryEntry, lastList) {
     if (!Settings.get("sentenceList")) {
       return;
     }
@@ -67,7 +84,7 @@ const Vomnibar = {
       HUD.show(I18n.get("vomnibar_noSentences"), 2000);
       return;
     }
-    this.open(sourceFrameId, { completer: "sentences", selectFirst: true, sentences });
+    this.open(sourceFrameId, { completer: "sentences", selectFirst: true, sentences, ...lastList });
   },
 
   activateBookmarks(sourceFrameId, registryEntry) {

@@ -11,6 +11,12 @@ const KeyGuide = {
     "Vomnibar.activateSentences": "sentenceList",
     "Vomnibar.activateTabText": "tabTextSearch",
     "copyTabList": "copyTabList",
+    "Vomnibar.resume": "resumeList",
+    "nextTabMatch": "walkTabMatches",
+    "previousTabMatch": "walkTabMatches",
+    "numberTab": "numberedTabs",
+    "unnumberTab": "numberedTabs",
+    "goToNumberedTab": "numberedTabs",
     "closeDuplicateTabs": "closeDuplicateTabs",
     "repeatLastCommand": "repeatWithDot",
     "toggleFixedElements": "hideFixedElements",
@@ -39,18 +45,26 @@ const KeyGuide = {
 
   async show(nextKeys) {
     const { timerId } = this;
-    const keys = Object.entries(nextKeys)
+    let keys = Object.entries(nextKeys)
       .filter(([_, { command }]) => !this.isTurnedOff(command));
     const commands = keys.map(([_, { command }]) => command).filter((command) => command);
-    if (commands.some((command) => !this.labels[command])) {
-      try {
+    let numberedTabs = {};
+    try {
+      if (commands.some((command) => !this.labels[command])) {
         const labels = await chrome.runtime.sendMessage({ handler: "getCommandLabels", commands });
         Object.assign(this.labels, labels);
-      } catch {
-        // The extension was reloaded.
-        return;
       }
+      if (commands.includes("goToNumberedTab")) {
+        numberedTabs = await chrome.runtime.sendMessage({ handler: "getNumberedTabs" }) ?? {};
+      }
+    } catch {
+      // The extension was reloaded.
+      return;
     }
+    // Show the titles of the numbered tabs, and leave out the numbers which aren't in use.
+    const getTitle = ({ command, options }) =>
+      command === "goToNumberedTab" ? numberedTabs[options?.number]?.slice(0, 40) : null;
+    keys = keys.filter(([_, entry]) => entry.command !== "goToNumberedTab" || getTitle(entry));
     // The user may have gone on typing meanwhile.
     if (this.timerId !== timerId || keys.length === 0) {
       return;
@@ -64,11 +78,12 @@ const KeyGuide = {
     };
     this.element = create("vimium-key-guide", "");
     this.element.classList.toggle("vimium-key-guide-wide", keys.length > 8);
-    for (const [key, { command }] of keys) {
+    for (const [key, entry] of keys) {
+      const { command } = entry;
       const row = create("vimium-key-guide-row", "");
       row.append(
         create("vimium-key-guide-key", key),
-        create("vimium-key-guide-label", command ? this.labels[command] ?? command : "…"),
+        create("vimium-key-guide-label", command ? getTitle(entry) ?? this.labels[command] ?? command : "…"),
       );
       this.element.append(row);
     }

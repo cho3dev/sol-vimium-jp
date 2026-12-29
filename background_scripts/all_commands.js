@@ -411,6 +411,14 @@ const list = [
   },
 
   {
+    name: "Vomnibar.resume",
+    desc: "Open the last list again, with what you had typed",
+    group: "vomnibar",
+    topFrame: true,
+    noRepeat: true,
+  },
+
+  {
     name: "Vomnibar.activateTabText",
     desc: "Search the text of your open tabs",
     group: "vomnibar",
@@ -607,6 +615,50 @@ const list = [
     name: "closeDuplicateTabs",
     desc: "Close tabs which show the same page as another one in this window",
     group: "tabs",
+    background: true,
+    noRepeat: true,
+  },
+
+  {
+    name: "nextTabMatch",
+    desc: "Go to the next match of the search in open tabs, across the tabs",
+    group: "find",
+    topFrame: true,
+    noRepeat: true,
+  },
+
+  {
+    name: "previousTabMatch",
+    desc: "Go to the previous match of the search in open tabs",
+    group: "find",
+    topFrame: true,
+    noRepeat: true,
+  },
+
+  {
+    name: "numberTab",
+    desc: "Give the current tab a number, to go back to it",
+    group: "tabs",
+    background: true,
+    noRepeat: true,
+  },
+
+  {
+    name: "unnumberTab",
+    desc: "Take the current tab's number away",
+    group: "tabs",
+    background: true,
+    noRepeat: true,
+  },
+
+  {
+    name: "goToNumberedTab",
+    desc: "Go to the tab with a number",
+    options: {
+      number: "The number, from 1 to 9.",
+    },
+    group: "tabs",
+    advanced: true,
     background: true,
     noRepeat: true,
   },

@@ -38,8 +38,8 @@ export function forget(tabId) {
 }
 
 // Returns the tabs which have every term in their title or text, best first, as
-// { tab, snippet, score }.
-export async function search(queryTerms) {
+// { tab, snippet, score, term }. `term` is the first of the terms which is in the text.
+async function searchAll(queryTerms) {
   if (queryTerms.length === 0) {
     return [];
   }
@@ -51,15 +51,35 @@ export async function search(queryTerms) {
     const match = textSearch.match(terms, tab.title ?? "", text);
     if (match) {
       const recency = bgUtils.tabRecency.recencyScore(tab.id);
-      results.push({ tab, snippet: match.snippet, score: 0.8 * match.score + 0.2 * recency });
+      const score = 0.8 * match.score + 0.2 * recency;
+      results.push({ tab, snippet: match.snippet, score, term: match.term });
     }
   }
-  return results.sort((a, b) => b.score - a.score).slice(0, maxResults);
+  return results.sort((a, b) => b.score - a.score);
 }
 
-// The first of the terms which is in the tab's text, to search for once the tab is open.
-export async function findTerm(tabId, queryTerms) {
-  const terms = await textSearch.prepareTerms(queryTerms, "meaningsInTabText");
-  const found = (await (reading ?? []))?.find(({ tab }) => tab.id === tabId);
-  return found ? textSearch.match(terms, found.tab.title ?? "", found.text)?.term : null;
+export async function search(queryTerms) {
+  return (await searchAll(queryTerms)).slice(0, maxResults);
+}
+
+// The tabs which `gn` goes through after a search: { entries: [{ id, term }], index }.
+const walkKey = "tabTextWalk";
+
+export async function readWalk() {
+  return (await chrome.storage.session.get(walkKey))[walkKey];
+}
+
+export async function saveWalk(walk) {
+  await chrome.storage.session.set({ [walkKey]: walk });
+}
+
+// Starts a walk through the tabs which have the terms in their text, at the given tab. Returns the
+// term to search for in that tab, or null if only its title matches.
+export async function startWalk(tabId, queryTerms) {
+  const entries = (await searchAll(queryTerms))
+    .filter(({ term }) => term)
+    .map(({ tab, term }) => ({ id: tab.id, term }));
+  const index = entries.findIndex(({ id }) => id === tabId);
+  await saveWalk({ entries, index });
+  return entries[index]?.term ?? null;
 }

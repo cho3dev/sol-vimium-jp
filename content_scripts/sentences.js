@@ -85,31 +85,18 @@ const Sentences = {
     // The list finds sentences which have every word, in any order. Find mode takes the query as one
     // phrase, so try that first, and then each of the words.
     const words = query.trim().split(/\s+/);
+    const chooseInRange = (matches) =>
+      matches.findIndex(({ startNode, startOffset }) =>
+        range.isPointInRange(startNode, startOffset)
+      );
     for (const text of new Set([query.trim(), ...words])) {
-      await MigemoClient.prepare(text);
-      if (text !== "" && this.findWithin(range, text)) {
-        await FindModeHistory.saveQuery(text);
+      if (text !== "" && await FindMode.goToMatch(text, chooseInRange)) {
         Headings.flash(range);
         return;
       }
     }
     revealMatch(range, range.startContainer.parentElement);
     Headings.flash(range);
-  },
-
-  // Makes the first match which is in the range the active one. Returns false if there is none.
-  findWithin(range, query) {
-    FindMode.query = { rawQuery: "", backwards: false };
-    FindMode.updateQuery(query);
-    const index = FindMode.query.matches?.findIndex(({ startNode, startOffset }) =>
-      range.isPointInRange(startNode, startOffset)
-    ) ?? -1;
-    if (index < 0) {
-      return false;
-    }
-    FindMode.query.activeMatchIndex = index;
-    FindMode.query.hasResults = Boolean(FindMode.execute(FindMode.getActiveMatchText()));
-    return FindMode.query.hasResults;
   },
 };
 

@@ -28,6 +28,7 @@ import * as tabText from "./tab_text.js";
 import { findDuplicates } from "./duplicate_tabs.js";
 import { getCommandLabels } from "./command_labels.js";
 import { listTabs } from "./tab_list.js";
+import * as numberedTabs from "./numbered_tabs.js";
 
 // Allow Vimium's content scripts to access chrome.storage.session. Otherwise,
 // chrome.storage.session will be null in content scripts.
@@ -109,6 +110,20 @@ if (!globalThis.isUnitTests) {
       }
     });
   })();
+}
+
+function showMessage(tabId, message, frameId = 0) {
+  chrome.tabs.sendMessage(tabId, { handler: "showMessage", message }, { frameId }).catch(() => {});
+}
+
+// Returns whether the tab's page has the text. It may be closed, asleep or changed by now.
+async function goToMatchInTab(tabId, query, fromEnd = false) {
+  const promise = chrome.tabs.sendMessage(
+    tabId,
+    { handler: "goToMatch", query, fromEnd },
+    { frameId: 0 },
+  );
+  return Boolean(await Utils.promiseWithTimeout(promise, 3000).catch(() => false));
 }
 
 function muteTab(tab) {
@@ -446,6 +461,32 @@ const BackgroundCommands = {
         ? I18n.get("tabs_noDuplicates")
         : I18n.count("tabs_closedDuplicates", count),
     }, { frameId: sender.frameId });
+  },
+
+  async numberTab({ tab }, sender) {
+    if (tab.incognito) {
+      return showMessage(tab.id, I18n.get("numbers_notIncognito"), sender.frameId);
+    }
+    const number = await numberedTabs.add(tab);
+    const message = number ? I18n.get("numbers_added", number) : I18n.get("numbers_full");
+    showMessage(tab.id, message, sender.frameId);
+  },
+  async unnumberTab({ tab }, sender) {
+    const number = await numberedTabs.remove(tab.id);
+    const message = number ? I18n.get("numbers_removed", number) : I18n.get("numbers_noneHere");
+    showMessage(tab.id, message, sender.frameId);
+  },
+  async goToNumberedTab({ tab, registryEntry }, sender) {
+    const { number } = registryEntry.options;
+    const found = await numberedTabs.find(
+      number,
+      (url) => TabOperations.openUrlInNewTab({ tab, url }),
+    );
+    if (found) {
+      await selectSpecificTab(found);
+    } else {
+      showMessage(tab.id, I18n.get("numbers_none", number), sender.frameId);
+    }
   },
 
   async visitPreviousTab({ count, tab }) {
@@ -810,11 +851,34 @@ const sendRequestHandlers = {
   // Goes to a tab found by its text, and to where the text is on the page.
   async goToTabText({ id, query }) {
     const terms = query.trim().split(/\s+/).filter((term) => term !== "");
-    const [term] = await Promise.all([tabText.findTerm(id, terms), selectSpecificTab({ id })]);
+    const [term] = await Promise.all([tabText.startWalk(id, terms), selectSpecificTab({ id })]);
     if (term) {
-      await chrome.tabs.sendMessage(id, { handler: "findInPage", query: term }, { frameId: 0 });
+      await goToMatchInTab(id, term);
     }
   },
+  // Goes to the next match (or the previous one, if `step` is -1) of the search of the tabs' text.
+  // `hasMore` is whether the tab which the user is in has one for its own query, `query`. Returns
+  // "here" if the user should go to that one, "moved", "end" or "none".
+  async walkTabMatches({ step, hasMore, query, tab }) {
+    const { entries, index } = await tabText.readWalk() ?? { entries: [] };
+    if (entries.length === 0) {
+      return "none";
+    }
+    const here = entries.findIndex(({ id }) => id === tab.id);
+    if (hasMore && entries[here]?.term === query) {
+      return "here";
+    }
+    for (let i = (here >= 0 ? here : index) + step; entries[i]; i += step) {
+      const { id, term } = entries[i];
+      if (await goToMatchInTab(id, term, step < 0)) {
+        await Promise.all([selectSpecificTab({ id }), tabText.saveWalk({ entries, index: i })]);
+        showMessage(id, I18n.get("walk_tab", i + 1, entries.length));
+        return "moved";
+      }
+    }
+    return "end";
+  },
+  getNumberedTabs: () => numberedTabs.list(),
   // Closes a tab from the Vomnibar's list.
   async closeTab({ id }) {
     await chrome.tabs.remove(id);
@@ -891,6 +955,12 @@ Utils.addChromeRuntimeOnMessageListener(
 // Remove chrome.storage.local/findModeRawQueryListIncognito if there are no remaining
 // incognito-mode windows. Since the common case is that there are none to begin with, we first
 // check whether the key is set at all.
+chrome.tabs.onUpdated.addListener((_tabId, { url, title }, tab) => {
+  if (url || title) {
+    numberedTabs.update(tab);
+  }
+});
+
 chrome.tabs.onRemoved.addListener(function (tabId) {
   if (tabLoadedHandlers[tabId]) {
     delete tabLoadedHandlers[tabId];

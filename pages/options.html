@@ -175,6 +175,24 @@ b: http://b.com/?q=%s description
         <div class="example"></div>
 
         <label class="boolean-label">
+          <input name="walkTabMatches" type="checkbox" />
+          <span data-i18n="options_walkTabMatches">Go through what <tt>ga</tt> found, across the tabs, with <tt>gn</tt> and <tt>gN</tt></span>
+        </label>
+        <div class="example"></div>
+
+        <label class="boolean-label">
+          <input name="resumeList" type="checkbox" />
+          <span data-i18n="options_resumeList">Open the last list again with <tt>g.</tt></span>
+        </label>
+        <div class="example" data-i18n="options_resumeList_help">With what you had typed and selected. It's kept in memory only.</div>
+
+        <label class="boolean-label">
+          <input name="numberedTabs" type="checkbox" />
+          <span data-i18n="options_numberedTabs">Give tabs numbers with <tt>'a</tt>, and go to them with <tt>'1</tt> or Alt+1</span>
+        </label>
+        <div class="example" data-i18n="options_numberedTabs_help"><tt>'d</tt> takes a number away. A tab which was closed opens again.</div>
+
+        <label class="boolean-label">
           <input name="closeDuplicateTabs" type="checkbox" />
           <span data-i18n="options_closeDuplicateTabs">Close tabs which show the same page with <tt>gd</tt></span>
         </label>

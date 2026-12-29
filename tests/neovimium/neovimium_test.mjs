@@ -838,7 +838,7 @@ test("全タブの本文: ローマ字と意味で探せ、読めないタブは
         return texts[id];
       } },
     windows: { onFocusChanged: listener },
-    storage: { ...before.storage, session: { get: async () => ({}), set: async () => {} } },
+    storage: { ...before.storage, session: sharedStorage() },
   };
   globalThis.fetch = storeFetch;
   const tabText = await import(path.join(root, "background_scripts/tab_text.js"));
@@ -855,9 +855,11 @@ test("全タブの本文: ローマ字と意味で探せ、読めないタブは
   assert.deepEqual(await find(), []);
   assert.match((await tabText.search(["kaiyaku"])).find((r) => r.tab.id === 1).snippet, /解約は7日前/);
   // The word to look for on the page is one which is in its text, not only in its title.
-  assert.equal(await tabText.findTerm(1, ["riyou", "kaiyaku"]), "kaiyaku");
-  assert.equal(await tabText.findTerm(4, ["kaiyaku"]), null);
-  assert.equal(await tabText.findTerm(99, ["kaiyaku"]), null);
+  assert.equal(await tabText.startWalk(1, ["riyou", "kaiyaku"]), "kaiyaku");
+  assert.equal(await tabText.startWalk(4, ["kaiyaku"]), null);
+  assert.equal(await tabText.startWalk(99, ["kaiyaku"]), null);
+  await tabText.startWalk(2, ["kaiyaku"]);
+  assert.deepEqual(await tabText.readWalk(), { entries: [{ id: 1, term: "kaiyaku" }, { id: 2, term: "kaiyaku" }], index: 1 });
   tabText.forget(1);
   assert.deepEqual((await find("kaiyaku")).sort(), [2, 4]);
   Settings._settings.meaningsInTabText = false;
@@ -1193,6 +1195,68 @@ test("全タブのコピー: ウィンドウごとに題名とURLを並べ、yc 
   w.Settings._settings.copyTabList = false;
   await w.NormalModeCommands.copyTabList(1, { registryEntry: { options: {} } });
   assert.equal(copied.length, 2);
+});
+
+test("次のキーの案内: 番号を付けたタブの題名が出て、使っていない番号は出ない", async () => {
+  const { w } = openPage("<p>x</p>");
+  w.KeyGuide.delay = 5;
+  w.chrome.runtime.sendMessage = async (m) => m.handler === "getNumberedTabs" ? { 2: "料金の表".repeat(20) } : { numberTab: "番号を付ける", goToNumberedTab: "番号のタブへ" };
+  w.KeyGuide.showAfterPause({ a: { command: "numberTab" }, 1: { command: "goToNumberedTab", options: { number: "1" } }, 2: { command: "goToNumberedTab", options: { number: "2" } } });
+  await tick(40);
+  const rows = [...w.document.querySelectorAll(".vimium-key-guide-row")].map((row) => [...row.children].map((c) => c.textContent));
+  assert.deepEqual(rows, [["2", "料金の表".repeat(10)], ["a", "番号を付ける"]]);
+});
+
+test("見つけた所を順に回る: ページに続きがあればそこへ、なければ次のタブを頼む", async () => {
+  const { w, sent } = openPage("<p>解約1</p><p>解約2</p><p>解約3</p>");
+  w.FindModeHistory.saveQuery = async (q) => { w.FindModeHistory.rawQueryList = [q]; };
+  const place = () => w.getSelection().anchorNode.data;
+  let answer;
+  const asked = [];
+  const send = w.chrome.runtime.sendMessage;
+  w.chrome.runtime.sendMessage = async (m) => {
+    if (m.handler !== "walkTabMatches") return send(m);
+    asked.push([m.step, m.query, m.hasMore]);
+    return answer ?? (m.hasMore ? "here" : "moved");
+  };
+  assert.equal(await w.FindMode.goToMatch("kaiyaku", () => 0), true);
+  assert.equal(place(), "解約1");
+  await w.NormalModeCommands.nextTabMatch();
+  await w.NormalModeCommands.nextTabMatch();
+  assert.equal(place(), "解約3");
+  await w.NormalModeCommands.nextTabMatch();
+  assert.equal(place(), "解約3");
+  await w.NormalModeCommands.previousTabMatch();
+  assert.equal(place(), "解約2");
+  assert.deepEqual(asked, [[1, "kaiyaku", true], [1, "kaiyaku", true], [1, "kaiyaku", false], [-1, "kaiyaku", true]]);
+  assert.equal(await w.FindMode.goToMatch("kaiyaku", (m) => m.length - 1), true);
+  assert.equal(place(), "解約3");
+  assert.equal(await w.FindMode.goToMatch("zzz", () => 0), false);
+  for (const [result, message] of [["end", /last match/], ["none", /with ga first/]]) {
+    answer = result;
+    await w.NormalModeCommands.nextTabMatch();
+    assert.match(sent.at(-1).hud, message);
+  }
+});
+
+test("一覧を開き直す: 見出しと文は、いまのページから集め直す", async () => {
+  const { w, sent } = openPage(terms);
+  const opened = [];
+  w.Vomnibar.open = (_id, options) => opened.push(options);
+  let lastList;
+  w.chrome.storage.session.get = async () => ({ lastList });
+  await w.Vomnibar.resume(0);
+  assert.match(sent.at(-1).hud, /no list/);
+  lastList = { completer: "tabText", query: "kaiyaku", newTab: false, selectFirst: true, selected: { tabId: 3 } };
+  await w.Vomnibar.resume(0);
+  assert.deepEqual(opened.pop(), lastList);
+  lastList = { completer: "sentences", query: "henkin", newTab: false, selectFirst: true, selected: { sentenceIndex: 6 } };
+  await w.Vomnibar.resume(0);
+  assert.equal(opened[0].sentences.length, 10);
+  assert.deepEqual([opened[0].query, opened[0].selected.sentenceIndex], ["henkin", 6]);
+  w.Settings._settings.resumeList = false;
+  await w.Vomnibar.resume(0);
+  assert.equal(opened.length, 1);
 });
 
 // Last, since so many regular expressions make the browser engine slower for the rest of the process.
