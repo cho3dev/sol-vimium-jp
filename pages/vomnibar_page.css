@@ -216,6 +216,33 @@ ul {
   text-decoration: underline;
 }
 
+/* The page moves along with the selection in these lists, so it has to be seen. */
+#vomnibar.floating {
+  background: rgba(241, 241, 241, 0.86);
+}
+
+#vomnibar.floating input {
+  background-color: rgba(255, 255, 255, 0.8);
+}
+
+#vomnibar.floating li.selected {
+  background-color: rgba(166, 194, 235, 0.9);
+}
+
+@media (prefers-color-scheme: dark) {
+  #vomnibar.floating {
+    background: rgba(32, 33, 36, 0.86);
+  }
+
+  #vomnibar.floating input {
+    background-color: rgba(32, 33, 36, 0.8);
+  }
+
+  #vomnibar.floating li.selected {
+    background-color: rgba(75, 86, 105, 0.95);
+  }
+}
+
 /* How many sentences match. */
 #vomnibar-search-area {
   position: relative;

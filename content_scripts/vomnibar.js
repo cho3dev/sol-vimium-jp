@@ -154,6 +154,8 @@ const Vomnibar = {
           Sentences.goTo(data.index, data.query);
         } else if (data.name === "copyAgain") {
           CopyHistory.copyAgain(data.id);
+        } else {
+          ListPreview.onMessage(data);
         }
       });
     }
@@ -199,6 +201,12 @@ const Vomnibar = {
       return;
     }
 
+    const { classList } = this.vomnibarUI.iframeElement;
+    classList.toggle(
+      "vimium-floating-list",
+      ListPreview.isUsedFor(vomnibarShowOptions.completer),
+    );
+    classList.remove("vimium-floating-list-at-top");
     this.vomnibarUI.show(
       Object.assign(vomnibarShowOptions, { name: "activate", typedText }),
       { sourceFrameId, focus: true },

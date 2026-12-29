@@ -314,6 +314,8 @@ class VisualMode extends KeyHandlerMode {
 
     // Aliases and complex bindings.
     Object.assign(keyMapping, {
+      // "+" without Shift on some keyboards.
+      "=": keyMapping["+"],
       "<c-e>": {
         command(count) {
           return Scroller.scrollBy("y", count * Settings.get("scrollStepSize"), 1, false);
@@ -434,7 +436,29 @@ class VisualMode extends KeyHandlerMode {
         command(count);
         break;
     }
+    if (this.shouldKeepScroll) {
+      this.shouldKeepScroll = false;
+      return;
+    }
     return this.movement.scrollIntoView();
+  }
+
+  // Runs one of ExpandSelection's functions.
+  changeWidth(change, count, message) {
+    if (!Settings.get("expandSelection")) {
+      return;
+    }
+    // The end of a section may be far away, and the user is reading here.
+    this.shouldKeepScroll = true;
+    for (let i = 0; i < count; i++) {
+      if (!change()) {
+        HUD.show(message, 2000);
+        break;
+      }
+    }
+    if (this.name !== "visual") {
+      new VisualMode().init();
+    }
   }
 
   // find: (count, backwards) =>
@@ -558,6 +582,13 @@ VisualMode.prototype.movements = {
       });
     }
   },
+  // Makes the selection wider: the word, the sentence, the paragraph and so on.
+  "+"(count) {
+    this.changeWidth(() => ExpandSelection.expand(), count, I18n.get("expand_widest"));
+  },
+  "-"(count) {
+    this.changeWidth(() => ExpandSelection.shrink(), count, I18n.get("expand_first"));
+  },
   "v"() {
     return new VisualMode().init();
   },
@@ -615,6 +646,10 @@ class VisualLineMode extends VisualMode {
       case "function":
         command(count);
         break;
+    }
+    if (this.shouldKeepScroll) {
+      this.shouldKeepScroll = false;
+      return;
     }
     this.movement.scrollIntoView();
     if (this.modeIsActive) {

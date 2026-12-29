@@ -303,6 +303,22 @@ div.vimium-jump-label {
   font: bold 13px/17px monospace;
 }
 
+/* The lists which the page moves along with. See list_preview.js. */
+
+iframe.vomnibar-frame.vimium-floating-list {
+  top: 55%;
+  height: 45%;
+}
+
+iframe.vomnibar-frame.vimium-floating-list-at-top {
+  top: 0;
+}
+
+::highlight(vimium-preview) {
+  background-color: #ffd54f;
+  color: #000000;
+}
+
 ::highlight(vimium-jump-match) {
   background-color: #ffe066;
   color: #000000;

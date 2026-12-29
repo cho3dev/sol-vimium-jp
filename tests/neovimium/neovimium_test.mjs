@@ -93,7 +93,7 @@ function openPage(html, { settings = {}, respond, url = "https://example.com/" }
     .filter((f) => f !== "content_scripts/vimium_frontend.js");
   w.eval(files.map(read).join("\n;\n") + `
     ;globalThis.windowIsFocused = () => true; globalThis.frameId = 0;
-    Object.assign(globalThis, { FindMode, HUD, PageText, MigemoClient, Settings, FindModeHistory, FilterHints, NormalModeCommands, AlphabetHints, LinkHintsMode, LocalHints, LinkHints, Markdown, ReadPage, ChatText, HintCoordinator, OPEN_BY_TEXT, Headings, KeyGuide, KeyboardUtils, NormalMode, Vomnibar, Marks, FixedElements, CollectedText, MarkdownCopy, Sentences, JumpMode, JapaneseWords, CurrentSection, CopyHistory, VisualMode, Mode, COPY_BLOCK_AND_OPEN_CHAT });
+    Object.assign(globalThis, { FindMode, HUD, PageText, MigemoClient, Settings, FindModeHistory, FilterHints, NormalModeCommands, AlphabetHints, LinkHintsMode, LocalHints, LinkHints, Markdown, ReadPage, ChatText, HintCoordinator, OPEN_BY_TEXT, Headings, KeyGuide, KeyboardUtils, NormalMode, Vomnibar, Marks, FixedElements, CollectedText, MarkdownCopy, Sentences, JumpMode, JapaneseWords, ExpandSelection, ListPreview, CurrentSection, CopyHistory, VisualMode, Mode, COPY_BLOCK_AND_OPEN_CHAT });
     globalThis.isEnabledForUrl = true;
     Settings._settings = Object.assign({}, Settings.defaultOptions, ${JSON.stringify(settings)});
     FindModeHistory.rawQueryList = [];
@@ -1451,6 +1451,99 @@ test("選択モードの w e b W B aw: 日本語は単語ごと、英語は前�
   assert.deepEqual(run({}, english, 0, "wwe"), ["plain ", "plain English ", "plain English words"]);
   assert.deepEqual(run({}, english, 0, "W"), ["plain "]);
   assert.deepEqual(run({ japaneseWords: false }, first, 0, "w"), ["解約は"]);
+});
+
+test("選択を広げる: + で単語、文節、文、段落、章の順に広がり、- で戻る", async () => {
+  const html = `<main><h1>規約</h1><h2>料金</h2><p>返金は<b>しません</b>。</p><h2>解約</h2>
+    <p>最初の文です。解約は更新日の7日前
+      までにお申し出ください。最後の文。</p><ul><li>電話で受け付けます。</li><li>窓口</li></ul></main><footer>会社</footer>`;
+  const { w, sent } = openPage(html);
+  addModify(w);
+  const s = w.getSelection();
+  const text = w.document.querySelectorAll("p")[1].firstChild;
+  const at = text.data.indexOf("更新日") + 1;
+  s.setBaseAndExtent(text, at, text, at + 1);
+  new w.VisualMode().init({ userLaunchedMode: true });
+  const press = pressIn(w);
+  const show = () => s.toString().replace(/\s+/g, " ").trim();
+  const seen = [];
+  for (let i = 0; i < 6; i++) { press("+"); seen.push(show()); }
+  assert.deepEqual(seen.slice(0, 5), ["更新", "更新日の", "解約は更新日の7日前 までにお申し出ください。",
+    "最初の文です。解約は更新日の7日前 までにお申し出ください。最後の文。",
+    "解約 最初の文です。解約は更新日の7日前 までにお申し出ください。最後の文。電話で受け付けます。窓口"]);
+  assert.match(seen[5], /^規約料金返金はしません。解約 .*窓口$/);
+  assert.equal(sent.some((m) => /wider/.test(m.hud)), false);
+  press("+");
+  assert.match(sent.findLast((m) => m.hud).hud, /nothing wider/);
+  for (const expected of [seen[4], seen[3], seen[2], seen[1], seen[0], "新"]) { press("-"); assert.equal(show(), expected); }
+  press("-");
+  assert.match(sent.findLast((m) => m.hud).hud, /started/);
+  // Three at once, and then the selection goes on from there.
+  press("3"); press("+");
+  assert.equal(show(), seen[2]);
+  // A list: the item, then the whole list. Bold text doesn't cut a phrase in two.
+  const item = w.document.querySelector("li").firstChild;
+  s.setBaseAndExtent(item, 0, item, 1);
+  const list = [];
+  for (let i = 0; i < 4; i++) { press("="); list.push(show()); }
+  assert.deepEqual(list, ["電話", "電話で", "電話で受け付けます。", "電話で受け付けます。窓口"]);
+  const bold = w.document.querySelector("p").firstChild;
+  s.setBaseAndExtent(bold, 0, bold, 1);
+  press("+"); press("+"); press("+");
+  assert.equal(show(), "返金はしません。");
+  w.Settings._settings.expandSelection = false;
+  press("+");
+  assert.equal(show(), "返金はしません。");
+});
+
+test("一覧と一緒にページが移り、Escで戻り、Enterで残る", async () => {
+  const { w, highlights } = openPage(terms);
+  let y = 300;
+  Object.defineProperty(w, "scrollY", { get: () => y });
+  w.innerHeight = 1000;
+  w.scrollTo = (a, b) => y = a?.top ?? b;
+  w.scrollBy = ({ top }) => y += top;
+  let place = 2000;
+  w.Range.prototype.getBoundingClientRect = () => ({ top: place - y, bottom: place - y + 30, left: 0, right: 100, width: 100, height: 30 });
+  w.Element.prototype.scrollIntoView = () => assert.fail("The page is already there.");
+  let marked = null;
+  const mark = w.Marks.setPreviousPosition;
+  w.Marks.setPreviousPosition = () => marked = y;
+  w.Headings.flash = () => {};
+  const { ListPreview: p } = w;
+  w.Sentences.collect();
+  w.Headings.collect();
+  const send = (name, index, completer = "sentences") => p.onMessage({ name, completer, index });
+  send("preview", 1);
+  assert.equal(place - y, 200);
+  assert.equal(highlights.get("vimium-preview").size, 1);
+  place = 4000;
+  send("preview", 2);
+  assert.equal(y, 3800);
+  send("cancelPreview");
+  assert.equal(y, 300);
+  assert.ok(!highlights.has("vimium-preview"));
+  // The query was deleted, so the page goes back, and the list is still open.
+  send("preview", 2);
+  send("restorePreview");
+  assert.equal(y, 300);
+  send("preview", 1);
+  await w.Sentences.goTo(1, "kaiyaku");
+  assert.deepEqual([y, marked], [3800, 300]);
+  assert.ok(!p.isActive);
+  // Headings.
+  y = 100; marked = null;
+  send("preview", 1, "headings");
+  w.Headings.goTo(1);
+  assert.deepEqual([y, marked], [3800, 100]);
+  // A click on the page leaves it where it is.
+  send("preview", 1);
+  send("endPreview");
+  assert.equal(y, 3800);
+  assert.equal(p.isActive, false);
+  assert.equal(p.isUsedFor("tabs"), false);
+  w.Settings._settings.movePageWithList = false;
+  assert.equal(p.isUsedFor("sentences"), false);
 });
 
 // Last, since so many regular expressions make the browser engine slower for the rest of the process.

@@ -400,5 +400,11 @@
   "command_enterVisualModeAtText": {"message": "Start selecting at the text you type"},
   "command_toggleCurrentSection": {"message": "Show or hide the current section's heading at the top"},
   "options_japaneseWords": {"message": "In visual mode, move by word in Japanese too"},
-  "options_japaneseWords_help": {"message": "<tt>w</tt>, <tt>e</tt> and <tt>b</tt> move by word. <tt>W</tt>, <tt>E</tt> and <tt>B</tt> take in the particles after it."}
+  "options_japaneseWords_help": {"message": "<tt>w</tt>, <tt>e</tt> and <tt>b</tt> move by word. <tt>W</tt>, <tt>E</tt> and <tt>B</tt> take in the particles after it."},
+  "options_movePageWithList": {"message": "Move the page along with the lists of <tt>gl</tt> and <tt>go</tt>"},
+  "options_movePageWithList_help": {"message": "The list is see-through. Esc goes back to where you were."},
+  "options_expandSelection": {"message": "Make the selection wider with <tt>+</tt> in visual mode"},
+  "options_expandSelection_help": {"message": "The word, sentence, paragraph and section. <tt>-</tt> goes back."},
+  "expand_widest": {"message": "There's nothing wider to select"},
+  "expand_first": {"message": "That's where it started"}
 }

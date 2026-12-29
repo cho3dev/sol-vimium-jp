@@ -2,6 +2,7 @@ import * as testHelper from "./test_helper.js";
 import "../../tests/unit_tests/test_chrome_stubs.js";
 import * as completers from "../../background_scripts/completion/completers.js";
 import * as vomnibarPage from "../../pages/vomnibar_page.js";
+import * as UIComponentMessenger from "../../pages/ui_component_messenger.js";
 import * as userSearchEngines from "../../background_scripts/user_search_engines.js";
 import * as commands from "../../background_scripts/commands.js";
 import * as completersTest from "./completion/completers_test.js";
@@ -148,6 +149,49 @@ context("vomnibar page", () => {
     // The next list starts without a count.
     await vomnibarPage.activate({ completer: "tabs" });
     assert.equal("", ui.countLabel.textContent);
+  });
+
+  should("have the page move along with the selected heading or sentence", async () => {
+    const sent = [];
+    stub(chrome.storage.session, "get", () => Promise.resolve({ vimiumSecret: "secret" }));
+    await UIComponentMessenger.registerPortWithOwnerPage({
+      source: globalThis.parent,
+      data: "secret",
+      ports: [{
+        postMessage: ({ name, completer, index }) =>
+          sent.push([name, completer, index].filter((x) => x != null).join(" ")),
+      }],
+    });
+    const take = () => sent.splice(0).filter((m) => m.includes("review")).join();
+    const headings = ["One", "Two", "Three"].map((text) => ({ text, level: 2 }));
+    await vomnibarPage.activate({ completer: "headings", selectFirst: true, headings });
+    // The page stays where it is until the user does something.
+    assert.equal("", take());
+    await ui.onKeyEvent(newKeyEvent({ key: "j", ctrlKey: true }));
+    await ui.onKeyEvent(newKeyEvent({ key: "j", ctrlKey: true }));
+    assert.equal("preview headings 1,preview headings 2", take());
+    ui.hide();
+    ui.onHidden();
+    assert.equal("cancelPreview,endPreview", take());
+    const sentences = ["One.", "Two.", "Three."].map((text) => ({ text, heading: "" }));
+    await vomnibarPage.activate({ completer: "sentences", selectFirst: true, sentences });
+    for (const query of ["t", "tw", "zzz", ""]) {
+      ui.input.value = query;
+      await ui.onInput();
+    }
+    assert.equal("preview sentences 1,restorePreview", take());
+    ui.input.value = "t";
+    await ui.onInput();
+    ui.hide(() => sent.push("chosen in preview"));
+    ui.onHidden();
+    assert.equal("preview sentences 1,chosen in preview,endPreview", take());
+    await Settings.set("movePageWithList", false);
+    await vomnibarPage.activate({ completer: "headings", selectFirst: true, headings });
+    await ui.onKeyEvent(newKeyEvent({ key: "j", ctrlKey: true }));
+    ui.hide();
+    assert.equal("", take());
+    await Settings.set("movePageWithList", true);
+    UIComponentMessenger.unregister();
   });
 
   should("list headings, filter them, and go to the selected one", async () => {

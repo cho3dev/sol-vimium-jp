@@ -400,5 +400,11 @@
   "command_enterVisualModeAtText": {"message": "打った文字の所から選択を始める"},
   "command_toggleCurrentSection": {"message": "いまの章の見出しを出す・消す"},
   "options_japaneseWords": {"message": "選択モードで、日本語も単語ごとに動く"},
-  "options_japaneseWords_help": {"message": "<tt>w</tt>、<tt>e</tt>、<tt>b</tt>は単語、<tt>W</tt>、<tt>E</tt>、<tt>B</tt>は助詞までのまとまりで動きます。"}
+  "options_japaneseWords_help": {"message": "<tt>w</tt>、<tt>e</tt>、<tt>b</tt>は単語、<tt>W</tt>、<tt>E</tt>、<tt>B</tt>は助詞までのまとまりで動きます。"},
+  "options_movePageWithList": {"message": "<tt>gl</tt>と<tt>go</tt>の一覧で、選ぶたびにページも移る"},
+  "options_movePageWithList_help": {"message": "一覧は半透明になります。Escで元の場所へ戻ります。"},
+  "options_expandSelection": {"message": "選択モードで、<tt>+</tt>を押すたびに選択を広げる"},
+  "options_expandSelection_help": {"message": "単語、文節、文、段落、章の順です。<tt>-</tt>で戻ります。"},
+  "expand_widest": {"message": "これ以上は広がりません"},
+  "expand_first": {"message": "これ以上は戻れません"}
 }

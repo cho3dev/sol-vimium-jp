@@ -65,6 +65,10 @@ const Headings = {
       HUD.show(I18n.get("headings_gone"), 2000);
       return;
     }
+    if (ListPreview.finish()) {
+      this.flash(element);
+      return;
+    }
     Marks.setPreviousPosition();
     element.scrollIntoView({ block: "start", behavior: "instant" });
     this.moveBelowBar(element);

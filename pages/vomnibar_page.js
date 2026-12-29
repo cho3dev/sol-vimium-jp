@@ -100,6 +100,8 @@ class VomnibarUI {
   // name: one of [omni, bookmarks, commands, tabs].
   setCompleterName(name) {
     this.completerName = name;
+    this.isFloating = Settings.get("movePageWithList") && ["headings", "sentences"].includes(name);
+    this.box.classList.toggle("floating", this.isFloating);
     const placeholder = name === "omni" ? "" : I18n.get(`vomnibar_${name}`);
     this.input.setAttribute("placeholder", placeholder);
     this.reset();
@@ -134,6 +136,9 @@ class VomnibarUI {
   // flicker after opening a link in a new tab then returning to the original tab. See #1485.
   hide(onHiddenCallback = null) {
     this.saveList();
+    if (this.isFloating && !onHiddenCallback) {
+      UIComponentMessenger.postMessage({ name: "cancelPreview" });
+    }
     this.onHiddenCallback = onHiddenCallback;
     this.input.blur();
     this.reset();
@@ -189,6 +194,9 @@ class VomnibarUI {
     this.saveList();
     this.onHiddenCallback?.();
     this.onHiddenCallback = null;
+    if (this.isFloating) {
+      UIComponentMessenger.postMessage({ name: "endPreview" });
+    }
     this.reset();
   }
 
@@ -203,6 +211,25 @@ class VomnibarUI {
     this.selection = this.initialSelectionValue;
     this.seenTabToOpenCompletionList = false;
     this.lastRequestId = null;
+    this.hasMoved = false;
+    this.previewedIndex = null;
+  }
+
+  // Has the page go to the selected entry. When the list opens, the page stays where it is until the
+  // user types something or moves the selection.
+  updatePreview() {
+    const { headingIndex, sentenceIndex } = this.completions[this.selection] ?? {};
+    const isShown = this.hasMoved || this.input.value.trim() !== "";
+    const index = isShown ? headingIndex ?? sentenceIndex ?? null : null;
+    if (index === this.previewedIndex) {
+      return;
+    }
+    this.previewedIndex = index;
+    UIComponentMessenger.postMessage(
+      index === null
+        ? { name: "restorePreview" }
+        : { name: "preview", completer: this.completerName, index },
+    );
   }
 
   updateSelection() {
@@ -228,6 +255,9 @@ class VomnibarUI {
     }
     if (this.isPageList()) {
       this.completionList.children[this.selection]?.scrollIntoView?.({ block: "nearest" });
+    }
+    if (this.isFloating) {
+      this.updatePreview();
     }
   }
 
@@ -300,9 +330,11 @@ class VomnibarUI {
         if (this.selection === this.completions.length) {
           this.selection = this.initialSelectionValue;
         }
+        this.hasMoved = true;
         this.updateSelection();
       }
     } else if (action === "up") {
+      this.hasMoved = true;
       this.selection -= 1;
       if (this.selection < this.initialSelectionValue) {
         this.selection = this.completions.length - 1;

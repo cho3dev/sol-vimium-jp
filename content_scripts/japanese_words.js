@@ -94,11 +94,13 @@ class ParagraphText {
     while (block.parentElement && isInline(getDisplay(block))) {
       block = block.parentElement;
     }
+    // Line breaks in the page's source are only spaces on the screen.
+    const hasLines = /pre|break-spaces/.test(getComputedStyle(block).whiteSpace);
     const visit = (parent) => {
       for (const child of parent.childNodes) {
         if (child.nodeType === Node.TEXT_NODE) {
           this.pieces.push({ node: child, start: this.text.length });
-          this.text += child.data;
+          this.text += hasLines ? child.data : child.data.replace(/[\t\n\r\f]/g, " ");
         } else if (child.nodeType === Node.ELEMENT_NODE) {
           const display = getDisplay(child);
           if (child.nodeName === "BR") {
@@ -107,7 +109,7 @@ class ParagraphText {
             visit(child);
           } else if (display !== "none" && display !== "ruby-text") {
             // Another paragraph, or a picture.
-            this.text += "\n";
+            this.text += "\u2029";
           }
         }
       }
@@ -124,3 +126,4 @@ class ParagraphText {
 }
 
 globalThis.JapaneseWords = JapaneseWords;
+globalThis.ParagraphText = ParagraphText;

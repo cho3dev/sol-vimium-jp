@@ -81,7 +81,9 @@ const Sentences = {
       HUD.show(I18n.get("sentences_gone"), 2000);
       return;
     }
-    Marks.setPreviousPosition();
+    if (!ListPreview.finish()) {
+      Marks.setPreviousPosition();
+    }
     // The list finds sentences which have every word, in any order. Find mode takes the query as one
     // phrase, so try that first, and then each of the words.
     const words = query.trim().split(/\s+/);
