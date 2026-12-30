@@ -17,6 +17,33 @@ const Vomnibar = {
     this.open(sourceFrameId, options);
   },
 
+  // These open what the user selects next to the current tab, in a split view.
+  activateInSplitView(sourceFrameId, registryEntry) {
+    this.openForSplitView(sourceFrameId, { ...registryEntry.options, completer: "omni" });
+  },
+
+  activateBookmarksInSplitView(sourceFrameId, registryEntry) {
+    this.openForSplitView(sourceFrameId, {
+      ...registryEntry.options,
+      completer: "bookmarks",
+      selectFirst: true,
+    });
+  },
+
+  activateTabSelectionInSplitView(sourceFrameId) {
+    this.openForSplitView(sourceFrameId, { completer: "tabs", selectFirst: true });
+  },
+
+  activateEditUrlInSplitView(sourceFrameId) {
+    this.openForSplitView(sourceFrameId, { completer: "omni", query: globalThis.location.href });
+  },
+
+  openForSplitView(sourceFrameId, options) {
+    if (Settings.get("splitView")) {
+      this.open(sourceFrameId, { ...options, splitView: true });
+    }
+  },
+
   activateTabSelection(sourceFrameId) {
     this.open(sourceFrameId, {
       completer: "tabs",
@@ -174,6 +201,7 @@ const Vomnibar = {
   //     query: Optional. Text to prefill the Vomnibar with.
   //     selectFirst: Optional. Whether to select the first entry.
   //     newTab: Optional. Whether to open the result in a new tab.
+  //     splitView: Optional. Whether to open the result next to the current tab.
   //     keyword: A keyword which will scope the search to a UserSearchEngine.
   async open(sourceFrameId, vomnibarShowOptions) {
     this.init();

@@ -32,6 +32,7 @@ import * as numberedTabs from "./numbered_tabs.js";
 import * as copyHistory from "./copy_history.js";
 import * as tabPictures from "./tab_pictures.js";
 import * as notes from "./notes.js";
+import * as splitView from "./split_view.js";
 
 // Allow Vimium's content scripts to access chrome.storage.session. Otherwise,
 // chrome.storage.session will be null in content scripts.
@@ -56,6 +57,7 @@ const completionSources = {
   notes: new completers.Notes(),
   tabText: new completers.TabText(),
   searchEngines: new completers.SearchEngine(),
+  topSites: new completers.TopSites(),
 };
 
 const completersByName = {
@@ -64,6 +66,7 @@ const completersByName = {
     completionSources.history,
     completionSources.domains,
     completionSources.tabs,
+    completionSources.topSites,
     completionSources.searchEngines,
   ]),
   bookmarks: new completers.Multi([completionSources.bookmarks]),
@@ -267,6 +270,42 @@ function nextZoomLevel(currentZoom, steps) {
   }
 }
 
+// The page which the user wants in new tabs.
+function getNewTabUrl() {
+  const destination = Settings.get("newTabDestination");
+  const customUrl = Settings.get("newTabCustomUrl");
+  if (destination == Settings.newTabDestinations.vimiumNewTabPage) {
+    return Settings.vimiumNewTabPageUrl;
+  } else if (destination == Settings.newTabDestinations.customUrl && customUrl.length > 0) {
+    return customUrl;
+  }
+  return UrlUtils.chromeNewTabUrl;
+}
+
+// Runs `callback` with the current tab, if the user wants commands for split views and Chrome has
+// them. If `wanted` is true or false, the tab must be in a split view or must not be in one.
+async function withSplitView(tabId, wanted, callback) {
+  await Settings.onLoaded();
+  if (!Settings.get("splitView")) {
+    return;
+  }
+  if (!splitView.isSupported()) {
+    return showMessage(tabId, I18n.get("split_unsupported"));
+  }
+  const tab = await chrome.tabs.get(tabId);
+  if (wanted != null && splitView.isSplit(tab) !== wanted) {
+    const message = wanted ? I18n.get("split_none") : I18n.get("split_already");
+    return showMessage(tabId, message);
+  }
+  try {
+    await callback(tab);
+  } catch (error) {
+    // For example, Chrome doesn't change tabs while the user is dragging one.
+    console.error(error);
+    showMessage(tabId, I18n.get("split_failed"));
+  }
+}
+
 // These are commands which are bound to keystrokes which must be handled by the background page.
 // They are mapped in commands.js.
 const BackgroundCommands = {
@@ -288,17 +327,7 @@ const BackgroundCommands = {
           request.urls = urlList;
         } else {
           // Otherwise, just create a new tab.
-          let url;
-          const destination = Settings.get("newTabDestination");
-          const customUrl = Settings.get("newTabCustomUrl");
-          if (destination == Settings.newTabDestinations.vimiumNewTabPage) {
-            url = Settings.vimiumNewTabPageUrl;
-          } else if (destination == Settings.newTabDestinations.customUrl && customUrl.length > 0) {
-            url = customUrl;
-          } else {
-            url = UrlUtils.chromeNewTabUrl;
-          }
-          request.urls = [url];
+          request.urls = [getNewTabUrl()];
         }
       }
     }
@@ -467,6 +496,14 @@ const BackgroundCommands = {
         : I18n.count("tabs_closedDuplicates", count),
     }, { frameId: sender.frameId });
   },
+
+  addSplitView: ({ tab }) =>
+    withSplitView(tab.id, false, (current) => splitView.openUrl(current, getNewTabUrl())),
+  duplicateTabInSplitView: ({ tab }) =>
+    withSplitView(tab.id, null, (current) => splitView.openUrl(current, current.url)),
+  reverseSplitViewTabs: ({ tab }) => withSplitView(tab.id, true, splitView.reverse),
+  closeSplitViewTabs: ({ tab }) => withSplitView(tab.id, true, splitView.closeBoth),
+  separateSplitView: ({ tab }) => withSplitView(tab.id, true, splitView.separate),
 
   async numberTab({ tab }, sender) {
     if (tab.incognito) {
@@ -718,6 +755,12 @@ const sendRequestHandlers = {
     });
   },
   openUrlInCurrentTab: TabOperations.openUrlInCurrentTab,
+  // If the URL is keywords, this searches for them.
+  openUrlInSplitView: ({ tab, url }) =>
+    withSplitView(tab.id, null, (current) => splitView.openUrl(current, url)),
+  // `id` is the tab to show next to the current one.
+  openTabInSplitView: ({ tab, id }) =>
+    withSplitView(tab.id, null, (current) => splitView.openTab(current, id)),
   openOptionsPageInNewTab(request) {
     return chrome.tabs.create({
       url: chrome.runtime.getURL("pages/options.html"),

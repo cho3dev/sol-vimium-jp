@@ -21,6 +21,9 @@ const shapes = {
     '<path d="M1.75 6.25h12.5M4.2 4.55h.01M6.4 4.55h.01"/>',
 };
 
+// These are sites too.
+shapes.topSite = shapes.domain;
+
 // What the user has set up as a search engine has a description of its own.
 export const getKind = ({ description, isCustomSearch }) =>
   !isCustomSearch && Object.hasOwn(shapes, description) ? description : "search";

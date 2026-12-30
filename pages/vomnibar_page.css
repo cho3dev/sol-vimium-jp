@@ -222,7 +222,7 @@
 .kind-tab { color: #7cc4ff; }
 .kind-history { color: #d0b3ff; }
 .kind-bookmark { color: #ffd166; }
-.kind-domain { color: #ff9f8a; }
+.kind-domain, .kind-topSite { color: #ff9f8a; }
 .kind-search { color: #8be0b8; }
 
 /* All the entries are of the same kind, which the name of the list says already. */

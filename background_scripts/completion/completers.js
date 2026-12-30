@@ -301,7 +301,8 @@ const ignoredTopLevelBookmarks = {
 
 // this.bookmarks are loaded asynchronously when refresh() is called.
 export class Bookmark {
-  async filter({ queryTerms }) {
+  // - listsRecent: true to return the newest bookmarks when the query is empty.
+  async filter({ queryTerms, listsRecent }) {
     if (!this.bookmarks) {
       await this.refresh();
     }
@@ -313,18 +314,31 @@ export class Bookmark {
       (prev, term) => prev || term.startsWith(folderSeparator),
       false,
     );
+    await Settings.onLoaded();
+    // The names of folders are searched too, and shown if they were needed for the match.
+    const searchesFolders = Settings.get("bookmarkFolders");
+    const matchedByFolder = new Set();
     if (queryTerms.length > 0) {
       results = this.bookmarks.filter((bookmark) => {
         const suggestionTitle = usePathAndTitle ? bookmark.pathAndTitle : bookmark.title;
-        if (bookmark.hasJavascriptProtocol == null) {
-          bookmark.hasJavascriptProtocol = UrlUtils.hasJavascriptProtocol(bookmark.url);
-        }
-        if (bookmark.hasJavascriptProtocol && bookmark.shortUrl == null) {
-          bookmark.shortUrl = "javascript:...";
-        }
+        this.shortenJavascript(bookmark);
         const suggestionUrl = bookmark.shortUrl != null ? bookmark.shortUrl : bookmark.url;
-        return ranking.matches(queryTerms, suggestionUrl, suggestionTitle);
+        if (ranking.matches(queryTerms, suggestionUrl, suggestionTitle)) {
+          return true;
+        }
+        if (
+          searchesFolders && ranking.matches(queryTerms, suggestionUrl, bookmark.pathAndTitle)
+        ) {
+          matchedByFolder.add(bookmark);
+          return true;
+        }
+        return false;
       });
+    } else if (listsRecent) {
+      results = this.bookmarks
+        .toSorted((a, b) => (b.dateAdded ?? 0) - (a.dateAdded ?? 0))
+        .slice(0, maxRecentEntries);
+      results.forEach((bookmark) => this.shortenJavascript(bookmark));
     } else {
       results = [];
     }
@@ -333,13 +347,26 @@ export class Bookmark {
         queryTerms,
         description: "bookmark",
         url: bookmark.url,
-        title: usePathAndTitle ? bookmark.pathAndTitle : bookmark.title,
-        relevancyFunction: this.computeRelevancy,
+        title: usePathAndTitle || matchedByFolder.has(bookmark)
+          ? bookmark.pathAndTitle
+          : bookmark.title,
+        relevancyFunction: queryTerms.length > 0
+          ? this.computeRelevancy
+          : () => bookmark.dateAdded ?? 0,
         shortUrl: bookmark.shortUrl,
         deDuplicate: bookmark.shortUrl == null,
       });
     });
     return suggestions;
+  }
+
+  shortenJavascript(bookmark) {
+    if (bookmark.hasJavascriptProtocol == null) {
+      bookmark.hasJavascriptProtocol = UrlUtils.hasJavascriptProtocol(bookmark.url);
+    }
+    if (bookmark.hasJavascriptProtocol && bookmark.shortUrl == null) {
+      bookmark.shortUrl = "javascript:...";
+    }
   }
 
   async refresh() {
@@ -475,7 +502,8 @@ export class History {
   // - seenTabToOpenCompletionList: true if the user has typed only <Tab>, and nothing else.
   //   We interpret this to mean that they want to see all of their history in the Vomnibar, sorted
   //   by recency.
-  async filter({ queryTerms, seenTabToOpenCompletionList }) {
+  // - listsRecent: true to return the pages visited last when the query is empty.
+  async filter({ queryTerms, seenTabToOpenCompletionList, listsRecent }) {
     await HistoryCache.onLoaded();
 
     let results;
@@ -485,6 +513,10 @@ export class History {
     } else if (seenTabToOpenCompletionList) {
       // The user has typed <Tab> to open the entire history (sorted by recency).
       results = HistoryCache.history;
+    } else if (listsRecent) {
+      results = HistoryCache.history
+        .toSorted((a, b) => (b.lastVisitTime ?? 0) - (a.lastVisitTime ?? 0))
+        .slice(0, maxRecentEntries);
     } else {
       results = [];
     }
@@ -517,6 +549,53 @@ export class History {
     // Average out the word score and the recency. Recency has the ability to pull the score up, but
     // not down.
     return (wordRelevancy + Math.max(recencyScore, wordRelevancy)) / 2;
+  }
+}
+
+// The sites which the user visits most, with one page for each. They come from the history of the last
+// 30 days, since chrome.topSites would take another permission.
+export class TopSites {
+  refresh() {
+    this.sites = null;
+  }
+
+  async filter({ queryTerms }) {
+    await HistoryCache.onLoaded();
+    this.sites ??= this.findSites(HistoryCache.history);
+    return this.sites
+      .map((site, i) => ({ ...site, rank: i }))
+      .filter(({ url, title }) => ranking.matches(queryTerms, url, title))
+      .map(({ url, title, rank }) =>
+        new Suggestion({
+          queryTerms,
+          description: "topSite",
+          url,
+          title: title || url,
+          relevancy: queryTerms.length > 0
+            ? ranking.wordRelevancy(queryTerms, url, title)
+            : 1 / (rank + 1),
+        })
+      );
+  }
+
+  findSites(history) {
+    const since = Date.now() - 30 * 24 * 60 * 60 * 1000;
+    const pages = history
+      .filter((page) =>
+        page.visitCount >= 3 && page.lastVisitTime >= since && /^https?:/.test(page.url)
+      )
+      .sort((a, b) => b.visitCount - a.visitCount);
+    const pageByHost = new Map();
+    for (const page of pages) {
+      const host = page.url.split("/", 3)[2];
+      if (!pageByHost.has(host)) {
+        pageByHost.set(host, page);
+      }
+      if (pageByHost.size === maxRecentEntries) {
+        break;
+      }
+    }
+    return [...pageByHost.values()];
   }
 }
 
@@ -808,6 +887,14 @@ SearchEngine.debug = false;
 // returns the top 10. All queries from the vomnibar come through a multi completer.
 const maxResults = 10;
 
+// How many of the newest bookmarks and pages are looked at before the user has typed anything. Some of
+// them are left out, since they're listed as another kind already.
+const maxRecentEntries = 50;
+
+// The kinds of entries in the list of everything, in their order there. A page which is of more than
+// one kind is listed only as the first of them.
+const kindsInOrder = [["tab"], ["domain", "topSite"], ["bookmark"], ["history"]];
+
 export class Multi {
   constructor(completers) {
     this.completers = completers;
@@ -833,11 +920,14 @@ export class Multi {
     const queryTerms = request.queryTerms;
 
     // We only support showing results when there are no query terms via Vomnibar.activateTabSelection,
-    // where we show the list of open tabs by recency, and Vomnibar.activateNotes, where we show the
-    // newest notes first.
+    // where we show the list of open tabs by recency, Vomnibar.activateNotes, where we show the newest
+    // notes first, and Vomnibar.activate, if the user wants that.
+    await Settings.onLoaded();
+    const isOmni = searchEngineCompleter != null;
+    const listsRecent = isOmni && queryTerms.length === 0 && Settings.get("listBeforeTyping");
     const listsEverything = this.completers.length == 1 &&
       (this.completers[0] instanceof Tab || this.completers[0] instanceof Notes);
-    if (queryTerms.length == 0 && !listsEverything) {
+    if (queryTerms.length == 0 && !listsEverything && !listsRecent) {
       return [];
     }
 
@@ -845,11 +935,14 @@ export class Multi {
 
     // If the user's query matches one of their custom search engines, then use only that engine to
     // provide completions for their query.
+    const isGrouped = isOmni && !queryMatchesUserSearchEngine &&
+      (listsRecent || Settings.get("groupKinds"));
     const completers = queryMatchesUserSearchEngine
       ? [searchEngineCompleter]
-      : this.completers.filter((c) => c != searchEngineCompleter);
+      : this.completers.filter((c) =>
+        c != searchEngineCompleter && (isGrouped || !(c instanceof TopSites))
+      );
 
-    await Settings.onLoaded();
     ranking.RegexpCache.useMigemo = Boolean(Settings.get("migemo"));
     const has = (type) => this.completers.some((c) => c instanceof type);
     const meaningsSetting = has(ReadPages)
@@ -864,14 +957,18 @@ export class Multi {
     ]);
     ranking.RegexpCache.clear();
 
-    const promises = completers.map((c) => c.filter(request));
+    const promises = completers.map((c) => c.filter({ ...request, listsRecent }));
     let results = (await Promise.all(promises)).flat(1);
-    results = this.postProcessSuggestions(request, queryTerms, results);
+    if (listsRecent) {
+      // The user is looking at the current tab already.
+      results = results.filter((s) => s.description !== "tab" || s.relevancy > 0);
+    }
+    results = this.postProcessSuggestions(request, queryTerms, results, isGrouped);
     return results;
   }
 
   // Rank them, simplify the URLs, and de-duplicate suggestions with the same simplified URL.
-  postProcessSuggestions(request, queryTerms, suggestions) {
+  postProcessSuggestions(request, queryTerms, suggestions, isGrouped = false) {
     // These rank pages by their text, which isn't here.
     const areRankedByText = this.completers.some((c) =>
       c instanceof ReadPages || c instanceof TabText
@@ -884,21 +981,38 @@ export class Multi {
     // Words with the same meaning come after all of the matches for the text itself.
     suggestions.sort((a, b) => (a.isRelated - b.isRelated) || (b.relevancy - a.relevancy));
 
+    let kindSize = Infinity;
+    if (isGrouped) {
+      const getOrder = (s) => kindsInOrder.findIndex((kinds) => kinds.includes(s.description));
+      // The sort is stable, so each kind keeps the order from above.
+      suggestions.sort((a, b) => (a.isRelated - b.isRelated) || (getOrder(a) - getOrder(b)));
+      kindSize = Math.min(20, Math.max(1, Math.floor(Settings.get("kindSize")) || 4));
+    }
+    const countByKind = {};
+
     const seenUrls = new Set();
     const dedupedSuggestions = [];
     // The user wrote the notes themselves, so none of them is left out.
-    const limit = this.completers.some((c) => c instanceof Notes) ? Infinity : maxResults;
+    const limit = isGrouped || this.completers.some((c) => c instanceof Notes)
+      ? Infinity
+      : maxResults;
     for (const s of suggestions) {
       if (dedupedSuggestions.length === limit) {
         break;
       }
-      if (s.deDuplicate) {
+      const kind = kindsInOrder.findIndex((kinds) => kinds.includes(s.description));
+      if ((countByKind[kind] ?? 0) >= kindSize) {
+        continue;
+      }
+      if (s.deDuplicate || isGrouped) {
         const url = s.shortenUrl();
-        if (seenUrls.has(url)) {
+        // Two tabs with the same page are still two tabs.
+        if (s.deDuplicate && seenUrls.has(url)) {
           continue;
         }
         seenUrls.add(url);
       }
+      countByKind[kind] = (countByKind[kind] ?? 0) + 1;
       dedupedSuggestions.push(s);
     }
 

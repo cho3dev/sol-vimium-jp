@@ -23,17 +23,21 @@ import { getKind, showKindIcon } from "./kind_icons.js";
 import { canHaveDetail, detailToHtml, getDetail, showsText } from "./list_detail.js";
 import * as userSearchEngines from "../background_scripts/user_search_engines.js";
 
-// The command which opens each list. The name of the list has its key in front.
+// The command which opens each list: in the current tab, in a new one, and in a split view. The name of the list has its key in front.
 const commandsByCompleter = {
-  bookmarks: ["Vomnibar.activateBookmarks", "Vomnibar.activateBookmarksInNewTab"],
+  bookmarks: [
+    "Vomnibar.activateBookmarks",
+    "Vomnibar.activateBookmarksInNewTab",
+    "Vomnibar.activateBookmarksInSplitView",
+  ],
   commands: ["Vomnibar.activateCommandSelection"],
   copies: ["Vomnibar.activateCopies"],
   headings: ["Vomnibar.activateHeadings"],
   notes: ["Vomnibar.activateNotes"],
-  omni: ["Vomnibar.activate", "Vomnibar.activateInNewTab"],
+  omni: ["Vomnibar.activate", "Vomnibar.activateInNewTab", "Vomnibar.activateInSplitView"],
   pages: ["Vomnibar.activateReadPages"],
   sentences: ["Vomnibar.activateSentences"],
-  tabs: ["Vomnibar.activateTabSelection"],
+  tabs: ["Vomnibar.activateTabSelection", null, "Vomnibar.activateTabSelectionInSplitView"],
   tabText: ["Vomnibar.activateTabText"],
 };
 
@@ -57,6 +61,7 @@ export async function activate(options) {
     completer: "omni",
     query: "",
     newTab: false,
+    splitView: false,
     selectFirst: false,
     keyword: null,
     prefixCount: 1,
@@ -71,7 +76,7 @@ export async function activate(options) {
   ui.setPageItems(options.headings ?? options.sentences ?? options.copies);
   ui.refreshCompletions();
   ui.setInitialSelectionValue(options.selectFirst ? 0 : -1);
-  ui.setForceNewTab(options.newTab);
+  ui.setTarget(options.splitView ? "split" : options.newTab ? "tab" : "current");
   ui.updateLook();
   ui.setQuery(options.query);
   ui.setPrefixCount(options.prefixCount);
@@ -113,8 +118,9 @@ class VomnibarUI {
   setInitialSelectionValue(initialSelectionValue) {
     this.initialSelectionValue = initialSelectionValue;
   }
-  setForceNewTab(forceNewTab) {
-    this.forceNewTab = forceNewTab;
+  // Where to open the selected entry: "current", "tab" or "split".
+  setTarget(target) {
+    this.target = target;
   }
 
   // name: one of [omni, bookmarks, commands, tabs].
@@ -143,7 +149,7 @@ class VomnibarUI {
     const name = I18n.get(`list_${completerName}`);
     this.listName.textContent = name;
     const names = commandsByCompleter[completerName];
-    const command = names[this.forceNewTab ? 1 : 0] ?? names[0];
+    const command = names[["current", "tab", "split"].indexOf(this.target)] ?? names[0];
     const { commandToOptionsToKeys } = await chrome.storage.session.get("commandToOptionsToKeys");
     const key = commandToOptionsToKeys?.[command]?.[""]?.[0];
     if (key && this.completerName === completerName) {
@@ -157,7 +163,7 @@ class VomnibarUI {
   updateKeys() {
     const keys = [
       ["Ctrl+J K", I18n.get("list_move")],
-      ["Enter", I18n.get("list_choose")],
+      ["Enter", I18n.get(this.target === "split" ? "list_chooseForSplitView" : "list_choose")],
       // The other lists show a picture, which fits.
       this.isDetailShown() && showsText(this.completerName) && ["Ctrl+D U", I18n.get("list_scrollDetail")],
       this.canRemoveSelected() && ["Shift+Delete", I18n.get("list_remove")],
@@ -225,7 +231,8 @@ class VomnibarUI {
     const lastList = {
       completer: this.completerName,
       query,
-      newTab: Boolean(this.forceNewTab),
+      newTab: this.target === "tab",
+      splitView: this.target === "split",
       selectFirst: this.initialSelectionValue === 0,
       selected: this.getKey(this.completions[this.selection]),
     };
@@ -499,6 +506,7 @@ class VomnibarUI {
         (action === "tab") &&
         (this.completerName === "omni") &&
         !this.seenTabToOpenCompletionList &&
+        (this.completions.length === 0) &&
         (this.input.value.trim().length === 0)
       ) {
         this.seenTabToOpenCompletionList = true;
@@ -610,8 +618,8 @@ class VomnibarUI {
     const waitingOnCompletions = this.completions.length == 0;
     const completion = this.completions[this.selection];
 
-    const openInNewTab = this.forceNewTab || event.shiftKey || event.ctrlKey || event.altKey ||
-      event.metaKey;
+    const hasModifier = event.shiftKey || event.ctrlKey || event.altKey || event.metaKey;
+    const target = hasModifier ? "tab" : this.target;
 
     // If the user types something and hits enter without selecting a completion from the list,
     // then:
@@ -638,7 +646,7 @@ class VomnibarUI {
       // (waitingOnCompletions).
       if (this.isUserSearchEngineActive()) {
         query = UrlUtils.createSearchUrl(query, this.activeUserSearchEngine.url);
-        this.hide(() => this.launchUrl(query, openInNewTab));
+        this.hide(() => this.launchUrl(query, target));
         return;
       }
 
@@ -658,20 +666,20 @@ class VomnibarUI {
         // TODO(philc):
         const isUrl = await UrlUtils.isUrl(query);
         if (isUrl) {
-          this.hide(() => this.launchUrl(query, openInNewTab));
+          this.hide(() => this.launchUrl(query, target));
         } else {
           this.hide(() =>
-            chrome.runtime.sendMessage({
-              handler: "launchSearchQuery",
-              query,
-              openInNewTab,
-            })
+            chrome.runtime.sendMessage(
+              target === "split"
+                ? { handler: "openUrlInSplitView", url: query }
+                : { handler: "launchSearchQuery", query, openInNewTab: target === "tab" },
+            )
           );
         }
       }
     } else if (isPrimarySearchSuggestion(completion)) {
       query = UrlUtils.createSearchUrl(query, completion.searchUrl);
-      this.hide(() => this.launchUrl(query, openInNewTab));
+      this.hide(() => this.launchUrl(query, target));
     } else if (completion.command) {
       this.hide(async () => {
         await chrome.runtime.sendMessage({
@@ -681,7 +689,7 @@ class VomnibarUI {
         });
       });
     } else {
-      this.hide(() => this.openCompletion(completion, openInNewTab, query));
+      this.hide(() => this.openCompletion(completion, target, query));
     }
   }
 
@@ -827,7 +835,7 @@ class VomnibarUI {
     this.input.focus();
   }
 
-  openCompletion(completion, openInNewTab, query) {
+  openCompletion(completion, target, query) {
     if (completion.headingIndex != null) {
       UIComponentMessenger.postMessage({ name: "goToHeading", index: completion.headingIndex });
     } else if (completion.sentenceIndex != null) {
@@ -839,26 +847,26 @@ class VomnibarUI {
     } else if (completion.copyId != null) {
       UIComponentMessenger.postMessage({ name: "copyAgain", id: completion.copyId });
     } else if (completion.noteId != null) {
+      const openInNewTab = target === "tab";
       chrome.runtime.sendMessage({ handler: "goToNote", id: completion.noteId, openInNewTab });
     } else if (this.completerName === "tabText") {
       chrome.runtime.sendMessage({ handler: "goToTabText", id: completion.tabId, query });
     } else if (completion.description == "tab") {
-      chrome.runtime.sendMessage({ handler: "selectSpecificTab", id: completion.tabId });
+      const handler = target === "split" ? "openTabInSplitView" : "selectSpecificTab";
+      chrome.runtime.sendMessage({ handler, id: completion.tabId });
     } else {
-      this.launchUrl(completion.url, openInNewTab);
+      this.launchUrl(completion.url, target);
     }
   }
 
-  async launchUrl(url, openInNewTab) {
+  async launchUrl(url, target) {
     // If the URL is a bookmarklet (so, prefixed with "javascript:"), then always open it in the
     // current tab.
-    if (openInNewTab && UrlUtils.hasJavascriptProtocol(url)) {
-      openInNewTab = false;
+    if (UrlUtils.hasJavascriptProtocol(url)) {
+      target = "current";
     }
-    await chrome.runtime.sendMessage({
-      handler: openInNewTab ? "openUrlInNewTab" : "openUrlInCurrentTab",
-      url,
-    });
+    const handlers = { tab: "openUrlInNewTab", split: "openUrlInSplitView" };
+    await chrome.runtime.sendMessage({ handler: handlers[target] ?? "openUrlInCurrentTab", url });
   }
 
   initDom() {

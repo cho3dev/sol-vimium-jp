@@ -354,6 +354,71 @@ context("multi completer", () => {
     assert.isTrue(results[0].html.includes("note 12"));
   });
 
+  should("group what `o` lists by kind", async () => {
+    await Settings.load();
+    const make = (description, url, relevancy, options) =>
+      new completers.Suggestion({
+        description,
+        url: `http://${url}`,
+        title: "x",
+        relevancy,
+        html: url,
+        ...options,
+      });
+    const all = {
+      filter: () => [
+        ...["h1", "h2", "h3", "h4", "h5", "same", "b1"].map((u, i) => make("history", u, 9 - i)),
+        make("bookmark", "b1", 1),
+        make("tab", "same", 0.1, { deDuplicate: false }),
+        make("tab", "same", 0.2, { deDuplicate: false }),
+        make("domain", "d", 2),
+      ],
+    };
+    const omni = new completers.Multi([all, new completers.SearchEngine()]);
+    const list = async () => (await filterCompleter(omni, ["x"])).map((s) => s.html).join(" ");
+    assert.equal("same same d b1 h1 h2 h3 h4", await list());
+    Settings._settings.kindSize = 1;
+    assert.equal("same d b1 h1", await list());
+    Settings._settings.kindSize = 4;
+    // Without groups, the best match comes first, whatever it is.
+    Settings._settings.groupKinds = false;
+    assert.isTrue((await list()).startsWith("h1 h2 h3"));
+    Settings._settings.groupKinds = true;
+  });
+
+  should("find bookmarks by the names of their folders", async () => {
+    await Settings.load();
+    const page = { title: "Vimium", url: "https://v/", dateAdded: 2 };
+    const old = { title: "Old", url: "https://o/", dateAdded: 1 };
+    const tree = [{ title: "Work", children: [{ title: "Projects", children: [page] }, old] }];
+    stub(chrome.bookmarks, "getTree", () => tree);
+    const completer = new completers.Bookmark();
+    const titles = async (...terms) =>
+      (await filterCompleter(completer, terms)).map((s) => s.title).join();
+    assert.equal("/Work/Projects/Vimium", await titles("projects"));
+    assert.equal("Vimium", await titles("vimium"));
+    assert.equal("/Work/Projects/Vimium", await titles("work", "vimium"));
+    Settings._settings.bookmarkFolders = false;
+    assert.equal("", await titles("projects"));
+    Settings._settings.bookmarkFolders = true;
+    const recent = await completer.filter({ queryTerms: [], query: "", listsRecent: true });
+    assert.equal("Vimium,Old", recent.map((s) => s.title).join());
+  });
+
+  should("take the most visited page of each site", () => {
+    const now = Date.now();
+    const visit = (url, visitCount, lastVisitTime = now) => ({ url, visitCount, lastVisitTime });
+    const sites = new completers.TopSites().findSites([
+      visit("https://a/1", 5),
+      visit("https://a/2", 8),
+      visit("https://b/", 20),
+      visit("https://rare/", 2),
+      visit("https://past/", 99, now - 1000 * 60 * 60 * 24 * 40),
+      visit("chrome://settings", 50),
+    ]);
+    assert.equal(["https://b/", "https://a/2"], sites.map(({ url }) => url));
+  });
+
   should("deduplicate suggestions with the same URL", async () => {
     const make = (url, relevancy) => new completers.Suggestion({ url, relevancy, html: url });
     const fakeCompleter = {

@@ -20,6 +20,16 @@ for (const area of ["tabs", "windows"]) {
     chrome[area][name] ??= event;
   }
 }
+chrome.history = {
+  search: async () => [
+    { url: "https://often/", title: "Often", visitCount: 9, lastVisitTime: Date.now() },
+    { url: "https://once/", title: "Once", visitCount: 1, lastVisitTime: Date.now() },
+  ],
+  onVisited: event,
+  onVisitRemoved: event,
+};
+chrome.bookmarks ??= {};
+chrome.bookmarks.getTree ??= async () => [];
 await import("../../background_scripts/main.js");
 const { defaultKeyMappings } = await import("../../background_scripts/commands.js");
 const { list } = await import("../../background_scripts/all_commands.js");
@@ -247,6 +257,96 @@ context("wiring", () => {
     });
     assert.equal(1, removed.length);
     assert.equal("showMessage,1,Closed 1 tab. X reopens it", sent.at(-1).join());
+  });
+
+  should("show tabs side by side", async () => {
+    const calls = [];
+    tabs = tabs.map((tab, i) => ({
+      ...tab,
+      index: i,
+      windowId: 1,
+      groupId: -1,
+      pinned: false,
+      splitViewId: -1,
+    }));
+    const run = (command) =>
+      send({ handler: "runBackgroundCommand", registryEntry: { command, options: {} } });
+    // Older versions of Chrome can't do this.
+    await run("addSplitView");
+    assert.equal("showMessage,1,This takes Chrome 155 or later", sent.at(-1).join());
+    chrome.tabs.createSplit = async (ids) => {
+      calls.push(`split ${ids}`);
+      const [a, b] = ids.map((id) => tabs.find((t) => t.id === id));
+      assert.equal(1, Math.abs(a.index - b.index));
+      a.splitViewId = b.splitViewId = 7;
+    };
+    chrome.tabs.unsplit = async (id) => {
+      calls.push(`unsplit ${id}`);
+      tabs.filter((t) => t.splitViewId === id).forEach((t) => t.splitViewId = -1);
+    };
+    stub(chrome.tabs, "move", async (id, { index }) => {
+      const tab = tabs.find((t) => t.id === id);
+      tabs = tabs.filter((t) => t.id !== id);
+      tabs.splice(index, 0, tab);
+      tabs.forEach((t, i) => t.index = i);
+    });
+    stub(chrome.tabs, "create", async (config) => {
+      calls.push(`create ${config.url} ${config.splitWithTabId}`);
+      return { id: 20 };
+    });
+    const order = () => tabs.map((t) => t.id).join("");
+    try {
+      await run("separateSplitView");
+      assert.equal("showMessage,1,This tab isn't in a split view", sent.at(-1).join());
+      await send({ handler: "openUrlInSplitView", url: "https://new/" });
+      assert.equal("create https://new/ 1", calls.pop());
+      // A tab from the right, and then another one in its place. The first one stays open.
+      await send({ handler: "openTabInSplitView", id: 3 });
+      assert.equal(["1324", "split 1,3", "select,3"], [order(), calls.pop(), sent.at(-1).join()]);
+      await send({ handler: "openTabInSplitView", id: 4 });
+      assert.equal(["1432", "unsplit 7,split 1,4"], [order(), calls.splice(0).join()]);
+      assert.equal(0, removed.length);
+      // The other side shows the next page.
+      stub(chrome.tabs, "update", async (id, change) => calls.push(`${id} ${change.url ?? ""}`));
+      await send({ handler: "openUrlInSplitView", url: "https://next/" });
+      assert.equal("4 https://next/,4 ", calls.splice(0).join());
+      await run("reverseSplitViewTabs");
+      assert.equal("4132", order());
+      // A tab from the left goes to the right too.
+      await run("separateSplitView");
+      await send({ handler: "openTabInSplitView", id: 4 });
+      assert.equal("1432", order());
+      await run("addSplitView");
+      assert.equal("showMessage,1,There are two tabs here already", sent.at(-1).join());
+      await run("closeSplitViewTabs");
+      assert.equal("1,4", removed.join());
+      calls.length = 0;
+      Settings._settings.splitView = false;
+      tabs.push({ id: 1, url: "https://a/", splitViewId: -1 });
+      await send({ handler: "openUrlInSplitView", url: "https://new/" });
+      assert.equal(0, calls.length);
+    } finally {
+      Settings._settings.splitView = true;
+      delete chrome.tabs.createSplit;
+      delete chrome.tabs.unsplit;
+    }
+  });
+
+  should("list something for `o` before anything is typed", async () => {
+    const list = async () =>
+      (await send({
+        handler: "filterCompletions",
+        completerName: "omni",
+        queryTerms: [],
+        query: "",
+      })).map((c) => `${c.description} ${c.url}`);
+    await send({ handler: "refreshCompletions", completerName: "omni" });
+    const entries = await list();
+    assert.isTrue(entries[0].startsWith("tab "));
+    assert.equal(["topSite https://often/", "history https://once/"], entries.slice(-2));
+    Settings._settings.listBeforeTyping = false;
+    assert.equal([], await list());
+    Settings._settings.listBeforeTyping = true;
   });
 
   should("have a function for each command, and a command for each key", () => {

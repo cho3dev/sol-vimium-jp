@@ -285,6 +285,31 @@ b: http://b.com/?q=%s description
             </label>
             <div class="example" data-i18n="options_movePageWithList_help">The list is see-through. Esc goes back to where you were.</div>
           </div>
+          <div class="item">
+            <label class="boolean-label">
+              <input name="listBeforeTyping" type="checkbox" />
+              <span data-i18n="options_listBeforeTyping">List something in <tt>o</tt> before you type</span>
+            </label>
+            <div class="example" data-i18n="options_listBeforeTyping_help">The tabs you used last, the sites you visit most, your newest bookmarks and the pages you visited last.</div>
+          </div>
+          <div class="item">
+            <label class="boolean-label">
+              <input name="groupKinds" type="checkbox" />
+              <span data-i18n="options_groupKinds">In <tt>o</tt>, list tabs first, then sites, bookmarks and history</span>
+            </label>
+            <div class="example" data-i18n="options_groupKinds_help">A page is listed once, as the first of these that it is.</div>
+          </div>
+          <div class="item">
+            <h4 data-i18n="options_kindSize">How many of each kind <tt>o</tt> lists</h4>
+            <input name="kindSize" type="number" min="1" max="20" />
+          </div>
+          <div class="item">
+            <label class="boolean-label">
+              <input name="bookmarkFolders" type="checkbox" />
+              <span data-i18n="options_bookmarkFolders">Search the names of the bookmarks' folders too</span>
+            </label>
+            <div class="example" data-i18n="options_bookmarkFolders_help">In <tt>o</tt> and <tt>b</tt>. Bookmarks found this way are listed with their folders.</div>
+          </div>
         </div>
 
         <h3 data-i18n="options_group_visual">Visual mode</h3>
@@ -357,6 +382,13 @@ b: http://b.com/?q=%s description
               <span data-i18n="options_hideFixedElements">Hide bars, banners and dialogs with <tt>zx</tt></span>
             </label>
             <div class="example" data-i18n="options_hideFixedElements_help">Press it again to bring them back.</div>
+          </div>
+          <div class="item">
+            <label class="boolean-label">
+              <input name="splitView" type="checkbox" />
+              <span data-i18n="options_splitView">Show two tabs side by side, with keys which start with <tt>w</tt></span>
+            </label>
+            <div class="example" data-i18n="options_splitView_help"><tt>wf</tt> opens a link on the other side, <tt>wT</tt> an open tab, and <tt>ws</tt> separates the two. Chrome 155 or later.</div>
           </div>
         </div>
 

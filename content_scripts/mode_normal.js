@@ -280,6 +280,14 @@ const NormalModeCommands = {
     await MarkdownCopy.copyText(text, I18n.count("tabs_copied", count));
   },
 
+  openCopiedUrlInSplitView() {
+    if (Settings.get("splitView")) {
+      HUD.pasteFromClipboard((url) =>
+        chrome.runtime.sendMessage({ handler: "openUrlInSplitView", url })
+      );
+    }
+  },
+
   openCopiedUrlInNewTab(count, request) {
     HUD.pasteFromClipboard((url) =>
       chrome.runtime.sendMessage({
@@ -488,6 +496,8 @@ const NormalModeCommands = {
   "LinkHints.activateModeToOpenInNewTab": LinkHints.activateModeToOpenInNewTab.bind(LinkHints),
   "LinkHints.activateModeToOpenInNewForegroundTab": LinkHints.activateModeToOpenInNewForegroundTab
     .bind(LinkHints),
+  "LinkHints.activateModeToOpenInSplitView": LinkHints.activateModeToOpenInSplitView
+    .bind(LinkHints),
   "LinkHints.activateModeByText": LinkHints.activateModeByText.bind(LinkHints),
   "LinkHints.activateModeByTextInNewTab": LinkHints.activateModeByTextInNewTab.bind(LinkHints),
   "LinkHints.copyAsMarkdown": () => LinkHints.copyBlock(false),
@@ -500,6 +510,11 @@ const NormalModeCommands = {
 
   "Vomnibar.activate": Vomnibar.activate.bind(Vomnibar),
   "Vomnibar.activateInNewTab": Vomnibar.activateInNewTab.bind(Vomnibar),
+  "Vomnibar.activateInSplitView": Vomnibar.activateInSplitView.bind(Vomnibar),
+  "Vomnibar.activateTabSelectionInSplitView": Vomnibar.activateTabSelectionInSplitView
+    .bind(Vomnibar),
+  "Vomnibar.activateBookmarksInSplitView": Vomnibar.activateBookmarksInSplitView.bind(Vomnibar),
+  "Vomnibar.activateEditUrlInSplitView": Vomnibar.activateEditUrlInSplitView.bind(Vomnibar),
   "Vomnibar.activateTabSelection": Vomnibar.activateTabSelection.bind(Vomnibar),
   "Vomnibar.activateBookmarks": Vomnibar.activateBookmarks.bind(Vomnibar),
   "Vomnibar.activateBookmarksInNewTab": Vomnibar.activateBookmarksInNewTab.bind(Vomnibar),

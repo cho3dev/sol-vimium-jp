@@ -160,6 +160,18 @@ const COPY_LINK_URL = {
     }
   },
 };
+const OPEN_IN_SPLIT_VIEW = {
+  name: "open-in-split-view",
+  indicator: "hints_openInSplitView",
+  linkActivator(link) {
+    // A link like "javascript:..." only does something in its own page.
+    if (/^javascript:/i.test(link.href)) {
+      DomUtils.simulateClick(link);
+    } else {
+      chrome.runtime.sendMessage({ handler: "openUrlInSplitView", url: link.href });
+    }
+  },
+};
 const OPEN_INCOGNITO = {
   name: "open-incognito",
   indicator: "hints_openIncognito",
@@ -253,6 +265,7 @@ const availableModes = [
   COPY_BLOCK,
   COPY_BLOCK_AND_OPEN_CHAT,
   WRITE_NOTE,
+  OPEN_IN_SPLIT_VIEW,
 ];
 
 const HintCoordinator = {
@@ -324,7 +337,9 @@ const HintCoordinator = {
       return [];
     }
 
-    const requireHref = [COPY_LINK_URL, OPEN_INCOGNITO].includes(availableModes[modeIndex]);
+    const requireHref = [COPY_LINK_URL, OPEN_INCOGNITO, OPEN_IN_SPLIT_VIEW].includes(
+      availableModes[modeIndex],
+    );
     // If link hints is launched within the help dialog, then we only offer hints from that frame.
     // This improves the usability of the help dialog on the options page (particularly for
     // selecting command names).
@@ -540,6 +555,11 @@ const LinkHints = {
   },
   activateModeWithQueue() {
     this.activateMode(1, { mode: OPEN_WITH_QUEUE });
+  },
+  activateModeToOpenInSplitView(count) {
+    if (Settings.get("splitView")) {
+      this.activateMode(count, { mode: OPEN_IN_SPLIT_VIEW });
+    }
   },
   activateModeToOpenIncognito(count) {
     this.activateMode(count, { mode: OPEN_INCOGNITO });

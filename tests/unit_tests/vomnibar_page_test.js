@@ -166,7 +166,7 @@ context("vomnibar page", () => {
     assert.isTrue(ui.canRemoveSelected());
     await ui.removeSelected();
     assert.equal("2", ui.completions.map(({ noteId }) => noteId).join());
-    ui.openCompletion(ui.completions[0], true);
+    ui.openCompletion(ui.completions[0], "tab");
     const { handler, id, openInNewTab } = sent.at(-1);
     assert.equal("goToNote,2,true", [handler, id, openInNewTab].join());
   });
@@ -402,6 +402,28 @@ context("vomnibar page", () => {
     await vomnibarPage.activate({ completer: "tabText", selectFirst: true });
     await wait();
     assert.equal(["Ctrl+J K", "Enter", "Ctrl+D U", "Shift+Delete", "Esc"], shownKeys());
+  });
+
+  should("open entries next to the current tab", async () => {
+    const sent = [];
+    const entries = [
+      { description: "tab", tabId: 5, url: "https://a/", html: "" },
+      { description: "history", url: "https://b/", html: "" },
+    ];
+    stub(chrome.runtime, "sendMessage", (message) => {
+      sent.push(message);
+      return Promise.resolve(message.handler === "filterCompletions" ? entries : null);
+    });
+    await vomnibarPage.activate({ completer: "tabs", selectFirst: true, splitView: true });
+    await ui.handleEnterKey(newKeyEvent({ key: "Enter" }));
+    ui.onHidden();
+    assert.equal(["openTabInSplitView", 5], [sent.at(-1).handler, sent.at(-1).id]);
+    ui.openCompletion(entries[1], "split");
+    assert.equal(["openUrlInSplitView", "https://b/"], [sent.at(-1).handler, sent.at(-1).url]);
+    await ui.launchUrl("javascript:x", "split");
+    assert.equal("openUrlInCurrentTab", sent.at(-1).handler);
+    await vomnibarPage.activate({ completer: "omni", splitView: true });
+    assert.isTrue(ui.keysLabel.textContent.includes(I18n.get("list_chooseForSplitView")));
   });
 
   should("show an icon for each kind of entry in the list of everything", async () => {

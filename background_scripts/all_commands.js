@@ -143,6 +143,19 @@ const list = [
   },
 
   {
+    name: "openCopiedUrlInSplitView",
+    desc: "Open the clipboard's URL next to this tab",
+    group: "navigation",
+    noRepeat: true,
+  },
+
+  {
+    name: "LinkHints.activateModeToOpenInSplitView",
+    desc: "Open a link next to this tab",
+    group: "navigation",
+  },
+
+  {
     name: "goUp",
     desc: "Go up the URL hierarchy",
     group: "navigation",
@@ -387,6 +400,46 @@ const list = [
   },
 
   {
+    name: "Vomnibar.activateInSplitView",
+    desc: "Open URL, bookmark or history entry next to this tab",
+    group: "vomnibar",
+    options: {
+      query: "The text to prefill the Vomnibar with.",
+      keyword: 'The keyword of a search engine defined in the "Custom search engines" ' +
+        "section of the Neovimium Options page. The Vomnibar will be scoped to use that search engine.",
+    },
+    topFrame: true,
+    noRepeat: true,
+  },
+
+  {
+    name: "Vomnibar.activateBookmarksInSplitView",
+    desc: "Open a bookmark next to this tab",
+    group: "vomnibar",
+    options: {
+      query: "The text to prefill the Vomnibar with.",
+    },
+    topFrame: true,
+    noRepeat: true,
+  },
+
+  {
+    name: "Vomnibar.activateTabSelectionInSplitView",
+    desc: "Show an open tab next to this tab",
+    group: "vomnibar",
+    topFrame: true,
+    noRepeat: true,
+  },
+
+  {
+    name: "Vomnibar.activateEditUrlInSplitView",
+    desc: "Edit the current URL and open it next to this tab",
+    group: "vomnibar",
+    topFrame: true,
+    noRepeat: true,
+  },
+
+  {
     name: "Vomnibar.activateBookmarks",
     desc: "Open a bookmark",
     group: "vomnibar",
@@ -616,6 +669,46 @@ const list = [
     group: "tabs",
     background: true,
     repeatLimit: 20,
+  },
+
+  {
+    name: "addSplitView",
+    desc: "Open a new tab next to this tab",
+    group: "tabs",
+    background: true,
+    noRepeat: true,
+  },
+
+  {
+    name: "duplicateTabInSplitView",
+    desc: "Duplicate the current tab next to it",
+    group: "tabs",
+    background: true,
+    noRepeat: true,
+  },
+
+  {
+    name: "reverseSplitViewTabs",
+    desc: "Swap the two tabs of a split view",
+    group: "tabs",
+    background: true,
+    noRepeat: true,
+  },
+
+  {
+    name: "separateSplitView",
+    desc: "Separate the two tabs of a split view",
+    group: "tabs",
+    background: true,
+    noRepeat: true,
+  },
+
+  {
+    name: "closeSplitViewTabs",
+    desc: "Close both tabs of a split view",
+    group: "tabs",
+    background: true,
+    noRepeat: true,
   },
 
   {

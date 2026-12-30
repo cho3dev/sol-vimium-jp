@@ -520,6 +520,21 @@ const defaultKeyMappings = {
   "<a-9>": "goToNumberedTab number=9",
   "<a-p>": "togglePinTab",
   "<a-m>": "toggleMuteTab",
+
+  // Showing two tabs side by side. In Vim, the commands for windows start with ctrl-w, which Chrome
+  // keeps for itself.
+  "wp": "openCopiedUrlInSplitView",
+  "wf": "LinkHints.activateModeToOpenInSplitView",
+  "wo": "Vomnibar.activateInSplitView",
+  "wb": "Vomnibar.activateBookmarksInSplitView",
+  "wT": "Vomnibar.activateTabSelectionInSplitView",
+  "we": "Vomnibar.activateEditUrlInSplitView",
+  "wt": "addSplitView",
+  "ys": "duplicateTabInSplitView",
+  "wr": "reverseSplitViewTabs",
+  "ws": "separateSplitView",
+  "wx": "closeSplitViewTabs",
+
   "zi": "zoomIn",
   "zo": "zoomOut",
   "z0": "zoomReset",
