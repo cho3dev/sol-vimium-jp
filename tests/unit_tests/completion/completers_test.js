@@ -342,6 +342,18 @@ context("multi completer", () => {
     assert.equal([], await filterCompleter(multiCompleter, []));
   });
 
+  should("list all of the notes, newest first, when the query is empty", async () => {
+    const notes = [];
+    for (let id = 12; id >= 1; id--) {
+      notes.push({ id, url: "http://example.com/", title: "page", text: `note ${id}`, quote: "" });
+    }
+    stub(chrome.storage.local, "get", async () => ({ notes }));
+    const completer = new completers.Multi([new completers.Notes()]);
+    const results = await filterCompleter(completer, []);
+    assert.equal(notes.map(({ id }) => id), results.map(({ noteId }) => noteId));
+    assert.isTrue(results[0].html.includes("note 12"));
+  });
+
   should("deduplicate suggestions with the same URL", async () => {
     const make = (url, relevancy) => new completers.Suggestion({ url, relevancy, html: url });
     const fakeCompleter = {

@@ -832,11 +832,12 @@ export class Multi {
     const query = request.query;
     const queryTerms = request.queryTerms;
 
-    // The only UX where we support showing results when there are no query terms is via
-    // Vomnibar.activateTabSelection, where we show the list of open tabs by recency.
-    const isTabCompleter = this.completers.length == 1 &&
-      this.completers[0] instanceof Tab;
-    if (queryTerms.length == 0 && !isTabCompleter) {
+    // We only support showing results when there are no query terms via Vomnibar.activateTabSelection,
+    // where we show the list of open tabs by recency, and Vomnibar.activateNotes, where we show the
+    // newest notes first.
+    const listsEverything = this.completers.length == 1 &&
+      (this.completers[0] instanceof Tab || this.completers[0] instanceof Notes);
+    if (queryTerms.length == 0 && !listsEverything) {
       return [];
     }
 
@@ -885,8 +886,10 @@ export class Multi {
 
     const seenUrls = new Set();
     const dedupedSuggestions = [];
+    // The user wrote the notes themselves, so none of them is left out.
+    const limit = this.completers.some((c) => c instanceof Notes) ? Infinity : maxResults;
     for (const s of suggestions) {
-      if (dedupedSuggestions.length === maxResults) {
+      if (dedupedSuggestions.length === limit) {
         break;
       }
       if (s.deDuplicate) {
