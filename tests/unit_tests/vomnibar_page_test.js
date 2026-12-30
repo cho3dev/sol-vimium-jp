@@ -394,8 +394,14 @@ context("vomnibar page", () => {
     assert.equal("0/1", ui.positionLabel.textContent);
     await vomnibarPage.activate({ completer: "tabs", selectFirst: true });
     await wait();
-    assert.equal(["Ctrl+J K", "Enter", "Ctrl+D U", "Shift+Delete", "Esc"], shownKeys());
+    assert.isTrue(ui.isDetailShown());
+    assert.equal(["Ctrl+J K", "Enter", "Shift+Delete", "Esc"], shownKeys());
+    // The key itself works there too.
+    assert.equal("detail-down", ui.actionFromKeyEvent(newKeyEvent({ key: "d", ctrlKey: true })));
     assert.equal("1/1", ui.positionLabel.textContent);
+    await vomnibarPage.activate({ completer: "tabText", selectFirst: true });
+    await wait();
+    assert.equal(["Ctrl+J K", "Enter", "Ctrl+D U", "Shift+Delete", "Esc"], shownKeys());
   });
 
   should("show an icon for each kind of entry in the list of everything", async () => {

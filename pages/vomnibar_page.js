@@ -158,7 +158,8 @@ class VomnibarUI {
     const keys = [
       ["Ctrl+J K", I18n.get("list_move")],
       ["Enter", I18n.get("list_choose")],
-      this.isDetailShown() && ["Ctrl+D U", I18n.get("list_scrollDetail")],
+      // The other lists show a picture, which fits.
+      this.isDetailShown() && showsText(this.completerName) && ["Ctrl+D U", I18n.get("list_scrollDetail")],
       this.canRemoveSelected() && ["Shift+Delete", I18n.get("list_remove")],
       ["Esc", I18n.get("list_close")],
     ].filter(Boolean);
