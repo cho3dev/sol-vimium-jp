@@ -62,7 +62,7 @@ const messagesIn = (language) => JSON.parse(read(`_locales/${language}/messages.
 const englishI18n = createI18n(messagesIn("en"));
 
 // A page with Vimium's content scripts loaded into it, as Chrome loads them.
-function openPage(html, { settings = {}, respond, url = "https://example.com/" } = {}) {
+function openPage(html, { settings = {}, respond, url = "https://example.com/", asModules = false } = {}) {
   const dom = new JSDOM(html, { runScripts: "outside-only", pretendToBeVisual: true, url });
   const w = dom.window;
   const highlights = new Map();
@@ -92,9 +92,12 @@ function openPage(html, { settings = {}, respond, url = "https://example.com/" }
   w.scrollTo = () => {};
   const files = JSON.parse(read("manifest.json")).content_scripts[0].js
     .filter((f) => f !== "content_scripts/vimium_frontend.js");
-  w.eval(files.map(read).join("\n;\n") + `
+  if (asModules) {
+    for (const file of files) w.eval(`(() => { "use strict";\n${read(file)}\n})()`);
+  }
+  w.eval((asModules ? "" : files.map(read).join("\n;\n")) + `
     ;globalThis.windowIsFocused = () => true; globalThis.frameId = 0;
-    Object.assign(globalThis, { FindMode, HUD, PageText, MigemoClient, Settings, FindModeHistory, FilterHints, NormalModeCommands, AlphabetHints, LinkHintsMode, LocalHints, LinkHints, Markdown, ReadPage, ChatText, HintCoordinator, OPEN_BY_TEXT, Headings, KeyGuide, KeyboardUtils, NormalMode, Vomnibar, Marks, FixedElements, CollectedText, MarkdownCopy, Sentences, JumpMode, JapaneseWords, ExpandSelection, ListPreview, TabPicture, PaceMode, Notes, Translation, CurrentSection, CopyHistory, VisualMode, Mode, COPY_BLOCK_AND_OPEN_CHAT });
+    ${asModules ? "" : "Object.assign(globalThis, { FindMode, HUD, PageText, MigemoClient, Settings, FindModeHistory, FilterHints, NormalModeCommands, AlphabetHints, LinkHintsMode, LocalHints, LinkHints, Markdown, ReadPage, ChatText, HintCoordinator, OPEN_BY_TEXT, Headings, KeyGuide, KeyboardUtils, NormalMode, Vomnibar, Marks, FixedElements, CollectedText, MarkdownCopy, Sentences, JumpMode, JapaneseWords, ExpandSelection, ListPreview, TabPicture, PaceMode, Notes, Translation, CurrentSection, CopyHistory, VisualMode, Mode, COPY_BLOCK_AND_OPEN_CHAT });"}
     globalThis.isEnabledForUrl = true;
     Settings._settings = Object.assign({}, Settings.defaultOptions, ${JSON.stringify(settings)});
     FindModeHistory.rawQueryList = [];
@@ -105,6 +108,48 @@ function openPage(html, { settings = {}, respond, url = "https://example.com/" }
   w.HUD.tween = { fade() {}, stop() {} };
   return { w, sent, highlights, count: () => sent.filter((m) => m.name === "updateMatchesCount").at(-1)?.matchCount };
 }
+
+// The extension's own pages load the content scripts as modules, which don't share what they declare.
+test("拡張のページ: モジュールとして読んでも、ほかのファイルの物が見つかる", () => {
+  const files = JSON.parse(read("manifest.json")).content_scripts[0].js;
+  const imported = [...read("pages/all_content_scripts.js").matchAll(/^import "\.\.\/(.*)";/gm)].map((m) => m[1]);
+  assert.deepEqual(imported.filter((f) => f !== "lib/url_utils.js"), files);
+
+  const code = Object.fromEntries(files.map((f) => [f, read(f).replace(/^\s*\/\/.*$/gm, "")]));
+  const shared = new Set();
+  for (const source of Object.values(code)) {
+    for (const m of source.matchAll(/globalThis\.(\w+)\s*=[^=]/g)) shared.add(m[1]);
+    for (const m of source.matchAll(/Object\.assign\(globalThis, \{([^}]*)\}\)/g)) {
+      for (const [name] of m[1].replace(/\/\/.*/g, "").matchAll(/\w+/g)) shared.add(name);
+    }
+  }
+  // Common words, which the other files use for things of their own.
+  const own = new Set(["character", "count", "line", "sentence", "word"]);
+  const missing = [];
+  for (const [file, source] of Object.entries(code)) {
+    for (const [, name] of source.matchAll(/^(?:const|let|class|(?:async )?function)\*?\s+(\w+)/gm)) {
+      const users = files.filter((f) => f !== file && new RegExp(`(?<![\\w.$"'\`-])${name}\\b(?!\\s*:)`).test(code[f]));
+      if (users.length > 0 && !shared.has(name) && !own.has(name)) missing.push(`${name}: ${file} -> ${users}`);
+    }
+  }
+  assert.deepEqual(missing, []);
+});
+
+test("拡張のページ: 付箋、縮小画像、見出しの表示がエラーにならない", async () => {
+  const { w } = openPage(
+    "<main><h1>設定</h1><p>a</p><h2>一覧</h2><p>b</p><h2>検索</h2><p>c</p></main>",
+    { url: "https://options.example/", asModules: true },
+  );
+  assert.equal(w.Notes.isOn(), true);
+  w.CurrentSection.isHidden = false;
+  w.CurrentSection.update();
+  assert.equal(typeof w.TabPicture.canTake(), "boolean");
+  new w.FindMode();
+  await w.HUD.search({ query: "settei" });
+  await w.HUD.hideFindMode({ exitEventIsEnter: true });
+  w.globalThis.isEnabledForUrl = false;
+  assert.equal(w.Notes.isOn(), false);
+});
 
 const article = `<nav>検索メニュー</nav><main><h1>利用規約</h1><p>サイト内の検<b>索</b>機能を使えます。</p>
 <p>解約は7日前までに連絡してください。</p><p>Kensaku とも書きます。検索結果は保存しません。</p></main>

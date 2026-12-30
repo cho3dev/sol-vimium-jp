@@ -899,6 +899,18 @@ const PageText = {
   },
 };
 
-globalThis.PageText = PageText;
-globalThis.PostFindMode = PostFindMode;
-globalThis.FindMode = FindMode;
+Object.assign(globalThis, {
+  PageText,
+  PostFindMode,
+  FindMode,
+  createMatchRange,
+  findMatches,
+  findPiece,
+  getCurrentRange,
+  getLinkFromSelection,
+  getTextRuns,
+  highlight,
+  newPostFindMode,
+  nodeOffset,
+  revealMatch,
+});

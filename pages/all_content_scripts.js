@@ -20,6 +20,7 @@ import "../content_scripts/ui_component.js";
 import "../content_scripts/collected_text.js";
 import "../content_scripts/link_hints.js";
 import "../content_scripts/headings.js";
+import "../content_scripts/chosen_link.js";
 import "../content_scripts/sentences.js";
 import "../content_scripts/list_preview.js";
 import "../content_scripts/vomnibar.js";

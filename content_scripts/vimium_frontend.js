@@ -2,7 +2,9 @@
 // This content script must be run prior to domReady so that we perform some operations very early.
 //
 
-let isEnabledForUrl = true;
+// The other content scripts read this too. On the extension's own pages all of them are modules, which
+// don't share what they declare.
+globalThis.isEnabledForUrl = true;
 let normalMode = null;
 
 // This is set by initializeFrame. We can only get this frame's ID from the background page.
@@ -285,7 +287,7 @@ async function initializeOnDomReady() {
 const onUnload = Utils.makeIdempotent(() => {
   HintCoordinator.exit({ isSuccess: false });
   handlerStack.reset();
-  isEnabledForUrl = false;
+  globalThis.isEnabledForUrl = false;
   globalThis.removeEventListener("focus", onFocus, true);
   globalThis.removeEventListener("hashchange", checkEnabledAfterURLChange, true);
 });
@@ -469,7 +471,7 @@ async function checkIfEnabledForUrl() {
   }
   const [response] = await Promise.all(promises);
 
-  isEnabledForUrl = response.isEnabledForUrl;
+  globalThis.isEnabledForUrl = response.isEnabledForUrl;
 
   // This browser info is used by other content scripts, but can only be determinted by the
   // background page.

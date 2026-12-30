@@ -1985,6 +1985,8 @@ class HoverMode extends Mode {
 Object.assign(globalThis, {
   LinkHints,
   HintCoordinator,
+  MarkdownCopy,
+  simulateClickForSite,
   // Exported for tests.
   LinkHintsMode,
   LocalHints,
