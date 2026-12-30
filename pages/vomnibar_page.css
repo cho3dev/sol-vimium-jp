@@ -106,7 +106,7 @@
 }
 
 #vomnibar input::placeholder {
-  color: var(--faint-text);
+  color: var(--gray);
   opacity: 1;
   font-size: 15px;
 }

@@ -1865,6 +1865,7 @@ test("一覧の見た目: 最初の透け具合なら、真っ白や真っ黒の
       assert.ok(contrast(hex(name), color) >= 4.5, `${name}: ${contrast(hex(name), color)}`);
     }
     assert.ok(contrast(hex("text"), hex("gray")) > 2.4);
+    assert.match(css, /input::placeholder \{\s*color: var\(--gray\);/);
     assert.ok(contrast(hex("text"), hex("gray-when-selected")) > 1.7);
   }
   // The text of the page behind the list is much fainter than the list's own.
