@@ -466,5 +466,18 @@
   "list_choose": {"message": "決定"},
   "list_scrollDetail": {"message": "プレビューをスクロール"},
   "list_remove": {"message": "消す"},
-  "list_close": {"message": "閉じる"}
+  "list_close": {"message": "閉じる"},
+  "options_group_basic": {"message": "基本の設定"},
+  "options_group_scrollingAndHints": {"message": "スクロールとリンクの印"},
+  "options_group_japanese": {"message": "日本語で探す"},
+  "options_group_going": {"message": "探して移る"},
+  "options_group_reading": {"message": "読む、選ぶ"},
+  "options_group_lists": {"message": "一覧の見た目と動き"},
+  "options_group_visual": {"message": "選択モード"},
+  "options_group_copies": {"message": "コピーの履歴"},
+  "options_group_pageAndTabs": {"message": "ページとタブ"},
+  "options_group_shortcuts": {"message": "繰り返し、まとめてコピー、キーの案内"},
+  "options_group_filterHints": {"message": "リンクの印の絞り込み"},
+  "options_group_other": {"message": "そのほかの動き"},
+  "options_group_previousNext": {"message": "前のページと次のページ"}
 }

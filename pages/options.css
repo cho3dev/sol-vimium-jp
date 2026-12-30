@@ -25,14 +25,6 @@ div#wrapper,
   margin: 0 25px;
 }
 
-header {
-  font-size: 18px;
-  font-weight: normal;
-  border-bottom: 1px solid #ccc;
-  padding: 20px 0 15px 0;
-  width: 100%;
-}
-
 button {
   -webkit-user-select: none;
   -webkit-appearance: none;
@@ -44,6 +36,9 @@ button {
 
 input[type="checkbox"] {
   -webkit-user-select: none;
+  flex: none;
+  width: 13px;
+  height: 13px;
   margin: 0;
   margin-right: 8px;
 }
@@ -57,7 +52,8 @@ input[type="radio"] {
 .boolean-label {
   display: flex;
   align-items: center;
-  gap: 0;
+  /* So that a click next to the text doesn't change the setting. */
+  width: fit-content;
 }
 
 pre,
@@ -82,33 +78,92 @@ textarea {
   resize: vertical;
 }
 
-h2 {
-  margin: 12px 0;
-  font-size: 16px;
+/*
+ * The settings. The page has parts (h2), which have groups of settings (h3). Each level is indented a
+ * bit more than the one above it.
+ */
+
+#wrapper > h1 {
+  margin: 24px 0 0 0;
+  font-size: 22px;
   font-weight: normal;
 }
 
-#settings-grid-container {
-  display: grid;
-  font-size: 14px;
-  grid-template-columns: auto 320px;
+#settings {
   /* This is required so the "save changes" panel at the bottom of the options page doesn't cover
    * any settings content. */
-  margin-bottom: 100px;
+  margin-bottom: 120px;
 }
 
-/* Adds a blank line in the grid. */
-#settings-grid-container .spacer {
-  grid-column-start: 1;
-  grid-column-end: 3;
-  height: 10px;
+#settings h2 {
+  margin: 40px 0 0 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #ccc;
+  font-size: 19px;
+  font-weight: bold;
 }
 
-/* These should span the full width of the grid. */
-#settings-grid-container h2,
-#settings-grid-container header {
-  grid-column-start: 1;
-  grid-column-end: 3;
+#settings h2:first-child {
+  margin-top: 24px;
+}
+
+#settings h3 {
+  margin: 28px 0 12px 0;
+  font-size: 16px;
+  font-weight: bold;
+}
+
+/* The name of a setting which isn't a checkbox. */
+#settings h4 {
+  margin: 0 0 6px 0;
+  font-size: 14px;
+  font-weight: normal;
+}
+
+#settings .group {
+  margin-left: 20px;
+}
+
+/* The help of these is long, so it's next to the setting rather than below it. */
+#settings .with-example {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  align-items: start;
+}
+
+@media (max-width: 800px) {
+  #settings .with-example {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 8px;
+  }
+
+  #settings .with-example > .example {
+    margin-left: 0;
+  }
+}
+
+#settings .item {
+  margin-bottom: 14px;
+}
+
+#settings .item > .example {
+  max-width: 720px;
+  margin: 3px 0 0 0;
+}
+
+/* The help is below the text of the checkbox, not below the box. */
+#settings .item > .boolean-label + .example,
+#settings .item + .example {
+  margin-left: 21px;
+}
+
+/* A setting which only does something while the one above it is on. */
+#settings .dependent {
+  margin-left: 21px;
+}
+
+#settings .item:has(> .boolean-label input:not(:checked)) + .dependent {
+  opacity: 0.55;
 }
 
 .example {
@@ -166,12 +221,6 @@ input[name="newTabCustomUrl"] {
 
 input[name="newTabCustomUrl"] {
   width: 400px;
-}
-
-#link-hint-characters-container,
-#link-hint-numbers-container,
-#wait-for-enter {
-  display: contents;
 }
 
 .link-hint-characters-field {
@@ -359,6 +408,10 @@ input#upload-backup {
 }
 
 @media (prefers-color-scheme: light) {
+  #settings .example {
+    color: #687078;
+  }
+
   button {
     background-image: -webkit-linear-gradient(#ededed, #ededed 38%, #dedede);
     border-color: rgba(0, 0, 0, 0.25);
@@ -392,8 +445,12 @@ input#upload-backup {
 }
 
 @media (prefers-color-scheme: dark) {
-  header {
-    border-bottom: 1px solid #999;
+  #settings h2 {
+    border-bottom-color: #666;
+  }
+
+  #settings .example {
+    color: #a3a9af;
   }
 
   pre {

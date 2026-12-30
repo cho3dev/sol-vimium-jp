@@ -466,5 +466,18 @@
   "list_choose": {"message": "choose"},
   "list_scrollDetail": {"message": "scroll the preview"},
   "list_remove": {"message": "remove"},
-  "list_close": {"message": "close"}
+  "list_close": {"message": "close"},
+  "options_group_basic": {"message": "Basic options"},
+  "options_group_scrollingAndHints": {"message": "Scrolling and link hints"},
+  "options_group_japanese": {"message": "Searching in Japanese"},
+  "options_group_going": {"message": "Finding places to go to"},
+  "options_group_reading": {"message": "Reading and selecting"},
+  "options_group_lists": {"message": "How the lists look and work"},
+  "options_group_visual": {"message": "Visual mode"},
+  "options_group_copies": {"message": "Copy history"},
+  "options_group_pageAndTabs": {"message": "The page and tabs"},
+  "options_group_shortcuts": {"message": "Repeating, copying and next keys"},
+  "options_group_filterHints": {"message": "Filtering link hints"},
+  "options_group_other": {"message": "Other behavior"},
+  "options_group_previousNext": {"message": "Previous and next pages"}
 }

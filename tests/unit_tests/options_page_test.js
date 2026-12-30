@@ -12,6 +12,31 @@ context("options page", () => {
     await Settings.clear();
   });
 
+  should("put every setting into a group which has a heading", () => {
+    const fields = document.querySelectorAll("#settings input, #settings textarea");
+    assert.isTrue(fields.length > 50);
+    for (const field of fields) {
+      const heading = field.closest(".group")?.previousElementSibling;
+      assert.equal("H3", heading?.tagName);
+    }
+    for (const heading of document.querySelectorAll("h1, h2, h3, h4")) {
+      assert.isTrue(heading.textContent.trim() !== "");
+    }
+  });
+
+  should("indent the settings which depend on the one above them", () => {
+    const names = [...document.querySelectorAll(".dependent")].map((element) => [
+      element.previousElementSibling.querySelector("input").name,
+      element.querySelector("input").name,
+    ]);
+    assert.equal([
+      ["tabTextSearch", "walkTabMatches"],
+      ["detailInList", "tabPictures"],
+      ["copyHistory", "copyHistoryFromPages"],
+      ["filterLinkHints", "waitForEnterForFilteredHints"],
+    ], names);
+  });
+
   should("populate the form fields with the settings", () => {
     const settings = Settings.getSettings();
     const field = optionsPage.getEl("keyMappings");

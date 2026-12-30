@@ -11,492 +11,609 @@
 
   <body class="vimium-body">
     <div id="wrapper">
-      <header data-i18n="options_title">Neovimium Options</header>
+      <h1 data-i18n="options_title">Neovimium Options</h1>
       <input type="hidden" name="settingsVersion" />
 
-      <div id="settings-grid-container">
-        <h2 data-i18n="options_excludedUrls">Excluded URLs and keys</h2>
-        <div>
-          <div id="exclusion-scroll-box">
-            <table id="exclusion-rules">
-              <tr>
-                <td><span class="exclusion-header-text" data-i18n="exclusions_patterns">Patterns</span></td>
-                <td><span class="exclusion-header-text" data-i18n="exclusions_keys">Keys to exclude</span></td>
-              </tr>
-            </table>
+      <div id="settings">
+        <h2 data-i18n="options_group_basic">Basic options</h2>
+
+        <h3 data-i18n="options_excludedUrls">Excluded URLs and keys</h3>
+        <div class="group with-example">
+          <div>
+            <div id="exclusion-scroll-box">
+              <table id="exclusion-rules">
+                <tr>
+                  <td><span class="exclusion-header-text" data-i18n="exclusions_patterns">Patterns</span></td>
+                  <td><span class="exclusion-header-text" data-i18n="exclusions_keys">Keys to exclude</span></td>
+                </tr>
+              </table>
+            </div>
+            <button id="exclusion-add-button" data-i18n="exclusions_addRule">Add rule</button>
           </div>
-          <button id="exclusion-add-button" data-i18n="exclusions_addRule">Add rule</button>
-        </div>
-        <div class="example" data-i18n="options_excludedUrls_help">
-          Disable Neovimium on URLs.<br>
-          "Patterns" are URL regular expressions. <code>*</code> will match zero or more characters.
-          <br>
-          "Keys": Neovimium will exclude these keys and pass them through to the page.
+          <div class="example" data-i18n="options_excludedUrls_help">
+            Disable Neovimium on URLs.<br>
+            "Patterns" are URL regular expressions. <code>*</code> will match zero or more characters.
+            <br>
+            "Keys": Neovimium will exclude these keys and pass them through to the page.
+          </div>
         </div>
 
-        <h2 data-i18n="options_keyMappings">Custom key mappings</h2>
-        <textarea name="keyMappings" type="text" spellcheck="false"></textarea>
-        <div class="example">
-          <span data-i18n="options_example">Example syntax:</span><br>
-          <pre id="exampleKeyMapping">
+        <h3 data-i18n="options_keyMappings">Custom key mappings</h3>
+        <div class="group with-example">
+          <textarea name="keyMappings" type="text" spellcheck="false"></textarea>
+          <div class="example">
+            <span data-i18n="options_example">Example syntax:</span><br>
+            <pre id="exampleKeyMapping">
 map j scrollDown
 map z2 setZoom level=2
 unmap j
 unmapAll
 " this is a comment
 # this is also a comment</pre>
-          <a href="/pages/command_listing.html" target="_blank" data-i18n="options_seeCommands">See all available commands</a>
+            <a href="/pages/command_listing.html" target="_blank" data-i18n="options_seeCommands">See all available commands</a>
+          </div>
         </div>
 
-        <h2 data-i18n="options_searchEngines">Custom search engines</h2>
-        <textarea name="searchEngines" spellcheck="false"></textarea>
-        <div class="example">
-          <span data-i18n="options_searchEngines_help">Add search-engine shortcuts to the Vomnibar. Format:</span><br>
-          <pre>
+        <h3 data-i18n="options_searchEngines">Custom search engines</h3>
+        <div class="group with-example">
+          <textarea name="searchEngines" spellcheck="false"></textarea>
+          <div class="example">
+            <span data-i18n="options_searchEngines_help">Add search-engine shortcuts to the Vomnibar. Format:</span><br>
+            <pre>
 a: http://a.com/?q=%s
 b: http://b.com/?q=%s description
 " this is a comment
 # this is also a comment</pre>
-          <span data-i18n="options_searchEngines_help2">%s is replaced with the search terms.<br>
-            For search completion, see <a href="doc_search_completion.html" target="_blank">here</a>.</span>
-        </div>
-
-        <h2 data-i18n="options_newTab">New tab URL</h2>
-        <div id="new-tab-url-container">
-          <input
-            id="vimiumNewTabPage"
-            type="radio"
-            name="newTabDestination"
-            value="vimiumNewTabPage"
-          />
-          <label for="vimiumNewTabPage" data-i18n="options_newTab_vimium">Vimium blank new tab page (vimium.github.io)</label>
-          <div id="openVomnibarContainer">
-            <input id="openVomnibarOnNewTabPage" type="checkbox" name="openVomnibarOnNewTabPage">
-            <label for="openVomnibarOnNewTabPage" data-i18n="options_newTab_openVomnibar">Open the Vomnibar when the page loads</label>
-          </div>
-          <input
-            id="browserNewTabPage"
-            type="radio"
-            name="newTabDestination"
-            value="browserNewTabPage"
-          />
-          <label for="browserNewTabPage" data-i18n="options_newTab_browser">Browser's default new tab page</label>
-          <input id="customUrl" type="radio" name="newTabDestination" value="customUrl" />
-          <label for="customUrl" data-i18n="options_newTab_custom">Custom URL</label>
-          <input type="text" name="newTabCustomUrl" style="display: none" />
-        </div>
-        <div class="example" data-i18n="options_newTab_help">
-          The page to open when using Neovimium's "create new tab" command. To have Neovimium commands
-          work on <em>all</em> new tab pages opened by the browser, a separate Vimium new tab
-          extension is required. See the full details <a
-            href="https://github.com/philc/vimium/blob/master/README.md#how-to-allow-vimium-to-work-on-new-tab-pages"
-            target="_blank">here</a>.
-        </div>
-
-        <header data-i18n="options_advanced">Advanced Options</header>
-
-        <h2 data-i18n="options_scrollStep">Scroll step size</h2>
-        <span>
-          <input name="scrollStepSize" type="number" />px
-        </span>
-        <div class="example" data-i18n="options_scrollStep_help">
-          The size for basic movements (usually j/k/h/l).
-        </div>
-
-        <div id="link-hint-characters-container">
-          <h2 data-i18n="options_hintCharacters">Characters used for link hints</h2>
-          <div class="link-hint-characters-field">
-            <input name="linkHintCharacters" type="text" />
-            <div class="example reset-link"><a href="#" data-i18n="reset">Reset</a></div>
-          </div>
-          <div class="example" data-i18n="options_hintCharacters_help">
-            The characters placed next to each link after typing "f" to enter link-hint mode.
+            <span data-i18n="options_searchEngines_help2">%s is replaced with the search terms.<br>
+              For search completion, see <a href="doc_search_completion.html" target="_blank">here</a>.</span>
           </div>
         </div>
 
-        <div id="link-hint-numbers-container">
-          <h2 data-i18n="options_hintNumbers">Numbers used for link hints</h2>
-          <div class="link-hint-characters-field">
-            <input name="linkHintNumbers" type="text" />
-            <div class="example reset-link"><a href="#" data-i18n="reset">Reset</a></div>
-          </div>
-          <div class="example" data-i18n="options_hintCharacters_help">
-            The characters placed next to each link after typing "f" to enter link-hint mode.
-          </div>
-        </div>
-
-        <div class="spacer"></div>
-
-        <label class="boolean-label">
-          <input name="smoothScroll" type="checkbox" />
-          <span data-i18n="options_smoothScroll">Use smooth scrolling</span></label>
-        <div class="example"></div>
-
-        <h2></h2>
-        <label class="boolean-label">
-          <input name="migemo" type="checkbox" />
-          <span data-i18n="options_migemo">Search Japanese by typing romaji (migemo)</span>
-        </label>
-        <div class="example" data-i18n="options_migemo_help">
-          <tt>kensaku</tt> also finds 検索, in find mode, links and the Vomnibar. In find mode, start
-          with <tt>\M</tt> to search for just the letters you type.
-        </div>
-
-        <label class="boolean-label">
-          <input name="japaneseInput" type="checkbox" />
-          <span data-i18n="options_japaneseInput">Also search when the Japanese input is on</span>
-        </label>
-        <div class="example" data-i18n="options_japaneseInput_help">
-          <tt>けんさく</tt> and <tt>けんs</tt> find 検索 too, and <tt>ぉぎｎ</tt> finds "login".
-        </div>
-
-        <label class="boolean-label">
-          <input name="headingsList" type="checkbox" />
-          <span data-i18n="options_headingsList">List the headings of the page with <tt>go</tt></span>
-        </label>
-        <div class="example"></div>
-
-        <label class="boolean-label">
-          <input name="sentenceList" type="checkbox" />
-          <span data-i18n="options_sentenceList">List the sentences of the page which match with <tt>gl</tt></span>
-        </label>
-        <div class="example"></div>
-
-        <label class="boolean-label">
-          <input name="tabTextSearch" type="checkbox" />
-          <span data-i18n="options_tabTextSearch">Search the text of open tabs with <tt>ga</tt></span>
-        </label>
-        <div class="example"></div>
-
-        <label class="boolean-label">
-          <input name="walkTabMatches" type="checkbox" />
-          <span data-i18n="options_walkTabMatches">Go through what <tt>ga</tt> found, across the tabs, with <tt>gn</tt> and <tt>gN</tt></span>
-        </label>
-        <div class="example"></div>
-
-        <label class="boolean-label">
-          <input name="resumeList" type="checkbox" />
-          <span data-i18n="options_resumeList">Open the last list again with <tt>g.</tt></span>
-        </label>
-        <div class="example" data-i18n="options_resumeList_help">With what you had typed and selected. It's kept in memory only.</div>
-
-        <label class="boolean-label">
-          <input name="numberedTabs" type="checkbox" />
-          <span data-i18n="options_numberedTabs">Give tabs numbers with <tt>'a</tt>, and go to them with <tt>'1</tt> or Alt+1</span>
-        </label>
-        <div class="example" data-i18n="options_numberedTabs_help"><tt>'d</tt> takes a number away. A tab which was closed opens again.</div>
-
-        <label class="boolean-label">
-          <input name="jumpToSelect" type="checkbox" />
-          <span data-i18n="options_jumpToSelect">Start selecting at the text you type, with <tt>gv</tt></span>
-        </label>
-        <div class="example" data-i18n="options_jumpToSelect_help">In visual mode, <tt>s</tt> extends the selection to the text you type.</div>
-
-        <label class="boolean-label">
-          <input name="paceReading" type="checkbox" />
-          <span data-i18n="options_paceReading">Light up each phrase in turn with <tt>gr</tt>, to read faster</span>
-        </label>
-        <div class="example" data-i18n="options_paceReading_help"><tt>Space</tt> pauses, <tt>+</tt> and <tt>-</tt> change the speed, and <tt>w</tt> and <tt>b</tt> move by phrase.</div>
-
-        <label class="boolean-label">
-          <input name="notes" type="checkbox" />
-          <span data-i18n="options_notes">Put notes on paragraphs with <tt>gm</tt></span>
-        </label>
-        <div class="example" data-i18n="options_notes_help">They show up again the next time you open the page, and <tt>gM</tt> lists them all. They're kept on this computer only.</div>
-
-        <label class="boolean-label">
-          <input name="translateSelection" type="checkbox" />
-          <span data-i18n="options_translateSelection">Translate the selected text with <tt>t</tt> in visual mode</span>
-        </label>
-        <div class="example" data-i18n="options_translateSelection_help">Chrome translates it on this computer (Chrome 138 or later). The first time, Chrome fetches the language data.</div>
-
-        <label class="boolean-label">
-          <input name="detailInList" type="checkbox" />
-          <span data-i18n="options_detailInList">Show a preview of the selected entry next to the lists</span>
-        </label>
-        <div class="example" data-i18n="options_detailInList_help"><tt>T</tt> shows what the tab looked like last. <tt>ga</tt> and <tt>gy</tt> show the text.</div>
-
-        <label class="boolean-label">
-          <input name="tabPictures" type="checkbox" />
-          <span data-i18n="options_tabPictures">Show small pictures of the tabs in the lists</span>
-        </label>
-        <div class="example" data-i18n="options_tabPictures_help">What a tab looked like when you saw it last. They're kept in memory only, and never for incognito windows.</div>
-
-        <h2 data-i18n="options_listDarkness">How dark the lists are</h2>
-        <div>
-          <input name="listDarkness" type="range" min="50" max="100" step="5" />
-          <span id="list-darkness-value"></span>
-          <div id="list-samples">
-            <div class="light-page">
-              <p data-i18n="options_listDarkness_page">Text of the page behind the list. It shows through as it is, so the list has to be dark enough for you to tell the two apart.</p>
-              <div data-i18n="options_listDarkness_sample">Text in the list</div>
+        <h3 data-i18n="options_newTab">New tab URL</h3>
+        <div class="group with-example">
+          <div id="new-tab-url-container">
+            <input
+              id="vimiumNewTabPage"
+              type="radio"
+              name="newTabDestination"
+              value="vimiumNewTabPage"
+            />
+            <label for="vimiumNewTabPage" data-i18n="options_newTab_vimium">Vimium blank new tab page (vimium.github.io)</label>
+            <div id="openVomnibarContainer">
+              <input id="openVomnibarOnNewTabPage" type="checkbox" name="openVomnibarOnNewTabPage">
+              <label for="openVomnibarOnNewTabPage" data-i18n="options_newTab_openVomnibar">Open the Vomnibar when the page loads</label>
             </div>
-            <div class="dark-page">
-              <p data-i18n="options_listDarkness_page">Text of the page behind the list. It shows through as it is, so the list has to be dark enough for you to tell the two apart.</p>
-              <div data-i18n="options_listDarkness_sample">Text in the list</div>
+            <input
+              id="browserNewTabPage"
+              type="radio"
+              name="newTabDestination"
+              value="browserNewTabPage"
+            />
+            <label for="browserNewTabPage" data-i18n="options_newTab_browser">Browser's default new tab page</label>
+            <input id="customUrl" type="radio" name="newTabDestination" value="customUrl" />
+            <label for="customUrl" data-i18n="options_newTab_custom">Custom URL</label>
+            <input type="text" name="newTabCustomUrl" style="display: none" />
+          </div>
+          <div class="example" data-i18n="options_newTab_help">
+            The page to open when using Neovimium's "create new tab" command. To have Neovimium commands
+            work on <em>all</em> new tab pages opened by the browser, a separate Vimium new tab
+            extension is required. See the full details <a
+              href="https://github.com/philc/vimium/blob/master/README.md#how-to-allow-vimium-to-work-on-new-tab-pages"
+              target="_blank">here</a>.
+          </div>
+        </div>
+
+        <h2 data-i18n="options_advanced">Advanced Options</h2>
+
+        <h3 data-i18n="options_group_scrollingAndHints">Scrolling and link hints</h3>
+        <div class="group">
+          <div class="item">
+            <h4 data-i18n="options_scrollStep">Scroll step size</h4>
+            <span>
+              <input name="scrollStepSize" type="number" />px
+            </span>
+            <div class="example" data-i18n="options_scrollStep_help">
+              The size for basic movements (usually j/k/h/l).
+            </div>
+          </div>
+          <div id="link-hint-characters-container" class="item">
+            <h4 data-i18n="options_hintCharacters">Characters used for link hints</h4>
+            <div class="link-hint-characters-field">
+              <input name="linkHintCharacters" type="text" />
+              <div class="example reset-link"><a href="#" data-i18n="reset">Reset</a></div>
+            </div>
+            <div class="example" data-i18n="options_hintCharacters_help">
+              The characters placed next to each link after typing "f" to enter link-hint mode.
+            </div>
+          </div>
+          <div id="link-hint-numbers-container" class="item">
+            <h4 data-i18n="options_hintNumbers">Numbers used for link hints</h4>
+            <div class="link-hint-characters-field">
+              <input name="linkHintNumbers" type="text" />
+              <div class="example reset-link"><a href="#" data-i18n="reset">Reset</a></div>
+            </div>
+            <div class="example" data-i18n="options_hintCharacters_help">
+              The characters placed next to each link after typing "f" to enter link-hint mode.
+            </div>
+          </div>
+          <div class="item">
+            <label class="boolean-label">
+              <input name="smoothScroll" type="checkbox" />
+              <span data-i18n="options_smoothScroll">Use smooth scrolling</span></label>
+          </div>
+        </div>
+
+        <h3 data-i18n="options_group_japanese">Searching in Japanese</h3>
+        <div class="group">
+          <div class="item">
+            <label class="boolean-label">
+              <input name="migemo" type="checkbox" />
+              <span data-i18n="options_migemo">Search Japanese by typing romaji (migemo)</span>
+            </label>
+            <div class="example" data-i18n="options_migemo_help">
+              <tt>kensaku</tt> also finds 検索, in find mode, links and the Vomnibar. In find mode, start
+              with <tt>\M</tt> to search for just the letters you type.
+            </div>
+          </div>
+          <div class="item">
+            <label class="boolean-label">
+              <input name="japaneseInput" type="checkbox" />
+              <span data-i18n="options_japaneseInput">Also search when the Japanese input is on</span>
+            </label>
+            <div class="example" data-i18n="options_japaneseInput_help">
+              <tt>けんさく</tt> and <tt>けんs</tt> find 検索 too, and <tt>ぉぎｎ</tt> finds "login".
             </div>
           </div>
         </div>
-        <div class="example" data-i18n="options_listDarkness_help">For all lists, like those of <tt>o</tt>, <tt>b</tt> and <tt>gl</tt>. The darker, the easier to read. At 100%, nothing shows through.</div>
 
-        <label class="boolean-label">
-          <input name="movePageWithList" type="checkbox" />
-          <span data-i18n="options_movePageWithList">Move the page along with the lists of <tt>gl</tt> and <tt>go</tt></span>
-        </label>
-        <div class="example" data-i18n="options_movePageWithList_help">The list is see-through. Esc goes back to where you were.</div>
-
-        <label class="boolean-label">
-          <input name="expandSelection" type="checkbox" />
-          <span data-i18n="options_expandSelection">Make the selection wider with <tt>+</tt> in visual mode</span>
-        </label>
-        <div class="example" data-i18n="options_expandSelection_help">The word, sentence, paragraph and section. <tt>-</tt> goes back.</div>
-
-        <label class="boolean-label">
-          <input name="japaneseWords" type="checkbox" />
-          <span data-i18n="options_japaneseWords">In visual mode, move by word in Japanese too</span>
-        </label>
-        <div class="example" data-i18n="options_japaneseWords_help"><tt>w</tt>, <tt>e</tt> and <tt>b</tt> move by word. <tt>W</tt>, <tt>E</tt> and <tt>B</tt> take in the particles after it.</div>
-
-        <label class="boolean-label">
-          <input name="copyHistory" type="checkbox" />
-          <span data-i18n="options_copyHistory">List what you've copied with <tt>gy</tt></span>
-        </label>
-        <div class="example" data-i18n="options_copyHistory_help">It's kept in memory only, until Chrome closes. Nothing from incognito windows is kept.</div>
-
-        <label class="boolean-label">
-          <input name="copyHistoryFromPages" type="checkbox" />
-          <span data-i18n="options_copyHistoryFromPages">Also keep what you copy with Ctrl+C</span>
-        </label>
-        <div class="example" data-i18n="options_copyHistoryFromPages_help">Password fields are left out.</div>
-
-        <label class="boolean-label">
-          <input name="currentSection" type="checkbox" />
-          <span data-i18n="options_currentSection">Show the heading of the section you're reading at the top</span>
-        </label>
-        <div class="example" data-i18n="options_currentSection_help"><tt>zc</tt> hides it and brings it back.</div>
-
-        <label class="boolean-label">
-          <input name="closeDuplicateTabs" type="checkbox" />
-          <span data-i18n="options_closeDuplicateTabs">Close tabs which show the same page with <tt>gd</tt></span>
-        </label>
-        <div class="example" data-i18n="options_closeDuplicateTabs_help">
-          Leaves one tab for each page in the window. Tabs which are pinned or playing sound stay
-          open.
-        </div>
-
-        <label class="boolean-label">
-          <input name="closeTabsInList" type="checkbox" />
-          <span data-i18n="options_closeTabsInList">Close tabs from the list with Shift+Delete (<tt>T</tt>, <tt>o</tt> and
-            <tt>ga</tt>)</span>
-        </label>
-        <div class="example"></div>
-
-        <label class="boolean-label">
-          <input name="hideFixedElements" type="checkbox" />
-          <span data-i18n="options_hideFixedElements">Hide bars, banners and dialogs with <tt>zx</tt></span>
-        </label>
-        <div class="example" data-i18n="options_hideFixedElements_help">Press it again to bring them back.</div>
-
-        <label class="boolean-label">
-          <input name="repeatWithDot" type="checkbox" />
-          <span data-i18n="options_repeatWithDot">Repeat the last command with <tt>.</tt></span>
-        </label>
-        <div class="example"></div>
-
-        <label class="boolean-label">
-          <input name="collectForChat" type="checkbox" />
-          <span data-i18n="options_collectForChat">Collect what you copy with <tt>ym</tt>, for <tt>yc</tt> to put into the AI chat
-            together</span>
-        </label>
-        <div class="example" data-i18n="options_collectForChat_help">
-          Until you haven't added anything for 30 minutes. It's kept in memory only.
-        </div>
-
-        <label class="boolean-label">
-          <input name="copyTabList" type="checkbox" />
-          <span data-i18n="options_copyTabList">Copy the titles and URLs of all open tabs with <tt>ya</tt></span>
-        </label>
-        <div class="example"></div>
-
-        <label class="boolean-label">
-          <input name="showNextKeys" type="checkbox" />
-          <span data-i18n="options_showNextKeys">Show which keys can come next</span>
-        </label>
-        <div class="example" data-i18n="options_showNextKeys_help">
-          Appears after a pause in the middle of a command, such as after <tt>g</tt>.
-        </div>
-
-        <h2 data-i18n="options_meanings">Also search by meaning in</h2>
-        <label class="boolean-label">
-          <input name="meaningsInFindMode" type="checkbox" />
-          <span data-i18n="options_meanings_find">Find mode (<tt>/</tt>)</span>
-        </label>
-        <label class="boolean-label">
-          <input name="meaningsInLinkHints" type="checkbox" />
-          <span data-i18n="options_meanings_links">Opening links by text (<tt>s</tt> and <tt>S</tt>)</span>
-        </label>
-        <label class="boolean-label">
-          <input name="meaningsInVomnibar" type="checkbox" />
-          <span data-i18n="options_meanings_vomnibar">Tabs, history and bookmarks (<tt>T</tt>, <tt>o</tt> and <tt>b</tt>)</span>
-        </label>
-        <label class="boolean-label">
-          <input name="meaningsInReadPages" type="checkbox" />
-          <span data-i18n="options_meanings_readPages">Pages you've read (<tt>gh</tt>)</span>
-        </label>
-        <label class="boolean-label">
-          <input name="meaningsInHeadings" type="checkbox" />
-          <span data-i18n="options_meanings_headings">Headings (<tt>go</tt>)</span>
-        </label>
-        <label class="boolean-label">
-          <input name="meaningsInSentences" type="checkbox" />
-          <span data-i18n="options_meanings_sentences">Sentences (<tt>gl</tt>)</span>
-        </label>
-        <label class="boolean-label">
-          <input name="meaningsInCopies" type="checkbox" />
-          <span data-i18n="options_meanings_copies">What you've copied (<tt>gy</tt>)</span>
-        </label>
-        <label class="boolean-label">
-          <input name="meaningsInTabText" type="checkbox" />
-          <span data-i18n="options_meanings_tabText">The text of open tabs (<tt>ga</tt>)</span>
-        </label>
-        <div class="example" data-i18n="options_meanings_help">
-          <tt>pasokon</tt> also finds "PC", and <tt>delete</tt> finds 削除. These come after the
-          matches for the text itself. In find mode they are shown in blue.
-        </div>
-
-        <h2 data-i18n="options_readPages">Pages you've read</h2>
-        <label class="boolean-label">
-          <input id="remember-pages" type="checkbox" />
-          <span data-i18n="options_rememberPages">Keep the text of pages you read, so that <tt>gh</tt> can search it</span>
-        </label>
-        <div class="example">
-          <span data-i18n="options_rememberPages_help">Pages you look at for 15 seconds or more are kept on this computer for 90 days, and aren't
-          sent anywhere. Pages with a password box and incognito windows are never kept. Deleting a
-          page from Chrome's history deletes its text too.</span>
-          <span id="read-pages-status"></span>
-          <button id="clear-read-pages" type="button" data-i18n="options_deleteAll">Delete all</button>
-        </div>
-
-        <h2 data-i18n="options_aiChat">AI chat page</h2>
-        <input name="aiChatUrl" type="text" />
-        <div class="example" data-i18n="options_aiChat_help">
-          The page which <tt>yc</tt> opens after copying text as Markdown. The text is put into its
-          message box, but isn't sent.
-        </div>
-
-        <h2></h2>
-        <label class="boolean-label">
-          <input name="filterLinkHints" type="checkbox" />
-          <span data-i18n="options_filterLinkHints">Use the link's name and characters for link-hint filtering</span>
-        </label>
-        <div class="example" data-i18n="options_filterLinkHints_help">
-          In link-hint mode, this option lets you select a link by typing its text.
-        </div>
-
-        <div id="wait-for-enter">
-          <h2></h2>
-          <label class="boolean-label">
-            <input name="waitForEnterForFilteredHints" type="checkbox" />
-            <span data-i18n="options_waitForEnter">Require <tt>Enter</tt> when filtering hints</span>
-          </label>
-          <div class="example" data-i18n="options_waitForEnter_help">
-            You activate the link with <tt>Enter</tt>, <em>always</em>; so you never accidentally
-            type Neovimium commands.
+        <h3 data-i18n="options_group_going">Finding places to go to</h3>
+        <div class="group">
+          <div class="item">
+            <label class="boolean-label">
+              <input name="headingsList" type="checkbox" />
+              <span data-i18n="options_headingsList">List the headings of the page with <tt>go</tt></span>
+            </label>
+          </div>
+          <div class="item">
+            <label class="boolean-label">
+              <input name="sentenceList" type="checkbox" />
+              <span data-i18n="options_sentenceList">List the sentences of the page which match with <tt>gl</tt></span>
+            </label>
+          </div>
+          <div class="item">
+            <label class="boolean-label">
+              <input name="tabTextSearch" type="checkbox" />
+              <span data-i18n="options_tabTextSearch">Search the text of open tabs with <tt>ga</tt></span>
+            </label>
+          </div>
+          <div class="dependent">
+            <div class="item">
+              <label class="boolean-label">
+                <input name="walkTabMatches" type="checkbox" />
+                <span data-i18n="options_walkTabMatches">Go through what <tt>ga</tt> found, across the tabs, with <tt>gn</tt> and <tt>gN</tt></span>
+              </label>
+            </div>
+          </div>
+          <div class="item">
+            <label class="boolean-label">
+              <input name="resumeList" type="checkbox" />
+              <span data-i18n="options_resumeList">Open the last list again with <tt>g.</tt></span>
+            </label>
+            <div class="example" data-i18n="options_resumeList_help">With what you had typed and selected. It's kept in memory only.</div>
+          </div>
+          <div class="item">
+            <label class="boolean-label">
+              <input name="numberedTabs" type="checkbox" />
+              <span data-i18n="options_numberedTabs">Give tabs numbers with <tt>'a</tt>, and go to them with <tt>'1</tt> or Alt+1</span>
+            </label>
+            <div class="example" data-i18n="options_numberedTabs_help"><tt>'d</tt> takes a number away. A tab which was closed opens again.</div>
           </div>
         </div>
 
-        <h2></h2>
-        <label class="boolean-label">
-          <input name="grabBackFocus" type="checkbox" />
-          <span data-i18n="options_grabBackFocus">Don't let pages steal the focus on load</span>
-        </label>
-        <div class="example" data-i18n="options_grabBackFocus_help">
-          Prevent pages from focusing an input on load (e.g. Google, Bing, etc.).
+        <h3 data-i18n="options_group_reading">Reading and selecting</h3>
+        <div class="group">
+          <div class="item">
+            <label class="boolean-label">
+              <input name="jumpToSelect" type="checkbox" />
+              <span data-i18n="options_jumpToSelect">Start selecting at the text you type, with <tt>gv</tt></span>
+            </label>
+            <div class="example" data-i18n="options_jumpToSelect_help">In visual mode, <tt>s</tt> extends the selection to the text you type.</div>
+          </div>
+          <div class="item">
+            <label class="boolean-label">
+              <input name="paceReading" type="checkbox" />
+              <span data-i18n="options_paceReading">Light up each phrase in turn with <tt>gr</tt>, to read faster</span>
+            </label>
+            <div class="example" data-i18n="options_paceReading_help"><tt>Space</tt> pauses, <tt>+</tt> and <tt>-</tt> change the speed, and <tt>w</tt> and <tt>b</tt> move by phrase.</div>
+          </div>
+          <div class="item">
+            <label class="boolean-label">
+              <input name="notes" type="checkbox" />
+              <span data-i18n="options_notes">Put notes on paragraphs with <tt>gm</tt></span>
+            </label>
+            <div class="example" data-i18n="options_notes_help">They show up again the next time you open the page, and <tt>gM</tt> lists them all. They're kept on this computer only.</div>
+          </div>
+          <div class="item">
+            <label class="boolean-label">
+              <input name="translateSelection" type="checkbox" />
+              <span data-i18n="options_translateSelection">Translate the selected text with <tt>t</tt> in visual mode</span>
+            </label>
+            <div class="example" data-i18n="options_translateSelection_help">Chrome translates it on this computer (Chrome 138 or later). The first time, Chrome fetches the language data.</div>
+          </div>
         </div>
 
-        <h2></h2>
-        <label class="boolean-label">
-          <input name="hideHud" type="checkbox" />
-          <span data-i18n="options_hideHud">Hide the Heads Up Display (HUD) in insert mode</span>
-        </label>
-        <div class="example" data-i18n="options_hideHud_help">
-          When enabled, the HUD will not be displayed in insert mode.
+        <h3 data-i18n="options_group_lists">How the lists look and work</h3>
+        <div class="group">
+          <div class="item">
+            <label class="boolean-label">
+              <input name="detailInList" type="checkbox" />
+              <span data-i18n="options_detailInList">Show a preview of the selected entry next to the lists</span>
+            </label>
+            <div class="example" data-i18n="options_detailInList_help"><tt>T</tt> shows what the tab looked like last. <tt>ga</tt> and <tt>gy</tt> show the text.</div>
+          </div>
+          <div class="dependent">
+            <div class="item">
+              <label class="boolean-label">
+                <input name="tabPictures" type="checkbox" />
+                <span data-i18n="options_tabPictures">Show small pictures of the tabs in the lists</span>
+              </label>
+              <div class="example" data-i18n="options_tabPictures_help">What a tab looked like when you saw it last. They're kept in memory only, and never for incognito windows.</div>
+            </div>
+          </div>
+          <div class="item">
+            <h4 data-i18n="options_listDarkness">How dark the lists are</h4>
+            <div>
+              <input name="listDarkness" type="range" min="50" max="100" step="5" />
+              <span id="list-darkness-value"></span>
+              <div id="list-samples">
+                <div class="light-page">
+                  <p data-i18n="options_listDarkness_page">Text of the page behind the list. It shows through as it is, so the list has to be dark enough for you to tell the two apart.</p>
+                  <div data-i18n="options_listDarkness_sample">Text in the list</div>
+                </div>
+                <div class="dark-page">
+                  <p data-i18n="options_listDarkness_page">Text of the page behind the list. It shows through as it is, so the list has to be dark enough for you to tell the two apart.</p>
+                  <div data-i18n="options_listDarkness_sample">Text in the list</div>
+                </div>
+              </div>
+            </div>
+            <div class="example" data-i18n="options_listDarkness_help">For all lists, like those of <tt>o</tt>, <tt>b</tt> and <tt>gl</tt>. The darker, the easier to read. At 100%, nothing shows through.</div>
+          </div>
+          <div class="item">
+            <label class="boolean-label">
+              <input name="movePageWithList" type="checkbox" />
+              <span data-i18n="options_movePageWithList">Move the page along with the lists of <tt>gl</tt> and <tt>go</tt></span>
+            </label>
+            <div class="example" data-i18n="options_movePageWithList_help">The list is see-through. Esc goes back to where you were.</div>
+          </div>
         </div>
 
-        <h2></h2>
-        <label class="boolean-label">
-          <input name="hideUpdateNotifications" type="checkbox" />
-          <span data-i18n="options_hideUpdates">Hide update notifications</span>
-        </label>
-        <div class="example" data-i18n="options_hideUpdates_help">
-          When enabled, "Neovimium has been updated" notifications will not be shown.
+        <h3 data-i18n="options_group_visual">Visual mode</h3>
+        <div class="group">
+          <div class="item">
+            <label class="boolean-label">
+              <input name="expandSelection" type="checkbox" />
+              <span data-i18n="options_expandSelection">Make the selection wider with <tt>+</tt> in visual mode</span>
+            </label>
+            <div class="example" data-i18n="options_expandSelection_help">The word, sentence, paragraph and section. <tt>-</tt> goes back.</div>
+          </div>
+          <div class="item">
+            <label class="boolean-label">
+              <input name="japaneseWords" type="checkbox" />
+              <span data-i18n="options_japaneseWords">In visual mode, move by word in Japanese too</span>
+            </label>
+            <div class="example" data-i18n="options_japaneseWords_help"><tt>w</tt>, <tt>e</tt> and <tt>b</tt> move by word. <tt>W</tt>, <tt>E</tt> and <tt>B</tt> take in the particles after it.</div>
+          </div>
         </div>
 
-        <h2></h2>
-        <label class="boolean-label">
-          <input name="regexFindMode" type="checkbox" />
-          <span data-i18n="options_regexFind">Treat find queries as JavaScript regular expressions</span>
-        </label>
-        <div class="example" data-i18n="options_regexFind_help">
-          Switch back to plain find mode by using the <code>\R</code> escape sequence.
+        <h3 data-i18n="options_group_copies">Copy history</h3>
+        <div class="group">
+          <div class="item">
+            <label class="boolean-label">
+              <input name="copyHistory" type="checkbox" />
+              <span data-i18n="options_copyHistory">List what you've copied with <tt>gy</tt></span>
+            </label>
+            <div class="example" data-i18n="options_copyHistory_help">It's kept in memory only, until Chrome closes. Nothing from incognito windows is kept.</div>
+          </div>
+          <div class="dependent">
+            <div class="item">
+              <label class="boolean-label">
+                <input name="copyHistoryFromPages" type="checkbox" />
+                <span data-i18n="options_copyHistoryFromPages">Also keep what you copy with Ctrl+C</span>
+              </label>
+              <div class="example" data-i18n="options_copyHistoryFromPages_help">Password fields are left out.</div>
+            </div>
+          </div>
         </div>
 
-        <h2></h2>
-        <label class="boolean-label">
-          <input name="ignoreKeyboardLayout" type="checkbox" />
-          <span data-i18n="options_ignoreLayout">Ignore keyboard layout</span>
-        </label>
-        <div class="example" data-i18n="options_ignoreLayout_help">
-          This forces the use of <code>en-US</code> QWERTY layout and can be helpful for non-Latin
-          keyboards.
+        <h3 data-i18n="options_group_pageAndTabs">The page and tabs</h3>
+        <div class="group">
+          <div class="item">
+            <label class="boolean-label">
+              <input name="currentSection" type="checkbox" />
+              <span data-i18n="options_currentSection">Show the heading of the section you're reading at the top</span>
+            </label>
+            <div class="example" data-i18n="options_currentSection_help"><tt>zc</tt> hides it and brings it back.</div>
+          </div>
+          <div class="item">
+            <label class="boolean-label">
+              <input name="closeDuplicateTabs" type="checkbox" />
+              <span data-i18n="options_closeDuplicateTabs">Close tabs which show the same page with <tt>gd</tt></span>
+            </label>
+            <div class="example" data-i18n="options_closeDuplicateTabs_help">
+              Leaves one tab for each page in the window. Tabs which are pinned or playing sound stay
+              open.
+            </div>
+          </div>
+          <div class="item">
+            <label class="boolean-label">
+              <input name="closeTabsInList" type="checkbox" />
+              <span data-i18n="options_closeTabsInList">Close tabs from the list with Shift+Delete (<tt>T</tt>, <tt>o</tt> and
+                <tt>ga</tt>)</span>
+            </label>
+          </div>
+          <div class="item">
+            <label class="boolean-label">
+              <input name="hideFixedElements" type="checkbox" />
+              <span data-i18n="options_hideFixedElements">Hide bars, banners and dialogs with <tt>zx</tt></span>
+            </label>
+            <div class="example" data-i18n="options_hideFixedElements_help">Press it again to bring them back.</div>
+          </div>
         </div>
 
-        <h2 data-i18n="options_previousPatterns">Previous patterns</h2>
-        <div>
-          <input name="previousPatterns" type="text" />
-          <div class="example reset-link"><a href="#" data-i18n="reset">Reset</a></div>
-        </div>
-        <div class="example" data-i18n="options_previousPatterns_help">
-          The "navigate to previous page" command uses these patterns to find the link to follow.
+        <h3 data-i18n="options_group_shortcuts">Repeating, copying and next keys</h3>
+        <div class="group">
+          <div class="item">
+            <label class="boolean-label">
+              <input name="repeatWithDot" type="checkbox" />
+              <span data-i18n="options_repeatWithDot">Repeat the last command with <tt>.</tt></span>
+            </label>
+          </div>
+          <div class="item">
+            <label class="boolean-label">
+              <input name="collectForChat" type="checkbox" />
+              <span data-i18n="options_collectForChat">Collect what you copy with <tt>ym</tt>, for <tt>yc</tt> to put into the AI chat
+                together</span>
+            </label>
+            <div class="example" data-i18n="options_collectForChat_help">
+              Until you haven't added anything for 30 minutes. It's kept in memory only.
+            </div>
+          </div>
+          <div class="item">
+            <label class="boolean-label">
+              <input name="copyTabList" type="checkbox" />
+              <span data-i18n="options_copyTabList">Copy the titles and URLs of all open tabs with <tt>ya</tt></span>
+            </label>
+          </div>
+          <div class="item">
+            <label class="boolean-label">
+              <input name="showNextKeys" type="checkbox" />
+              <span data-i18n="options_showNextKeys">Show which keys can come next</span>
+            </label>
+            <div class="example" data-i18n="options_showNextKeys_help">
+              Appears after a pause in the middle of a command, such as after <tt>g</tt>.
+            </div>
+          </div>
         </div>
 
-        <h2 data-i18n="options_nextPatterns">Next patterns</h2>
-        <div>
-          <input name="nextPatterns" type="text" />
-          <div class="example reset-link"><a href="#" data-i18n="reset">Reset</a></div>
-        </div>
-        <div class="example" data-i18n="options_nextPatterns_help">
-          The "navigate to next page" command uses these patterns to find the link to follow.
+        <h3 data-i18n="options_meanings">Also search by meaning in</h3>
+        <div class="group">
+          <div class="item">
+            <label class="boolean-label">
+              <input name="meaningsInFindMode" type="checkbox" />
+              <span data-i18n="options_meanings_find">Find mode (<tt>/</tt>)</span>
+            </label>
+          </div>
+          <div class="item">
+            <label class="boolean-label">
+              <input name="meaningsInLinkHints" type="checkbox" />
+              <span data-i18n="options_meanings_links">Opening links by text (<tt>s</tt> and <tt>S</tt>)</span>
+            </label>
+          </div>
+          <div class="item">
+            <label class="boolean-label">
+              <input name="meaningsInVomnibar" type="checkbox" />
+              <span data-i18n="options_meanings_vomnibar">Tabs, history and bookmarks (<tt>T</tt>, <tt>o</tt> and <tt>b</tt>)</span>
+            </label>
+          </div>
+          <div class="item">
+            <label class="boolean-label">
+              <input name="meaningsInReadPages" type="checkbox" />
+              <span data-i18n="options_meanings_readPages">Pages you've read (<tt>gh</tt>)</span>
+            </label>
+          </div>
+          <div class="item">
+            <label class="boolean-label">
+              <input name="meaningsInHeadings" type="checkbox" />
+              <span data-i18n="options_meanings_headings">Headings (<tt>go</tt>)</span>
+            </label>
+          </div>
+          <div class="item">
+            <label class="boolean-label">
+              <input name="meaningsInSentences" type="checkbox" />
+              <span data-i18n="options_meanings_sentences">Sentences (<tt>gl</tt>)</span>
+            </label>
+          </div>
+          <div class="item">
+            <label class="boolean-label">
+              <input name="meaningsInCopies" type="checkbox" />
+              <span data-i18n="options_meanings_copies">What you've copied (<tt>gy</tt>)</span>
+            </label>
+          </div>
+          <div class="item">
+            <label class="boolean-label">
+              <input name="meaningsInTabText" type="checkbox" />
+              <span data-i18n="options_meanings_tabText">The text of open tabs (<tt>ga</tt>)</span>
+            </label>
+          </div>
+          <div class="example" data-i18n="options_meanings_help">
+            <tt>pasokon</tt> also finds "PC", and <tt>delete</tt> finds 削除. These come after the
+            matches for the text itself. In find mode they are shown in blue.
+          </div>
         </div>
 
-        <h2 data-i18n="options_css">CSS for Neovimium UI</h2>
-        <div>
-          <textarea
-            name="userDefinedLinkHintCss"
-            class="code"
-            type="text"
-            spellcheck="false"
-          ></textarea>
-          <div class="example reset-link"><a href="#" data-i18n="reset">Reset</a></div>
+        <h3 data-i18n="options_readPages">Pages you've read</h3>
+        <div class="group">
+          <div class="item">
+            <label class="boolean-label">
+              <input id="remember-pages" type="checkbox" />
+              <span data-i18n="options_rememberPages">Keep the text of pages you read, so that <tt>gh</tt> can search it</span>
+            </label>
+            <div class="example">
+              <span data-i18n="options_rememberPages_help">Pages you look at for 15 seconds or more are kept on this computer for 90 days, and aren't
+              sent anywhere. Pages with a password box and incognito windows are never kept. Deleting a
+              page from Chrome's history deletes its text too.</span>
+              <span id="read-pages-status"></span>
+              <button id="clear-read-pages" type="button" data-i18n="options_deleteAll">Delete all</button>
+            </div>
+          </div>
         </div>
-        <div class="example" data-i18n="options_css_help">
-          These styles are applied to link hints, the Vomnibar, the help dialog, the exclusions
-          pop-up and the HUD.<br>
-          By default, this CSS is used to style the characters next to each link hint.<br>
-          <br>
-          These styles are used in addition to and take precedence over Neovimium's default styles.
+
+        <h3 data-i18n="options_aiChat">AI chat page</h3>
+        <div class="group">
+          <div class="item">
+            <input name="aiChatUrl" type="text" />
+            <div class="example" data-i18n="options_aiChat_help">
+              The page which <tt>yc</tt> opens after copying text as Markdown. The text is put into its
+              message box, but isn't sent.
+            </div>
+          </div>
         </div>
 
-        <header data-i18n="options_backupAndRestore">Backup and Restore</header>
+        <h3 data-i18n="options_group_filterHints">Filtering link hints</h3>
+        <div class="group">
+          <div class="item">
+            <label class="boolean-label">
+              <input name="filterLinkHints" type="checkbox" />
+              <span data-i18n="options_filterLinkHints">Use the link's name and characters for link-hint filtering</span>
+            </label>
+            <div class="example" data-i18n="options_filterLinkHints_help">
+              In link-hint mode, this option lets you select a link by typing its text.
+            </div>
+          </div>
+          <div id="wait-for-enter" class="dependent item">
+            <label class="boolean-label">
+              <input name="waitForEnterForFilteredHints" type="checkbox" />
+              <span data-i18n="options_waitForEnter">Require <tt>Enter</tt> when filtering hints</span>
+            </label>
+            <div class="example" data-i18n="options_waitForEnter_help">
+              You activate the link with <tt>Enter</tt>, <em>always</em>; so you never accidentally
+              type Neovimium commands.
+            </div>
+          </div>
+        </div>
 
-        <h2 data-i18n="options_backup">Backup</h2>
-        <a id="download-backup" download="vimium-options.json" href="#" data-i18n="options_backup_download">Download backup</a>
-        <div class="example" data-i18n="options_backup_help">Download a backup of your settings.</div>
+        <h3 data-i18n="options_group_other">Other behavior</h3>
+        <div class="group">
+          <div class="item">
+            <label class="boolean-label">
+              <input name="grabBackFocus" type="checkbox" />
+              <span data-i18n="options_grabBackFocus">Don't let pages steal the focus on load</span>
+            </label>
+            <div class="example" data-i18n="options_grabBackFocus_help">
+              Prevent pages from focusing an input on load (e.g. Google, Bing, etc.).
+            </div>
+          </div>
+          <div class="item">
+            <label class="boolean-label">
+              <input name="hideHud" type="checkbox" />
+              <span data-i18n="options_hideHud">Hide the Heads Up Display (HUD) in insert mode</span>
+            </label>
+            <div class="example" data-i18n="options_hideHud_help">
+              When enabled, the HUD will not be displayed in insert mode.
+            </div>
+          </div>
+          <div class="item">
+            <label class="boolean-label">
+              <input name="hideUpdateNotifications" type="checkbox" />
+              <span data-i18n="options_hideUpdates">Hide update notifications</span>
+            </label>
+            <div class="example" data-i18n="options_hideUpdates_help">
+              When enabled, "Neovimium has been updated" notifications will not be shown.
+            </div>
+          </div>
+          <div class="item">
+            <label class="boolean-label">
+              <input name="regexFindMode" type="checkbox" />
+              <span data-i18n="options_regexFind">Treat find queries as JavaScript regular expressions</span>
+            </label>
+            <div class="example" data-i18n="options_regexFind_help">
+              Switch back to plain find mode by using the <code>\R</code> escape sequence.
+            </div>
+          </div>
+          <div class="item">
+            <label class="boolean-label">
+              <input name="ignoreKeyboardLayout" type="checkbox" />
+              <span data-i18n="options_ignoreLayout">Ignore keyboard layout</span>
+            </label>
+            <div class="example" data-i18n="options_ignoreLayout_help">
+              This forces the use of <code>en-US</code> QWERTY layout and can be helpful for non-Latin
+              keyboards.
+            </div>
+          </div>
+        </div>
 
-        <h2 data-i18n="options_restore">Restore</h2>
-        <input id="upload-backup" type="file" accept=".json" />
-        <div class="example" data-i18n="options_restore_help">
-          Choose a backup file to restore.
+        <h3 data-i18n="options_group_previousNext">Previous and next pages</h3>
+        <div class="group">
+          <div class="item">
+            <h4 data-i18n="options_previousPatterns">Previous patterns</h4>
+            <div>
+              <input name="previousPatterns" type="text" />
+              <div class="example reset-link"><a href="#" data-i18n="reset">Reset</a></div>
+            </div>
+            <div class="example" data-i18n="options_previousPatterns_help">
+              The "navigate to previous page" command uses these patterns to find the link to follow.
+            </div>
+          </div>
+          <div class="item">
+            <h4 data-i18n="options_nextPatterns">Next patterns</h4>
+            <div>
+              <input name="nextPatterns" type="text" />
+              <div class="example reset-link"><a href="#" data-i18n="reset">Reset</a></div>
+            </div>
+            <div class="example" data-i18n="options_nextPatterns_help">
+              The "navigate to next page" command uses these patterns to find the link to follow.
+            </div>
+          </div>
+        </div>
+
+        <h3 data-i18n="options_css">CSS for Neovimium UI</h3>
+        <div class="group with-example">
+          <div>
+            <textarea
+              name="userDefinedLinkHintCss"
+              class="code"
+              type="text"
+              spellcheck="false"
+            ></textarea>
+            <div class="example reset-link"><a href="#" data-i18n="reset">Reset</a></div>
+          </div>
+          <div class="example" data-i18n="options_css_help">
+            These styles are applied to link hints, the Vomnibar, the help dialog, the exclusions
+            pop-up and the HUD.<br>
+            By default, this CSS is used to style the characters next to each link hint.<br>
+            <br>
+            These styles are used in addition to and take precedence over Neovimium's default styles.
+          </div>
+        </div>
+
+        <h2 data-i18n="options_backupAndRestore">Backup and Restore</h2>
+
+        <h3 data-i18n="options_backup">Backup</h3>
+        <div class="group">
+          <div class="item">
+            <a id="download-backup" download="vimium-options.json" href="#" data-i18n="options_backup_download">Download backup</a>
+            <div class="example" data-i18n="options_backup_help">Download a backup of your settings.</div>
+          </div>
+        </div>
+
+        <h3 data-i18n="options_restore">Restore</h3>
+        <div class="group">
+          <div class="item">
+            <input id="upload-backup" type="file" accept=".json" />
+            <div class="example" data-i18n="options_restore_help">
+              Choose a backup file to restore.
+            </div>
+          </div>
         </div>
       </div>
 
