@@ -204,7 +204,7 @@
   display: none;
 }
 
-/* In the list of tabs the titles stand out. The icon is next to the title, and the URL is gray. */
+/* In the list of tabs the icon is next to the title. */
 #vomnibar.tabs li {
   padding-left: 46px;
 }
@@ -218,15 +218,16 @@
   margin: 0;
 }
 
-#vomnibar.tabs li .url {
+/* Gray URLs let the titles stand out. */
+#vomnibar.gray-urls li .url {
   color: var(--gray);
 }
 
-#vomnibar.tabs li.selected .url {
+#vomnibar.gray-urls li.selected .url {
   color: var(--gray-when-selected);
 }
 
-#vomnibar.tabs li .url .match {
+#vomnibar.gray-urls li .url .match {
   color: var(--gray-match);
 }
 

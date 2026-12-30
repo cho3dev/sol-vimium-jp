@@ -36,6 +36,9 @@ const commandsByCompleter = {
   tabText: ["Vomnibar.activateTabText"],
 };
 
+// The titles stand out in these lists.
+const listsWithGrayUrls = ["tabs", "bookmarks"];
+
 // An instance of VomnibarUI. Exported for use by tests.
 export let ui;
 
@@ -120,6 +123,7 @@ class VomnibarUI {
     this.box.classList.toggle("floating", this.isFloating);
     this.box.classList.toggle("one-kind", name !== "omni");
     this.box.classList.toggle("tabs", name === "tabs");
+    this.box.classList.toggle("gray-urls", listsWithGrayUrls.includes(name));
     const placeholder = name === "omni" ? "" : I18n.get(`vomnibar_${name}`);
     this.input.setAttribute("placeholder", placeholder);
     this.reset();
