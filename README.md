@@ -29,6 +29,16 @@ English.*
 
 全部のキーは[説明書](README.sol-vimium-jp.txt)か、拡張の中で `?` を押すと見られます。足した機能は、設定画面で1つずつ切れます。
 
+## ローマ字で日本語を探す仕組み
+
+日本語入力に切り替えずに探せるのは、ローマ字のまま日本語を探す「migemo」という方法を使っているからです。どれも拡張に入っていて、探す時に通信はしません。
+
+| 役割 | 使っている物 |
+| --- | --- |
+| ローマ字から日本語を探す | [jsmigemo](https://github.com/oguna/jsmigemo) |
+| 読みから漢字を引く辞書 | [Mozc](https://github.com/google/mozc)の公開辞書から作った物 |
+| 意味の近い言葉（`pasokon` で「PC」） | [SudachiDict](https://github.com/WorksApplications/SudachiDict)の同義語辞書 |
+
 ## 入れ方
 
 1. このリポジトリをダウンロードして展開する
