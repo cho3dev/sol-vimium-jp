@@ -9,15 +9,15 @@ from PIL import Image, ImageDraw
 TILE, SUN, LIT_SUN, LEFT, RIGHT = "#15171b", "#ff9d0a", "#ffb91a", "#0ccf6d", "#0a9d8c"
 # On a tile of 96 x 96, whose corners have this radius.
 RADIUS, CENTER = 21, 48
-RAYS, TIP, VALLEY = 12, 46, 34
+RAYS, TIP, VALLEY = 12, 31, 23
 # The "V" leans like the one of Vim: its left side is upright, and its right side is at 46 degrees.
 LETTER = [
-    (18.7, 22), (42.4, 22), (42.4, 29.3), (40.5, 29.3), (40.5, 45.7), (56.5, 29.3), (53.7, 29.3),
-    (53.7, 22), (77.3, 22), (77.3, 26.6), (31.4, 74), (24.1, 74), (24.1, 29.3), (18.7, 29.3),
+    (13.1, 17), (41.3, 17), (41.3, 25.7), (39.1, 25.7), (39.1, 45.3), (58.1, 25.7), (54.8, 25.7),
+    (54.8, 17), (82.9, 17), (82.9, 22.5), (28.2, 79), (19.5, 79), (19.5, 25.7), (13.1, 25.7),
 ]
 LEFT_SIDE = [*LETTER[:5], *LETTER[10:]]
 # How much of the tile shows around the "V".
-GAP = 2.8
+GAP = 3
 # The colors of the tile and of the shapes. The sun has set where only some keys work, and the "V"
 # is gray as well where none does.
 LOOKS = {
