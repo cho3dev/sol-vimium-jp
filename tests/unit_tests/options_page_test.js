@@ -84,6 +84,13 @@ context("options page", () => {
       assert.equal("map a scrollUp", settings.keyMappings);
     });
 
+    should("include the notes, if there are any", () => {
+      const note = { id: 1, url: "https://a/", text: "確認", quote: "x", occurrence: 0, time: 1 };
+      const backup = JSON.parse(optionsPage.prepareBackupSettings([note]));
+      assert.equal([note], backup.savedNotes);
+      assert.isFalse("savedNotes" in JSON.parse(optionsPage.prepareBackupSettings([])));
+    });
+
     should("export settings with sorted keys", () => {
       optionsPage.getEl("linkHintCharacters").value = "abcd";
       optionsPage.getEl("keyMappings").value = "map a scrollUp";

@@ -54,6 +54,7 @@ context("wiring", () => {
   setup(async () => {
     await Settings.load();
     await chrome.storage.session.clear();
+    await chrome.storage.local.set({ dataNoticeAccepted: 1 });
     tabs = [
       { id: 1, title: "One", url: "https://a/", active: true },
       { id: 2, title: "Two", url: "https://b/" },
@@ -361,6 +362,39 @@ context("wiring", () => {
     const unknown = Object.values(defaultKeyMappings)
       .filter((command) => !list.some(({ name }) => name === command.split(" ")[0]));
     assert.equal("", unknown.join());
+  });
+
+  should("keep no copied text before the user has agreed", async () => {
+    const add = (text) => send({ handler: "addCopiedText", text }, { tab: tabs[0] });
+    await chrome.storage.local.set({ dataNoticeAccepted: null });
+    await add("a");
+    assert.equal(0, (await send({ handler: "getCopiedTexts" })).length);
+    await send({ handler: "acceptDataNotice" });
+    await add("b");
+    assert.equal("b", (await send({ handler: "getCopiedTexts" })).map(({ text }) => text).join());
+  });
+
+  should("add the notes of a backup to the ones which are here", async () => {
+    await chrome.storage.local.set({ notes: [] });
+    const save = (text) =>
+      send({
+        handler: "saveNote",
+        note: { url: "https://a/", title: "A", text, quote: "q", occurrence: 0 },
+      });
+    await save("one");
+    const backup = await send({ handler: "exportNotes" });
+    await save("two");
+    const extra = { url: "https://b/", text: "three", quote: "r", id: 1, time: 5, html: "x" };
+    const broken = [null, "x", { url: "https://b/" }, { url: 1, text: "t", quote: "q" }];
+    await send({ handler: "importNotes", notes: [...backup, extra, ...broken] });
+    // Loading the same file again changes nothing.
+    await send({ handler: "importNotes", notes: [...backup, extra] });
+    await send({ handler: "importNotes", notes: "x" });
+    const notes = await send({ handler: "exportNotes" });
+    assert.equal("one,three,two", notes.map(({ text }) => text).sort().join());
+    assert.equal(3, new Set(notes.map(({ id }) => id)).size);
+    assert.isFalse("html" in notes.find(({ text }) => text === "three"));
+    await chrome.storage.local.set({ notes: [] });
   });
 
   should("keep notes, list them, and go to the page of one", async () => {

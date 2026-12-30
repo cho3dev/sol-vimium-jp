@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title data-i18n="welcome_title">Before you start using sol-vimium-jp</title>
+    <meta charset="UTF-8">
+    <meta name="color-scheme" content="light dark">
+    <link rel="stylesheet" type="text/css" href="options.css">
+    <link rel="stylesheet" type="text/css" href="../content_scripts/vimium.css" />
+    <link rel="stylesheet" type="text/css" href="welcome.css">
+    <script src="welcome.js" type="module"></script>
+  </head>
+
+  <body class="vimium-body">
+    <main>
+      <h1><img src="../icons/icon.svg" alt=""><span data-i18n="welcome_title">Before you start using sol-vimium-jp</span></h1>
+
+      <h2 data-i18n="welcome_keys">Keys to learn first</h2>
+      <dl>
+        <dt><kbd>?</kbd></dt>
+        <dd data-i18n="welcome_keys_help">All keys</dd>
+        <dt><kbd>j</kbd> <kbd>k</kbd></dt>
+        <dd data-i18n="welcome_keys_scroll">Scroll</dd>
+        <dt><kbd>f</kbd></dt>
+        <dd data-i18n="welcome_keys_links">Open a link by the letters shown on it</dd>
+        <dt><kbd>/</kbd></dt>
+        <dd data-i18n="welcome_keys_find">Search the page. Typing kensaku also finds 検索</dd>
+        <dt><kbd>o</kbd> <kbd>T</kbd></dt>
+        <dd data-i18n="welcome_keys_lists">Lists: tabs, history and bookmarks, or only the tabs</dd>
+      </dl>
+
+      <h2 data-i18n="welcome_data">What it does with your data</h2>
+      <p data-i18n="welcome_data_use">
+        To search and to show lists, it reads the text and links of the pages you open, your history,
+        your bookmarks and your tabs. Nothing is sent to the author.
+      </p>
+      <p data-i18n="welcome_data_kept">
+        It keeps these two by itself while you browse. They stay in this computer's memory, and are
+        gone when Chrome closes.
+      </p>
+      <ul>
+        <li>
+          <label class="boolean-label">
+            <input type="checkbox" name="tabPictures" checked>
+            <span data-i18n="welcome_data_pictures">Small pictures of your tabs, for the list of tabs</span>
+          </label>
+        </li>
+        <li>
+          <label class="boolean-label">
+            <input type="checkbox" name="copyHistory" checked>
+            <span data-i18n="welcome_data_copies">Text you copy, for listing it with <tt>gy</tt></span>
+          </label>
+        </li>
+      </ul>
+      <p data-i18n="welcome_data_outside">
+        Only these can leave this computer: your settings, if Chrome's sync is on; what you type after a
+        search keyword such as <tt>w</tt> in the list, which goes to that search engine for
+        suggestions; and text you put into Claude's input box with <tt>yc</tt>.
+      </p>
+      <p data-i18n="welcome_data_more">
+        <a href="https://github.com/cho3dev/sol-vimium-jp/blob/master/PRIVACY.md" target="_blank">All the details</a>
+      </p>
+
+      <p id="agreement">
+        <button id="accept" data-i18n="welcome_accept">Agree and start</button>
+        <span class="example" data-i18n="welcome_accept_help">Until you press this, it keeps neither pictures nor copied text.</span>
+      </p>
+      <p id="done" hidden data-i18n="welcome_done">You're ready. Reload the pages which were already open.</p>
+    </main>
+  </body>
+</html>

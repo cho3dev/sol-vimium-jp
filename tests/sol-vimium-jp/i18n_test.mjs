@@ -14,7 +14,7 @@ const messagesIn = Object.fromEntries(
 );
 const { en } = messagesIn;
 const others = languages.filter((l) => l !== "en");
-const pages = ["options", "action", "help_dialog_page", "command_listing", "doc_search_completion", "translation_page"];
+const pages = ["options", "action", "help_dialog_page", "command_listing", "doc_search_completion", "translation_page", "welcome"];
 const sources = ["background_scripts", "background_scripts/completion", "content_scripts", "pages", "lib"]
   .flatMap((d) => fs.readdirSync(path.join(root, d)).filter((f) => f.endsWith(".js")).map((f) => `${d}/${f}`));
 const isPlural = (key) => /_(zero|one|two|few|many|other)$/.test(key) && `${key.replace(/_[a-z]+$/, "")}_other` in en;
@@ -148,7 +148,7 @@ test("ページを日本語にしても、リンク先や部品は変わらな�
     assert.deepEqual(parts(after), parts(before), page);
     assert.equal(after.documentElement.lang, "ja");
     const english = textNodes(after.documentElement).map((n) => n.data.trim())
-      .filter((t) => /[A-Za-z]{2}/.test(t) && !/[ぁ-んァ-ヶ一-龠]/.test(t) && !/^(Vimium|Neo|vim|px|Vomnibar|an-example-command|Example description\.|Engine name|about:addons.*)$/.test(t));
+      .filter((t) => /[A-Za-z]{2}/.test(t) && !/[ぁ-んァ-ヶ一-龠]/.test(t) && !/^(Vimium|sol-|vim|px|Vomnibar|an-example-command|Example description\.|Engine name|about:addons.*)$/.test(t));
     assert.deepEqual(english, [], page);
   }
   const options = openPage("options", "ja");

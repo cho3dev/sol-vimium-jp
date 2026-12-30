@@ -32,6 +32,7 @@ import * as numberedTabs from "./numbered_tabs.js";
 import * as copyHistory from "./copy_history.js";
 import * as tabPictures from "./tab_pictures.js";
 import * as notes from "./notes.js";
+import * as dataNotice from "./data_notice.js";
 import * as splitView from "./split_view.js";
 
 // Allow Vimium's content scripts to access chrome.storage.session. Otherwise,
@@ -895,7 +896,7 @@ const sendRequestHandlers = {
     };
   },
   async addCopiedText({ text }, sender) {
-    if (!sender.tab.incognito) {
+    if (!sender.tab.incognito && await dataNotice.isAccepted()) {
       await copyHistory.add(text, sender.tab.title);
     }
   },
@@ -915,6 +916,9 @@ const sendRequestHandlers = {
     }
   },
   removeNote: ({ id }) => notes.remove(id),
+  // For the backup in the options.
+  exportNotes: () => notes.list(),
+  importNotes: ({ notes: imported }) => notes.importNotes(imported),
   async goToNote({ id, openInNewTab }, sender) {
     const note = await notes.find(id);
     if (!note) {
@@ -932,7 +936,12 @@ const sendRequestHandlers = {
       await chrome.tabs.update(tab.id, { url: note.url });
     }
   },
-  takeTabPicture: (_request, sender) => tabPictures.take(sender.tab),
+  async takeTabPicture(_request, sender) {
+    if (await dataNotice.isAccepted()) {
+      await tabPictures.take(sender.tab);
+    }
+  },
+  acceptDataNotice: () => dataNotice.accept(),
   // The text and picture of a tab. Every request has the sender's tab as `tabId`, so the tab in the
   // list is `listedTabId`.
   async getTabDetail({ listedTabId, withText }, sender) {
@@ -1156,7 +1165,7 @@ async function showUpgradeMessageIfNecessary(onInstalledDetails) {
       TabOperations.openUrlInNewTab({
         tab,
         tabId: tab.id,
-        url: "https://github.com/philc/vimium/blob/master/CHANGELOG.md",
+        url: "https://github.com/cho3dev/sol-vimium-jp",
       });
     });
   }
@@ -1227,6 +1236,9 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   }
 
   await showUpgradeMessageIfNecessary(details);
+  if (["install", "update"].includes(details.reason)) {
+    await dataNotice.openIfNeeded();
+  }
 });
 
 // Note that this event is not fired when an incognito profile is started.

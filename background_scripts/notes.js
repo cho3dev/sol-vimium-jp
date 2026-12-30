@@ -67,6 +67,36 @@ export function save({ id, url, title, text, quote, occurrence }) {
   });
 }
 
+// Adds the notes of a backup, except for the ones which are here already.
+export function importNotes(imported) {
+  const isNote = (note) =>
+    typeof note?.url === "string" && typeof note.text === "string" && note.text.trim() !== "" &&
+    typeof note.quote === "string";
+  const getKey = ({ url, text, quote, occurrence }) =>
+    JSON.stringify([url, text, quote, occurrence ?? 0]);
+  return change((notes) => {
+    const known = new Set(notes.map(getKey));
+    let id = Math.max(0, ...notes.map((note) => note.id));
+    const added = [];
+    for (const note of Array.isArray(imported) ? imported.filter(isNote) : []) {
+      if (known.has(getKey(note))) {
+        continue;
+      }
+      known.add(getKey(note));
+      added.push({
+        id: ++id,
+        url: note.url,
+        title: String(note.title ?? "").slice(0, 200),
+        text: note.text.slice(0, maxTextLength),
+        quote: note.quote.slice(0, maxQuoteLength),
+        occurrence: Number(note.occurrence) || 0,
+        time: Number(note.time) || 0,
+      });
+    }
+    return [...notes, ...added].sort((a, b) => b.time - a.time);
+  });
+}
+
 export function remove(id) {
   return change((notes) => notes.filter((note) => note.id !== id));
 }

@@ -1,0 +1,60 @@
+main {
+  max-width: 640px;
+  margin: 40px auto;
+  padding: 0 24px;
+  line-height: 1.7;
+}
+
+h1 {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 22px;
+}
+
+h1 img {
+  width: 44px;
+  height: 44px;
+}
+
+h2 {
+  margin-top: 32px;
+  font-size: 16px;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 18px;
+}
+
+dd {
+  margin: 0;
+}
+
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+kbd,
+tt {
+  padding: 1px 6px;
+  border: 1px solid #8a8f98;
+  border-radius: 4px;
+  font-family: Consolas, "Liberation Mono", Courier, monospace;
+}
+
+#agreement {
+  margin-top: 32px;
+}
+
+#accept {
+  margin-right: 12px;
+  padding: 8px 20px;
+  border: none;
+  background: #22335e;
+  color: #fff;
+  font-weight: bold;
+  cursor: pointer;
+}

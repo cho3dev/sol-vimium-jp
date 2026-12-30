@@ -125,7 +125,7 @@ export async function init() {
 
   document.querySelector("#download-backup").addEventListener(
     "mousedown",
-    () => onDownloadBackupClicked(),
+    (event) => onDownloadBackupClicked(event),
     true,
   );
   document.querySelector("#upload-backup").addEventListener(
@@ -390,8 +390,12 @@ function maintainLinkHintsView() {
   );
 }
 
-export function prepareBackupSettings() {
+// notes: the user's notes, which go into the same file.
+export function prepareBackupSettings(notes = []) {
   const settings = Settings.pruneOutDefaultValues(getSettingsFromForm());
+  if (notes.length > 0) {
+    settings.savedNotes = notes;
+  }
   // Serialize the JSON keys in order, so that they're stable across backups. See #4764.
   const keys = Object.keys(settings).sort();
   const sortedSettings = Object.fromEntries(keys.map((k) => [k, settings[k]]));
@@ -400,10 +404,14 @@ export function prepareBackupSettings() {
   return JSON.stringify(sortedSettings, null, 2) + "\n";
 }
 
-function onDownloadBackupClicked() {
-  const settings = prepareBackupSettings();
-  const blob = new Blob([settings]);
-  document.querySelector("#download-backup").href = URL.createObjectURL(blob);
+async function onDownloadBackupClicked(event) {
+  event.preventDefault();
+  const notes = await chrome.runtime.sendMessage({ handler: "exportNotes" }).catch(() => null);
+  const link = document.createElement("a");
+  link.download = event.target.closest("a").download;
+  link.href = URL.createObjectURL(new Blob([prepareBackupSettings(notes ?? [])]));
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
 }
 
 function onUploadBackupClicked() {
@@ -426,7 +434,11 @@ function onUploadBackupClicked() {
         return;
       }
 
-      await Settings.setSettings(backup);
+      const { savedNotes, ...settings } = backup;
+      await Settings.setSettings(settings);
+      if (savedNotes) {
+        await chrome.runtime.sendMessage({ handler: "importNotes", notes: savedNotes });
+      }
       setFormFromSettings(Settings.getSettings());
       const saveButton = document.querySelector("#save");
       saveButton.disabled = true;
