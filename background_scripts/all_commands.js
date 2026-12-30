@@ -77,7 +77,6 @@ const list = [
     name: "scrollRight",
     desc: "Scroll right",
     group: "navigation",
-    advanced: true,
   },
 
   {
@@ -224,7 +223,6 @@ const list = [
         "instead of clicking on the link, perform the specified action.",
     },
     group: "navigation",
-    advanced: true,
   },
 
   {

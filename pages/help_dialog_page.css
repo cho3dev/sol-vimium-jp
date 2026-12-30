@@ -1,169 +1,189 @@
+/*
+ * The help is dark on every page, like the lists, whatever the browser's color scheme is. Each kind
+ * of command has a box with a color of its own.
+ */
 body {
-  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-family: "Helvetica Neue", Helvetica, Arial, "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP",
+    sans-serif;
 }
 
 #container {
-  background-color: white;
-  border: 2px solid #b3b3b3;
-  border-radius: 6px;
-  width: 840px;
-  max-width: calc(100% - 100px);
-  max-height: calc(100% - 100px);
-  margin: 50px auto;
-  overflow-y: auto;
-  overflow-x: auto;
+  box-sizing: border-box;
+  width: 1320px;
+  max-width: calc(100% - 60px);
+  max-height: calc(100% - 60px);
+  margin: 30px auto;
+  overflow: auto;
+  border: 1px solid #3b4252;
+  border-radius: 10px;
+  background-color: #1f2430;
+  color: #d6dde8;
 }
 
 #dialog {
-  min-width: 600px;
-  padding: 8px 12px;
+  min-width: 400px;
+  padding: 14px 20px;
 }
 
 a {
+  color: #8fb4ff;
   text-decoration: underline;
-  color: #2f508e;
   cursor: pointer;
 }
 
 header {
   display: flex;
-  flex-direction: row;
   align-items: center;
+  margin-bottom: 14px;
 }
 
-a#close {
-  font-family: "courier new", monospace;
-  font-weight: bold;
-  color: #555;
-  text-decoration: none;
-  font-size: 24px;
-  position: relative;
-  top: 3px;
-  padding-left: 5px;
-  cursor: pointer;
-}
-
-a#close:hover {
-  color: black;
-  -webkit-user-select: none;
+header img {
+  width: 32px;
+  height: 32px;
+  margin-right: 10px;
 }
 
 h1 {
-  font-size: 20px;
-  white-space: nowrap;
   flex-grow: 1;
-  font-weight: normal;
-  margin: 4px 0;
+  margin: 0;
+  color: #fff;
+  font-size: 24px;
+  font-weight: bold;
+  white-space: nowrap;
 }
 
 h1 .vim {
-  color: #2f508e;
+  color: #3ddc84;
 }
 
 header a {
+  padding: 0 5px;
   font-size: 14px;
-  padding-left: 5px;
-  padding-right: 5px;
 }
 
-header a.close {
-  padding-right: 0;
+a#close {
+  position: relative;
+  top: 3px;
+  color: #aab4c3;
+  font-size: 26px;
+  line-height: 20px;
+  text-decoration: none;
 }
 
+a#close:hover {
+  color: #fff;
+}
+
+/* As many columns as there's room for, up to three. */
 #commands-section {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
+  columns: 3 370px;
+  column-gap: 18px;
 }
 
-.column {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  row-gap: 3px;
+section {
+  --color: #475569;
+  break-inside: avoid;
+  box-sizing: border-box;
+  margin: 0 0 18px;
+  border: 2px solid var(--color);
+  border-radius: 8px;
+  overflow: hidden;
 }
 
-h2 {
-  margin-top: 3px;
-  margin-bottom: 4px;
-  font-size: 16px;
-  font-weight: bold;
-}
-
-div[data-group] {
-  display: contents;
-}
-
-.row {
-  display: contents;
-}
-
-.help-description {
-  font-size: 14px;
-}
-
-div.divider {
-  height: 1px;
-  width: 100%;
-  margin: 10px auto;
-  background-color: #9a9a9a;
-}
-
-/* Advanced commands are hidden by default until "show advanced" is clicked. */
-.row.advanced {
+section[hidden] {
   display: none;
 }
 
-#dialog.show-advanced .row.advanced {
-  display: contents;
+section[data-section="navigation"] { --color: #2f5fe0; }
+section[data-section="links"] { --color: #7c3aed; }
+section[data-section="find"] { --color: #d92626; }
+section[data-section="copy"] { --color: #0e7490; }
+section[data-section="tabs"] { --color: #15803d; }
+section[data-section="vomnibar"] { --color: #b45309; }
+section[data-section="split"] { --color: #be185d; }
+
+h2 {
+  margin: 0;
+  padding: 7px 12px 8px;
+  background-color: var(--color);
+  color: #fff;
+  font-size: 17px;
+  font-weight: bold;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+}
+
+.row + .row {
+  border-top: 1px solid var(--color);
+}
+
+/* All the keys of a command are in one label. */
+.key-bindings {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  max-width: 130px;
+  margin: 0;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background-color: var(--color);
+}
+
+.key-block {
+  margin: 0;
+}
+
+.key {
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: #fff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: bold;
+  line-height: 18px;
+}
+
+.comma {
+  margin-right: 4px;
+  color: #fff;
+}
+
+.help-description {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+/* Advanced commands are hidden by default until "show advanced" is clicked. */
+#dialog:not(.show-advanced) .advanced {
+  display: none;
+}
+
+#toggle-advanced {
+  margin-bottom: 8px;
+  text-align: right;
+  font-size: 13px;
 }
 
 footer {
-  font-size: 10px;
   display: flex;
   justify-content: space-between;
+  padding-top: 8px;
+  border-top: 1px solid #3b4252;
+  color: #aab4c3;
+  font-size: 11px;
 }
 
 .version-info {
   text-align: right;
-}
-
-#toggle-advanced {
-  text-align: right;
-  font-size: 10px;
-}
-
-/* Dark Mode CSS for Help Dialog */
-@media (prefers-color-scheme: dark) {
-  #container {
-    border-color: rgba(255, 255, 255, 0.1);
-    background-color: #202124;
-  }
-
-  #dialog {
-    background-color: var(--vimium-background-color);
-    color: var(--vimium-background-text-color);
-  }
-
-  a {
-    color: var(--vimium-link-color);
-  }
-
-  h1,
-  h2 {
-    color: white;
-  }
-
-  h1 .vim {
-    color: var(--vimium-link-color);
-  }
-
-  div.divider {
-    background-color: rgba(255, 255, 255, 0.1);
-  }
-
-  .help-description {
-    /* Use a fainter color than --vimium-background-text-color, so the dialog text doesn't get
-       overwhelming. */
-    color: #c9cccf;
-  }
 }

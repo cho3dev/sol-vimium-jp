@@ -12,11 +12,11 @@
   </head>
 
   <body>
-    <!-- Note that the command placeholders (data-group=navigation) will be replaced by the
-         background page with the user's key bindings when the dialog is shown. -->
+    <!-- The rows are filled in with the user's key bindings when the dialog is shown. -->
     <div id="container">
       <div id="dialog">
         <header>
+          <img src="../icons/icon.svg" alt="">
           <h1 data-i18n="help_heading">
             sol-<span class="vim">vim</span>ium-jp Help
             <span id="help-dialog-title"></span>
@@ -30,43 +30,51 @@
           </div>
         </header>
 
-        <div class="divider"></div>
-
         <div id="commands-section">
-          <div class="column">
-            <div></div>
-            <h2 data-i18n="group_navigation">Navigating the page</h2>
-            <div data-group="navigation"></div>
+          <section data-section="navigation">
+            <h2 data-i18n="help_section_navigation">Moving in the page</h2>
+            <div class="rows"></div>
+          </section>
 
-            <div></div>
-            <h2 data-i18n="group_history">Navigating history</h2>
-            <div data-group="history"></div>
+          <section data-section="links">
+            <h2 data-i18n="help_section_links">Opening links</h2>
+            <div class="rows"></div>
+          </section>
 
-            <div></div>
-            <h2 data-i18n="group_find">Using find</h2>
-            <div data-group="find"></div>
-          </div>
+          <section data-section="find">
+            <h2 data-i18n="help_section_find">Finding text</h2>
+            <div class="rows"></div>
+          </section>
 
-          <div class="column">
-            <div></div>
-            <h2 data-i18n="group_vomnibar">Using the Vomnibar</h2>
-            <div data-group="vomnibar"></div>
+          <section data-section="copy">
+            <h2 data-i18n="help_section_copy">Selecting, copying and notes</h2>
+            <div class="rows"></div>
+          </section>
 
-            <div></div>
-            <h2 data-i18n="group_tabs">Manipulating tabs</h2>
-            <div data-group="tabs"></div>
+          <section data-section="tabs">
+            <h2 data-i18n="help_section_tabs">Tabs</h2>
+            <div class="rows"></div>
+          </section>
 
-            <div></div>
-            <h2 data-i18n="group_misc">Miscellaneous</h2>
-            <div data-group="misc"></div>
-          </div>
+          <section data-section="vomnibar">
+            <h2 data-i18n="help_section_vomnibar">Searching and navigating</h2>
+            <div class="rows"></div>
+          </section>
+
+          <section data-section="split">
+            <h2 data-i18n="help_section_split">Split view</h2>
+            <div class="rows"></div>
+          </section>
+
+          <section data-section="misc">
+            <h2 data-i18n="help_section_misc">Other</h2>
+            <div class="rows"></div>
+          </section>
         </div>
 
         <div id="toggle-advanced">
           <a href="#" data-i18n="help_showAdvanced">Show advanced commands</a>
         </div>
-
-        <div class="divider"></div>
 
         <footer>
           <div data-i18n="help_basedOn">

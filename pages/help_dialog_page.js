@@ -1,6 +1,7 @@
 import "./all_content_scripts.js";
 import * as UIComponentMessenger from "./ui_component_messenger.js";
 import * as allCommands from "../background_scripts/all_commands.js";
+import { sections } from "./help_sections.js";
 
 // The ordering we show key bindings is alphanumerical, except that special keys sort to the end.
 function compareKeys(a, b) {
@@ -73,22 +74,18 @@ const Page = {
     }, false);
   },
 
-  // Returns the rows to show in the help dialog, grouped by command group.
-  // Returns: { group: [[command, args, keys], ...], ... }
+  // Returns the rows to show in each of the boxes.
+  // Returns: { section: [[command, options, keys], ...], ... }
   getRowsForDialog(commandToOptionsToKeys) {
+    const byName = Object.fromEntries(allCommands.list.map((command) => [command.name, command]));
     const result = {};
-    const byGroup = Object.groupBy(allCommands.list, (o) => o.group);
-    for (const [group, commands] of Object.entries(byGroup)) {
-      const list = [];
-      for (const command of commands) {
+    for (const [section, names] of Object.entries(sections)) {
+      result[section] = names.flatMap((name) =>
         // Note that commands which are unbound won't be present in this data structure, and that's
         // desired; we don't want to show unbound commands in the help dialog.
-        const variations = commandToOptionsToKeys[command.name] || {};
-        for (const [options, keys] of Object.entries(variations)) {
-          list.push([command, options, keys]);
-        }
-      }
-      result[group] = list;
+        Object.entries(commandToOptionsToKeys[name] ?? {})
+          .map(([options, keys]) => [byName[name], options, keys])
+      );
     }
     return result;
   },
@@ -130,15 +127,19 @@ const Page = {
 
     const commandToOptionsToKeys =
       (await chrome.storage.session.get("commandToOptionsToKeys")).commandToOptionsToKeys;
-    const rowsByGroup = this.getRowsForDialog(commandToOptionsToKeys);
+    const rowsBySection = this.getRowsForDialog(commandToOptionsToKeys);
 
-    for (const [group, rows] of Object.entries(rowsByGroup)) {
-      const container = this.dialogElement.querySelector(`[data-group="${group}"]`);
-      container.innerHTML = "";
-      for (const [command, options, keys] of rows) {
-        const el = this.getRowEl(command, options, keys);
-        container.appendChild(el);
-      }
+    for (const [section, rows] of Object.entries(rowsBySection)) {
+      const container = this.dialogElement.querySelector(`[data-section="${section}"]`);
+      container.querySelector(".rows").replaceChildren(
+        ...rows.map(([command, options, keys]) => this.getRowEl(command, options, keys)),
+      );
+      // A box with only advanced commands is hidden along with them, and so is an empty one.
+      container.classList.toggle(
+        "advanced",
+        rows.every(([command, options]) => isAdvancedCommand(command, options)),
+      );
+      container.hidden = rows.length === 0;
     }
 
     this.showAdvancedCommands(this.getShowAdvancedCommands());
