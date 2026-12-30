@@ -1,54 +1,50 @@
-"""Draws the icons of sol-vimium-jp: a prompt whose cursor is a sun ("sol"). Needs Pillow.
+"""Draws the icons of sol-vimium-jp: a "V" under a sun ("sol"). Needs Pillow.
 
 Run it from the repository's root: python3 tools/make_icons.py
 """
 from PIL import Image, ImageDraw
 
-WHITE, SUN = "#f1f5f9", "#ff9f1c"
-# The colors of the tile, of the prompt and of the sun, and whether the sun is only a ring.
-LOOKS = {
-    "enabled": ("#22335e", WHITE, SUN, False),
-    "partial": ("#22335e", WHITE, SUN, True),
-    "disabled": ("#8a8f98", WHITE, "#d5d8dd", False),
+TILE, SUN, LIT_SUN, LEFT, RIGHT = "#15171b", "#ff9d0a", "#ffb91a", "#0ccf6d", "#0a9d8c"
+# On a tile of 96 x 96, whose corners have this radius.
+RADIUS = 21
+SHAPES = {
+    "sun": [(48, 3), (58, 25), (80, 14), (74, 30), (60, 30), (48, 52), (36, 30), (22, 30), (16, 14), (38, 25)],
+    "lit_sun": [(48, 3), (58, 25), (80, 14), (74, 30), (60, 30), (48, 52)],
+    "left": [(10, 36), (32, 36), (48, 64), (48, 92)],
+    "right": [(86, 36), (64, 36), (48, 64), (48, 92)],
 }
-# On a tile of 96 x 96.
-RADIUS, PROMPT, WIDTH, CENTER, SUN_RADIUS, RING = 21, [(23, 27), (43, 48), (23, 69)], 11, (66, 58), 16, 8
+# The colors of the tile and of the shapes. The sun has set where only some keys work, and the "V"
+# is gray as well where none does.
+LOOKS = {
+    "enabled": (TILE, SUN, LIT_SUN, LEFT, RIGHT),
+    "partial": (TILE, "#6b7280", "#7d8590", LEFT, RIGHT),
+    "disabled": ("#8a8f98", "#c3c7cd", "#d5d8dd", "#f1f5f9", "#dfe3e8"),
+}
 
 
 def png(path, size, look, margin=0):
-    tile, prompt, sun, is_ring = LOOKS[look]
+    tile, *colors = LOOKS[look]
     big = 16 * size
     k = (big - 2 * margin * 16) / 96
     at = lambda v: margin * 16 + v * k
     image = Image.new("RGBA", (big, big))
     draw = ImageDraw.Draw(image)
     draw.rounded_rectangle([at(0), at(0), at(96) - 1, at(96) - 1], RADIUS * k, tile)
-    draw.line([(at(x), at(y)) for x, y in PROMPT], prompt, round(WIDTH * k), "curve")
-    for x, y in (PROMPT[0], PROMPT[-1]):
-        r = WIDTH / 2
-        draw.ellipse([at(x - r), at(y - r), at(x + r), at(y + r)], prompt)
-    (x, y), r = CENTER, SUN_RADIUS
-    draw.ellipse([at(x - r), at(y - r), at(x + r), at(y + r)], sun)
-    if is_ring:
-        r -= RING
-        draw.ellipse([at(x - r), at(y - r), at(x + r), at(y + r)], tile)
+    for points, color in zip(SHAPES.values(), colors):
+        draw.polygon([(at(x), at(y)) for x, y in points], color)
     image.resize((size, size), Image.LANCZOS).save(path, optimize=True)
 
 
-def svg(path, look, margin=0):
-    tile, prompt, sun, is_ring = LOOKS[look]
-    size, (x, y) = 96 + 2 * margin, CENTER
-    circle = (
-        f'<circle cx="{x}" cy="{y}" r="{SUN_RADIUS - RING / 2}" fill="none" stroke="{sun}" stroke-width="{RING}"/>'
-        if is_ring else f'<circle cx="{x}" cy="{y}" r="{SUN_RADIUS}" fill="{sun}"/>'
+def svg(path, look):
+    tile, *colors = LOOKS[look]
+    shapes = "".join(
+        f'<polygon points="{" ".join(f"{x},{y}" for x, y in points)}" fill="{color}"/>'
+        for points, color in zip(SHAPES.values(), colors)
     )
-    points = " ".join(f"{a},{b}" for a, b in PROMPT)
     with open(path, "w") as f:
         f.write(
-            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{-margin} {-margin} {size} {size}">'
-            f'<rect width="96" height="96" rx="{RADIUS}" fill="{tile}"/>'
-            f'<polyline points="{points}" fill="none" stroke="{prompt}" stroke-width="{WIDTH}" '
-            f'stroke-linecap="round" stroke-linejoin="round"/>{circle}</svg>\n'
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">'
+            f'<rect width="96" height="96" rx="{RADIUS}" fill="{tile}"/>{shapes}</svg>\n'
         )
 
 
