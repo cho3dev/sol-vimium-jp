@@ -1827,6 +1827,9 @@ test("一覧の見た目: 最初の透け具合なら、真っ白や真っ黒の
   assert.ok(contrast(hex("text"), onWhite) > 12);
   // Nothing blurs the page or the letters.
   assert.ok(!/text-shadow|backdrop-filter|blur/.test(css.replace(/\/\*[^]*?\*\//g, "") + read("content_scripts/vimium.css").match(/iframe\.vomnibar-frame \{[^}]*\}/)[0]));
+  // Only in the list of `gl`, the heading is below the sentence, and gray.
+  assert.match(css, /\n\.sentence-heading \{\s*order: -1;/);
+  assert.match(css, /#vomnibar\.sentences \.sentence-heading \{\s*order: 1;\s*color: var\(--gray\);/);
   // The border doesn't go through the letters of the name.
   assert.match(css.match(/#list-name \{[^}]*\}/)[0], /z-index: 1;/);
   // The sample in the options has the same colors.

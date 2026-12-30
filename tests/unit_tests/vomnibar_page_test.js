@@ -133,6 +133,7 @@ context("vomnibar page", () => {
   should("list the sentences which match, count them, and go to the selected one", async () => {
     const sentences = ["One.", "Two.", "Three."].map((text) => ({ text, heading: "" }));
     await vomnibarPage.activate({ completer: "sentences", selectFirst: true, sentences });
+    assert.isTrue(ui.box.classList.contains("sentences"));
     assert.equal(0, ui.completionList.children.length);
     assert.equal("", ui.countLabel.textContent);
     ui.input.value = "t";

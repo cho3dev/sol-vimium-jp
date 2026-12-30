@@ -123,6 +123,7 @@ class VomnibarUI {
     this.box.classList.toggle("floating", this.isFloating);
     this.box.classList.toggle("one-kind", name !== "omni");
     this.box.classList.toggle("tabs", name === "tabs");
+    this.box.classList.toggle("sentences", name === "sentences");
     this.box.classList.toggle("gray-urls", listsWithGrayUrls.includes(name));
     const placeholder = name === "omni" ? "" : I18n.get(`vomnibar_${name}`);
     this.input.setAttribute("placeholder", placeholder);

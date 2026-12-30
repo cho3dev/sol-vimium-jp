@@ -307,6 +307,21 @@
   line-height: 1.4;
 }
 
+/* In the list of the page's sentences, the sentence is on top and stands out like a title. */
+#vomnibar.sentences .sentence {
+  font-weight: 500;
+}
+
+#vomnibar.sentences .sentence-heading {
+  order: 1;
+  color: var(--gray);
+  font-size: 13px;
+}
+
+#vomnibar.sentences li.selected .sentence-heading {
+  color: var(--gray-when-selected);
+}
+
 .heading {
   line-height: 1.35;
   overflow: hidden;
