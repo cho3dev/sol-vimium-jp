@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "sol-vimium-jp",
-  "version": "0.24.4",
+  "version": "0.24.5",
   "description": "__MSG_extensionDescription__",
   "default_locale": "en",
   "icons": {

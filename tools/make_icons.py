@@ -7,12 +7,23 @@ from PIL import Image, ImageDraw
 TILE, SUN, LIT_SUN, LEFT, RIGHT = "#15171b", "#ff9d0a", "#ffb91a", "#0ccf6d", "#0a9d8c"
 # On a tile of 96 x 96, whose corners have this radius.
 RADIUS = 21
-# The "V" leans like the one of Vim: its left side is upright, and its right side is at 46 degrees.
+# The "V" is as thick as the one of Vim and leans like it: its left side is upright, and its right side is
+# at 46 degrees. The point of the sun fits between them.
 SHAPES = {
-    "sun": [(38, 49.4), (55.8, 31), (76, 31), (82, 15), (60, 26), (50, 4), (40, 26), (18, 15), (24, 31), (38, 31)],
-    "lit_sun": [(50, 37), (55.8, 31), (76, 31), (82, 15), (60, 26), (50, 4), (50, 4)],
-    "left": [(18, 36), (33, 36), (33, 62), (20, 93), (18, 93)],
-    "right": [(75.2, 36), (58.2, 36), (33, 62), (20, 93)],
+    "sun": [
+        (41, 32), (41, 44), (41, 54.8), (47.4, 44), (47.4, 32), (75, 32), (81, 16),
+        (59, 27), (49, 5), (39, 27), (17, 16), (23, 32),
+    ],
+    "lit_sun": [
+        (49, 32), (75, 32), (81, 16), (59, 27), (49, 5),
+    ],
+    "left": [
+        (12, 36), (38, 36), (38, 44), (36, 44), (36, 62), (26, 93), (18, 93), (18, 44),
+        (12, 44),
+    ],
+    "right": [
+        (50.4, 36), (76.3, 36), (76.3, 41), (26, 93), (36, 62), (53.4, 44), (50.4, 44),
+    ],
 }
 # The colors of the tile and of the shapes. The sun has set where only some keys work, and the "V"
 # is gray as well where none does.
