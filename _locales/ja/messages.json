@@ -464,7 +464,7 @@
   "list_notes": {"message": "付箋"},
   "list_move": {"message": "移動"},
   "list_choose": {"message": "決定"},
-  "list_scrollDetail": {"message": "横を動かす"},
+  "list_scrollDetail": {"message": "プレビューをスクロール"},
   "list_remove": {"message": "消す"},
   "list_close": {"message": "閉じる"}
 }

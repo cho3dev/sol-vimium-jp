@@ -464,7 +464,7 @@
   "list_notes": {"message": "Notes"},
   "list_move": {"message": "move"},
   "list_choose": {"message": "choose"},
-  "list_scrollDetail": {"message": "scroll the right side"},
+  "list_scrollDetail": {"message": "scroll the preview"},
   "list_remove": {"message": "remove"},
   "list_close": {"message": "close"}
 }

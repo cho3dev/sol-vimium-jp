@@ -17,6 +17,7 @@
   --gray-match: #9fd8c0;
   --selected: rgba(12, 104, 73, 0.62);
   --line: rgba(255, 255, 255, 0.16);
+  --rest-of-box: 106px;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Cascadia Mono", monospace;
 
   display: block;
@@ -129,13 +130,14 @@
   font-family: var(--mono);
 }
 
-/* Many entries can be listed, so the list scrolls. The rest of the box and its shadow take 106px. */
+/* Many entries can be listed, so the list scrolls. The rest of the box and its shadow take
+   --rest-of-box. */
 #vomnibar ul {
   list-style: none;
   display: none;
   margin: 0;
   padding: 0;
-  max-height: calc(100vh - 106px);
+  max-height: calc(100vh - var(--rest-of-box));
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--accent) transparent;
@@ -372,7 +374,7 @@
 #vomnibar.with-detail #detail {
   display: block;
   box-sizing: border-box;
-  max-height: calc(100vh - 106px);
+  max-height: calc(100vh - var(--rest-of-box));
   padding: 8px 18px;
   overflow-y: auto;
   scrollbar-width: thin;
@@ -429,12 +431,22 @@
   }
 }
 
+/* The list and what's in the selected entry are above each other, and share the height. Otherwise a
+   long list would push the rest out of the window. */
+@media (max-width: 799.98px) {
+  #vomnibar.with-detail ul,
+  #vomnibar.with-detail #detail {
+    max-height: calc((100vh - var(--rest-of-box)) / 2);
+  }
+}
+
 /* The keys which work now. */
 #list-keys {
   display: flex;
-  gap: 22px;
+  /* In a narrow window, the keys which don't fit go on the next line. */
+  flex-wrap: wrap;
+  gap: 2px 22px;
   padding: 5px 20px;
-  overflow: hidden;
   border-top: 1px solid var(--line);
   color: var(--faint-text);
   font-size: 12px;
@@ -446,4 +458,15 @@
   margin-right: 7px;
   color: var(--match);
   font-family: var(--mono);
+}
+
+/* The keys take up to three lines. */
+@media (max-width: 720px) {
+  #vomnibar {
+    --rest-of-box: 146px;
+  }
+
+  #list-keys {
+    column-gap: 16px;
+  }
 }
