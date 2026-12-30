@@ -73,6 +73,7 @@ function openPage(html, { settings = {}, respond, url = "https://example.com/" }
     i18n: englishI18n,
     runtime: {
       getURL: (p) => "chrome-extension://x/" + p, getManifest: () => ({ version: "0.1.0" }),
+      id: "test",
       sendMessage: async (m) => {
         sent.push(m);
         if (m.handler === "getSearchPatterns") return respond ? respond(m) : patterns(m.text);
@@ -1855,6 +1856,53 @@ test("一覧の見た目: 窓が不透明に塗られないように、枠とペ
   const scheme = read("pages/vomnibar_page.html").match(/name="color-scheme" content="([^"]+)"/)[1];
   assert.ok(read("content_scripts/vimium.css").match(/iframe\.vimium-ui-component-visible \{[^}]*\}/)[0].includes(`color-scheme: ${scheme};`));
   assert.ok(!/color-scheme/.test(read("pages/vomnibar_page.css")));
+});
+
+test("拡張を読み込み直したあと、前から開いていたタブでエラーを出さない", async () => {
+  const vm = await import("node:vm");
+  for (const type of ["focus", "hashchange"]) {
+    const listeners = {};
+    const sent = [];
+    const errors = [];
+    const context = vm.createContext({
+      window: undefined,
+      console: { log() {} },
+      DomUtils: { isEditable: () => false },
+      document: { location: { href: "https://a/" } },
+      forTrusted: (f) => f,
+      Utils: { makeIdempotent: (f) => f, isFirefox: () => false },
+      Mode: class {},
+      Settings: { isLoaded: () => true },
+      Scroller: { reset() {} },
+      Notes: { load() {} },
+      handlerStack: { push() {}, reset() {} },
+      HandlerStack: class { push() {} reset() {} },
+      HintCoordinator: { exit() {} },
+      chrome: { runtime: { id: "x", sendMessage: (m) => { sent.push(m.handler); return new Promise(() => {}); } } },
+      addEventListener: (name, f) => (listeners[name] ??= new Set()).add(f),
+      removeEventListener: (name, f) => listeners[name].delete(f),
+    });
+    vm.runInContext(read("content_scripts/vimium_frontend.js"), context);
+    vm.runInContext("windowIsFocused = () => true", context);
+    const fire = async () => {
+      context.document.location.href += "#";
+      for (const f of [...listeners[type]]) {
+        try {
+          await Promise.race([f({ target: undefined }), tick()]);
+        } catch (error) {
+          errors.push(error);
+        }
+      }
+    };
+    await fire();
+    assert.deepEqual(sent, ["initializeFrame"], type);
+    context.chrome.runtime = undefined;
+    await fire();
+    assert.deepEqual(errors, [], type);
+    await tick();
+    // The one which is left only remembers the last input.
+    assert.deepEqual([listeners.focus.size, listeners.hashchange.size], [1, 0], type);
+  }
 });
 
 // Last, since so many regular expressions make the browser engine slower for the rest of the process.

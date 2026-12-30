@@ -36,6 +36,11 @@ const ReadPage = {
   // Counts only the time while the page is in view and has the focus. Sites which change the URL
   // without loading a page start again from zero.
   tick() {
+    // The extension was reloaded, so this copy of the script can't do anything any more.
+    if (chrome.runtime?.id == null) {
+      clearInterval(this.timerId);
+      return;
+    }
     const url = location.href.replace(/#.*$/, "");
     if (url !== this.url) {
       this.url = url;
@@ -57,10 +62,7 @@ const ReadPage = {
       chrome.runtime.sendMessage({
         handler: "savePage",
         page: { url, title: document.title, text },
-      }).catch(() => {
-        // The extension was reloaded, so this copy of the script can't do anything any more.
-        clearInterval(this.timerId);
-      });
+      }).catch(() => {});
     }
   },
 };
