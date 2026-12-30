@@ -80,6 +80,21 @@ test("コードで使う文は全部あり、使わない文はない", () => {
   }
 });
 
+test("一覧の種類の名前は、どの言語でも左の列に収まる", () => {
+  const css = read("pages/vomnibar_page.css").match(/li \.source \+ \.source \{[^}]*\}/)[0];
+  const [left, width, size] = ["left", "width", "font-size"].map((n) => Number(css.match(new RegExp(`\\n  ${n}: (\\d+)px`))[1]));
+  const start = Number(read("pages/vomnibar_page.css").match(/padding: 5px 20px 5px (\d+)px/)[1]);
+  assert.equal(start - left - width, 12);
+  for (const language of languages) {
+    for (const name of ["tab", "history", "bookmark", "domain", "read", "note"]) {
+      const text = messagesIn[language][`source_${name}`].message;
+      // Japanese letters are as wide as they are high. For the others this is on the safe side.
+      const needed = [...text].reduce((sum, c) => sum + size * (c.charCodeAt(0) > 0xff ? 1 : 0.62), 0);
+      assert.ok(needed <= width, `${language} ${text}: ${needed}`);
+    }
+  }
+});
+
 test("コードに、訳されない文が残っていない", () => {
   for (const file of sources.filter((f) => !f.includes("stubs"))) {
     const shown = read(file).match(/(?:HUD\.show|this\.show|confirm|alert|setIndicator|errors\.push|showMessage)\(\s*["`][^)]*|(?:indicator|message|title): ["`][A-Za-z][^\n]*|textContent = ["`][A-Za-z][^\n]*/g) ?? [];

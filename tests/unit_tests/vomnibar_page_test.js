@@ -382,7 +382,7 @@ context("vomnibar page", () => {
       // Only this list has more than one kind of entry.
       assert.equal(completer !== "omni", ui.box.classList.contains("one-kind"));
       assert.equal(completer === "tabs", ui.box.classList.contains("tabs"));
-      const hasGrayUrls = ["tabs", "bookmarks"].includes(completer);
+      const hasGrayUrls = ["omni", "tabs", "bookmarks"].includes(completer);
       assert.equal(hasGrayUrls, ui.box.classList.contains("gray-urls"));
     }
     await vomnibarPage.activate({ completer: "omni", newTab: true });

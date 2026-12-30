@@ -37,7 +37,7 @@ const commandsByCompleter = {
 };
 
 // The titles stand out in these lists.
-const listsWithGrayUrls = ["tabs", "bookmarks"];
+const listsWithGrayUrls = ["omni", "tabs", "bookmarks"];
 
 // An instance of VomnibarUI. Exported for use by tests.
 export let ui;
