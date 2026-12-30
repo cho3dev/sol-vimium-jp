@@ -1858,6 +1858,41 @@ test("一覧の見た目: 窓が不透明に塗られないように、枠とペ
   assert.ok(!/color-scheme/.test(read("pages/vomnibar_page.css")));
 });
 
+test("コピーしたURLを開く: ページがクリップボードを読ませない時は、Ctrl+V で開ける", () => {
+  const { w, sent } = openPage("<p>x</p>");
+  w.HUD.hudUI.setIframeVisible = () => {};
+  const paste = (text) => {
+    const event = new w.Event("paste", { bubbles: true, cancelable: true });
+    event.clipboardData = { getData: () => text };
+    w.document.body.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  const press = (key, more) => w.handlerStack.bubbleEvent("keydown", new w.KeyboardEvent("keydown", { key, cancelable: true, ...more }));
+  const opened = [];
+  w.HUD.pasteListener = (text) => opened.push(text);
+  const block = () => w.HUD.handleUIComponentMessage({ data: { name: "pasteBlocked" } });
+  block();
+  assert.match(sent.at(-1).hud, /Press Ctrl\+V/);
+  // The page can't make up what the user pastes.
+  assert.ok(!paste("https://fake/"));
+  press("Escape");
+  w.forTrusted = (handler) => handler;
+  block();
+  press("Control", { ctrlKey: true });
+  press("v", { ctrlKey: true });
+  assert.ok(paste("https://a/"));
+  assert.deepEqual(opened, ["https://a/"]);
+  // Only once.
+  assert.ok(!paste("https://b/"));
+  // Another key gives it up.
+  for (const key of ["j", "Escape"]) {
+    block();
+    press(key);
+    assert.ok(!paste("https://c/"), key);
+  }
+  assert.equal(opened.length, 1);
+});
+
 const linksPage = `<h1>規約の<a href="/part">一部</a></h1><h2><a href="/a">記事の題</a></h2><a href="https://other.example/b"><h3>検索結果の題</h3></a>
 <h2 id="s1">料金<a href="#s1">#</a></h2><h2><a href="#s2">返金の章</a></h2><h2><a href="#/route">画面の題</a></h2><h2>普通の見出し</h2><h2><a href="javascript:x()">ボタン</a></h2>
 <ul><li>・<a href="/c">解約の手順</a></li><li><a href="#s1">目次の料金</a></li><li><a href="mailto:a@b.c">連絡先</a></li></ul>

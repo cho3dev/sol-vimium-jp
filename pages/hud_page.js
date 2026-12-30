@@ -102,6 +102,12 @@ function ensureClipboardIsAvailable() {
   return true;
 }
 
+// The page can keep the frames in it, and so this one, from using the clipboard. Trying it anyway
+// makes Chrome log an error. `name` is "clipboard-read" or "clipboard-write".
+function isAllowedByPage(name) {
+  return document.featurePolicy?.allowsFeature(name) ?? true;
+}
+
 function setMessageName(el, messageName) {
   if (messageName) {
     el.dataset.messageName = messageName;
@@ -257,10 +263,14 @@ export const handlers = {
       // Replace nbsp; characters with space. See #2217.
       const value = message.data.replace(/\xa0/g, " ");
       let copied = true;
-      try {
-        await navigator.clipboard.writeText(value);
-      } catch (error) {
-        console.error("sol-vimium-jp couldn't write to the clipboard:", error);
+      if (isAllowedByPage("clipboard-write")) {
+        try {
+          await navigator.clipboard.writeText(value);
+        } catch (error) {
+          console.error("sol-vimium-jp couldn't write to the clipboard:", error);
+          copied = false;
+        }
+      } else {
         copied = false;
       }
 
@@ -273,8 +283,11 @@ export const handlers = {
     });
   },
 
+  // Reads the clipboard, or answers that this frame can't: on pages without HTTPS, on ones which don't
+  // allow it, and when the user hasn't.
   pasteFromClipboard() {
-    if (!ensureClipboardIsAvailable()) {
+    if (!navigator.clipboard || !isAllowedByPage("clipboard-read")) {
+      UIComponentMessenger.postMessage({ name: "pasteBlocked" });
       return;
     }
     Utils.setTimeout(TIME_TO_WAIT_FOR_IPC_MESSAGES, async function () {
@@ -283,15 +296,22 @@ export const handlers = {
       // the error "DOMException: Document is not focused." is thrown.
       globalThis.focus();
 
-      let value = await navigator.clipboard.readText();
-      // Replace nbsp; characters with space. See #2217.
-      value = value.replace(/\xa0/g, " ");
+      let value = null;
+      try {
+        // Replace nbsp; characters with space. See #2217.
+        value = (await navigator.clipboard.readText()).replace(/\xa0/g, " ");
+      } catch {
+        // The page asks the user to paste instead.
+      }
 
       if (focusedElement != null) {
         focusedElement.focus();
       }
+      // Without this, the keys which the user types next would go to this frame.
       globalThis.parent.focus();
-      UIComponentMessenger.postMessage({ name: "pasteResponse", data: value });
+      UIComponentMessenger.postMessage(
+        value === null ? { name: "pasteBlocked" } : { name: "pasteResponse", data: value },
+      );
     });
   },
 };

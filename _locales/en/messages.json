@@ -169,6 +169,7 @@
   "copy_noLink": {"message": "No link to yank."},
   "copy_noText": {"message": "No text to yank."},
   "copy_needsHttps": {"message": "Clipboard actions available only on HTTPS sites"},
+  "paste_pressKey": {"message": "This page blocks reading the clipboard. Press $1 to open."},
   "noInputs": {"message": "There are no inputs to focus."},
   "repeat_confirm": {"message": "You have asked sol-vimium-jp to perform $1 repetitions of the command \"$2\". Are you sure you want to continue?"},
   "repeat_nothing": {"message": "There's no command to repeat yet"},

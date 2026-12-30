@@ -28,6 +28,7 @@ const HUD = {
       unfocusIfFocused: this.unfocusIfFocused,
       clipboardResult: this.clipboardResult,
       pasteResponse: this.pasteResponse,
+      pasteBlocked: this.pasteBlocked,
       showClipboardUnavailableMessage: this.showClipboardUnavailableMessage,
       textEntered: this.textEntered,
     };
@@ -314,6 +315,46 @@ const HUD = {
     this.hudUI.setIframeVisible(false);
     this.unfocusIfFocused();
     this.pasteListener(data);
+  },
+
+  // The HUD's frame can't read the clipboard here. The browser always lets the user paste, so this
+  // takes the text from that. Any other key gives it up, and does what it usually does.
+  pasteBlocked() {
+    this.hudUI.setIframeVisible(false);
+    this.unfocusIfFocused();
+    const mode = new Mode();
+    const onPaste = forTrusted((event) => {
+      const text = event.clipboardData.getData("text/plain");
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      mode.exit();
+      this.pasteListener(text.replace(/\xa0/g, " "));
+    });
+    mode.init({
+      name: "wait-for-paste",
+      indicator: false,
+      singleton: "wait-for-paste",
+      exitOnEscape: true,
+      exitOnClick: true,
+      keydown: (event) => {
+        const isPaste = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "v" ||
+          event.shiftKey && event.key === "Insert";
+        if (isPaste) {
+          return mode.passEventToPage;
+        }
+        if (!["Control", "Meta", "Shift", "Alt"].includes(event.key)) {
+          mode.exit();
+        }
+        return mode.continueBubbling;
+      },
+    });
+    globalThis.addEventListener("paste", onPaste, true);
+    mode.onExit(() => {
+      globalThis.removeEventListener("paste", onPaste, true);
+      this.hide();
+    });
+    const key = KeyboardUtils.platform === "Mac" ? "Cmd+V" : "Ctrl+V";
+    this.show(I18n.get("paste_pressKey", key));
   },
 
   unfocusIfFocused() {

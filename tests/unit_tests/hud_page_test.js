@@ -58,6 +58,40 @@ context("hud page", () => {
     assert.equal("hideFindMode", message.name);
   });
 
+  should("read the clipboard only where the page allows it, and always answer", async () => {
+    const messages = [];
+    await UIComponentMessenger.registerPortWithOwnerPage({
+      data: (await chrome.storage.session.get("vimiumSecret")).vimiumSecret,
+      ports: [{ postMessage: (message) => messages.push(message) }],
+    });
+    let reads = 0;
+    const read = async (allowed, readText) => {
+      messages.length = 0;
+      reads = 0;
+      document.featurePolicy = { allowsFeature: () => allowed };
+      const clipboard = readText && { readText: () => (reads++, readText()) };
+      Object.defineProperty(navigator, "clipboard", { value: clipboard, configurable: true });
+      hudPage.handlers.pasteFromClipboard();
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      return [reads, ...messages.map(({ name, data }) => `${name}:${data}`)].join(" ");
+    };
+    stub(globalThis, "focus", () => {});
+    let parentFocused = 0;
+    stub(globalThis, "parent", { focus: () => parentFocused++ });
+    assert.equal("1 pasteResponse:https://a/ b", await read(true, async () => "https://a/\xa0b"));
+    assert.equal(
+      "1 pasteBlocked:undefined",
+      await read(true, async () => {
+        throw new Error("NotAllowedError");
+      }),
+    );
+    // The page has the focus again, also after a failure.
+    assert.equal(2, parentFocused);
+    assert.equal("0 pasteBlocked:undefined", await read(false, async () => "x"));
+    // Without HTTPS.
+    assert.equal("0 pasteBlocked:undefined", await read(true, null));
+  });
+
   should("pass on a line of text once Enter is pressed, and nothing on Escape", async () => {
     const messages = [];
     await UIComponentMessenger.registerPortWithOwnerPage({

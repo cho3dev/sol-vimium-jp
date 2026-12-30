@@ -169,6 +169,7 @@
   "copy_noLink": {"message": "コピーするリンクがありません"},
   "copy_noText": {"message": "コピーする文字がありません"},
   "copy_needsHttps": {"message": "コピーと貼り付けはHTTPSだけで使えます"},
+  "paste_pressKey": {"message": "ここでは読めません。$1 で開きます"},
   "noInputs": {"message": "入力欄がありません"},
   "repeat_confirm": {"message": "「$2」を$1回繰り返します。続けますか？"},
   "repeat_nothing": {"message": "繰り返す操作がまだありません"},
