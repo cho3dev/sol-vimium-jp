@@ -1,5 +1,5 @@
 {
-  "extensionDescription": {"message": "Browse with the keyboard, and search Japanese pages by typing romaji. Lists of headings, notes and tabs. An unofficial Vimium fork.", "description": "Up to 132 characters."},
+  "extensionDescription": {"message": "Fork of Vimium for Japanese pages. Search by typing romaji, and list headings, notes and tabs.", "description": "Up to 132 characters."},
   "welcome_title": {"message": "Before you start using sol-vimium-jp"},
   "welcome_keys": {"message": "Keys to learn first"},
   "welcome_keys_help": {"message": "All keys"},
@@ -130,7 +130,7 @@
   "help_section_split": {"message": "Split view"},
   "help_section_misc": {"message": "Other"},
   "help_showAdvanced": {"message": "Show advanced commands"},
-  "help_basedOn": {"message": "Based on <a>Vimium</a>, and not made by the Vimium project."},
+  "help_basedOn": {"message": "A fork of <a>Vimium</a>."},
   "help_version": {"message": "Version <span></span>"},
   "commands_title": {"message": "sol-vimium-jp Commands"},
   "commands_options": {"message": "Options"},

@@ -1,13 +1,13 @@
 # sol-vimium-jp
 
 日本語のページを、キーボードだけで速く見て回るためのChrome拡張です。
-[Vimium](https://github.com/philc/vimium)を元に、日本語の検索や一覧などを足しています。Vimiumの公式版ではありません。
+[Vimium](https://github.com/philc/vimium)のフォーク版で、日本語の検索や一覧などを足しています。
 
 まだ試作で、Chromeウェブストアには出していません。
 
 *A fork of Vimium for reading Japanese pages with the keyboard: search by typing romaji or by meaning,
-move by Japanese words, list headings, notes and more. The interface is in Japanese and English. Not
-made or endorsed by the Vimium project.*
+move by Japanese words, list headings, notes and more. The interface is in Japanese and
+English.*
 
 ## できること
 

@@ -1,5 +1,5 @@
 {
-  "extensionDescription": {"message": "キーボードだけで速くブラウジング。ローマ字や意味の近い言葉で日本語を探せて、見出し、付箋、タブの一覧も出せます。Vimiumを元にした非公式版です。"},
+  "extensionDescription": {"message": "Vimiumの日本語向けフォーク版。キーボードだけで速く見て回れます。ローマ字や意味の近い言葉で日本語を探せて、見出し、付箋、タブの一覧も出せます。"},
   "welcome_title": {"message": "sol-vimium-jpを使い始める前に"},
   "welcome_keys": {"message": "最初に覚えるキー"},
   "welcome_keys_help": {"message": "全部のキーの一覧"},
@@ -130,7 +130,7 @@
   "help_section_split": {"message": "左右に並べる"},
   "help_section_misc": {"message": "その他"},
   "help_showAdvanced": {"message": "細かい操作も見る"},
-  "help_basedOn": {"message": "<a>Vimium</a>を元に作った物で、Vimiumの公式版ではありません。"},
+  "help_basedOn": {"message": "<a>Vimium</a>のフォーク版です。"},
   "help_version": {"message": "バージョン <span></span>"},
   "commands_title": {"message": "sol-vimium-jpの操作の一覧"},
   "commands_options": {"message": "指定できること"},
