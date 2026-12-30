@@ -119,6 +119,7 @@ class VomnibarUI {
     this.isFloating = Settings.get("movePageWithList") && ["headings", "sentences"].includes(name);
     this.box.classList.toggle("floating", this.isFloating);
     this.box.classList.toggle("one-kind", name !== "omni");
+    this.box.classList.toggle("tabs", name === "tabs");
     const placeholder = name === "omni" ? "" : I18n.get(`vomnibar_${name}`);
     this.input.setAttribute("placeholder", placeholder);
     this.reset();

@@ -12,6 +12,9 @@
   --faint-text: #eef3f3;
   --match: #c4ffe8;
   --accent: #57d9a3;
+  --gray: #9aa3ab;
+  --gray-when-selected: #b9c0c6;
+  --gray-match: #9fd8c0;
   --selected: rgba(12, 104, 73, 0.62);
   --line: rgba(255, 255, 255, 0.16);
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Cascadia Mono", monospace;
@@ -199,6 +202,32 @@
 
 #vomnibar.one-kind li .source {
   display: none;
+}
+
+/* In the list of tabs the titles stand out. The icon is next to the title, and the URL is gray. */
+#vomnibar.tabs li {
+  padding-left: 46px;
+}
+
+#vomnibar.tabs li .icon {
+  position: absolute;
+  top: 7px;
+  left: 18px;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+
+#vomnibar.tabs li .url {
+  color: var(--gray);
+}
+
+#vomnibar.tabs li.selected .url {
+  color: var(--gray-when-selected);
+}
+
+#vomnibar.tabs li .url .match {
+  color: var(--gray-match);
 }
 
 #vomnibar li .relevancy {

@@ -1811,6 +1811,16 @@ test("一覧の見た目: 最初の透け具合なら、真っ白や真っ黒の
     }
     assert.ok(contrast(list, selected) > 1.5 || page[0] === 255);
   }
+  // The gray URLs in the list of tabs can be read too, and are clearly weaker than the titles.
+  for (const page of [[255, 255, 255], [0, 0, 0]]) {
+    const list = over(tint, opacity, page);
+    const selected = over([r, g, b], alpha, list);
+    for (const [name, color] of [["gray", list], ["gray-when-selected", selected], ["gray-match", list], ["gray-match", selected]]) {
+      assert.ok(contrast(hex(name), color) >= 4.5, `${name}: ${contrast(hex(name), color)}`);
+    }
+    assert.ok(contrast(hex("text"), hex("gray")) > 2.4);
+    assert.ok(contrast(hex("text"), hex("gray-when-selected")) > 1.7);
+  }
   // The text of the page behind the list is much fainter than the list's own.
   const [onWhite, onBlack] = [255, 0].map((c) => over(tint, opacity, [c, c, c]));
   assert.ok(contrast(onWhite, onBlack) < 1.6);

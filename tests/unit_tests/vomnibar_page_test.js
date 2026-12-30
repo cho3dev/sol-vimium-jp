@@ -380,6 +380,7 @@ context("vomnibar page", () => {
       assert.equal(key + I18n.get(`list_${completer}`), ui.listName.textContent);
       // Only this list has more than one kind of entry.
       assert.equal(completer !== "omni", ui.box.classList.contains("one-kind"));
+      assert.equal(completer === "tabs", ui.box.classList.contains("tabs"));
     }
     await vomnibarPage.activate({ completer: "omni", newTab: true });
     await wait();
