@@ -222,15 +222,22 @@ b: http://b.com/?q=%s description
         </label>
         <div class="example" data-i18n="options_tabPictures_help">What a tab looked like when you saw it last. They're kept in memory only, and never for incognito windows.</div>
 
-        <h2 data-i18n="options_listTransparency">How see-through the lists are</h2>
+        <h2 data-i18n="options_listDarkness">How dark the lists are</h2>
         <div>
-          <input name="listTransparency" type="range" min="0" max="80" step="5" />
-          <span id="list-transparency-value"></span>
-          <div id="list-sample">
-            <div data-i18n="options_listTransparency_sample">You can read this on a white page and on a picture.</div>
+          <input name="listDarkness" type="range" min="50" max="100" step="5" />
+          <span id="list-darkness-value"></span>
+          <div id="list-samples">
+            <div class="light-page">
+              <p data-i18n="options_listDarkness_page">Text of the page behind the list. It shows through as it is, so the list has to be dark enough for you to tell the two apart.</p>
+              <div data-i18n="options_listDarkness_sample">Text in the list</div>
+            </div>
+            <div class="dark-page">
+              <p data-i18n="options_listDarkness_page">Text of the page behind the list. It shows through as it is, so the list has to be dark enough for you to tell the two apart.</p>
+              <div data-i18n="options_listDarkness_sample">Text in the list</div>
+            </div>
           </div>
         </div>
-        <div class="example" data-i18n="options_listTransparency_help">For all lists, like those of <tt>o</tt>, <tt>b</tt> and <tt>gl</tt>. Above 40%, text gets harder to read on white pages.</div>
+        <div class="example" data-i18n="options_listDarkness_help">For all lists, like those of <tt>o</tt>, <tt>b</tt> and <tt>gl</tt>. The darker, the easier to read. At 100%, nothing shows through.</div>
 
         <label class="boolean-label">
           <input name="movePageWithList" type="checkbox" />

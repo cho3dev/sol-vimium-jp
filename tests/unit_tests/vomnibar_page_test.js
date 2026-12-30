@@ -378,6 +378,8 @@ context("vomnibar page", () => {
       await vomnibarPage.activate({ completer });
       await wait();
       assert.equal(key + I18n.get(`list_${completer}`), ui.listName.textContent);
+      // Only this list has more than one kind of entry.
+      assert.equal(completer !== "omni", ui.box.classList.contains("one-kind"));
     }
     await vomnibarPage.activate({ completer: "omni", newTab: true });
     await wait();
@@ -392,36 +394,16 @@ context("vomnibar page", () => {
     assert.equal("1/1", ui.positionLabel.textContent);
   });
 
-  should("be as see-through as the user wants, and tell the host page where it is", async () => {
+  should("be as dark as the user wants", async () => {
     const opacity = () => ui.box.style.getPropertyValue("--opacity");
-    assert.equal("0.6", opacity());
-    const { listTransparency } = Settings._settings;
-    const posted = [];
-    await UIComponentMessenger.registerPortWithOwnerPage({
-      source: globalThis.parent,
-      data: (await chrome.storage.session.get("vimiumSecret")).vimiumSecret,
-      ports: [{ postMessage: (message) => posted.push(message) }],
-    });
-    stub(globalThis, "ResizeObserver", class {
-      constructor(onResize) {
-        this.onResize = onResize;
-      }
-      observe() {
-        this.onResize();
-      }
-      disconnect() {}
-    });
-    stub(ui.box, "getBoundingClientRect", () => ({ left: 8, top: 14, width: 700, height: 300 }));
-    Settings._settings.listTransparency = 75;
-    await vomnibarPage.activate({ completer: "omni" });
-    const place = posted.find(({ name }) => name === "listPlace");
-    assert.equal([8, 14, 700, 300], [place.left, place.top, place.width, place.height]);
-    assert.equal("0.25", opacity());
-    Settings._settings.listTransparency = "x";
-    await vomnibarPage.activate({ completer: "omni" });
-    assert.equal("1", opacity());
-    Settings._settings.listTransparency = listTransparency;
-    UIComponentMessenger.unregister();
+    assert.equal("0.85", opacity());
+    const { listDarkness } = Settings._settings;
+    for (const [setting, expected] of [[60, "0.6"], [100, "1"], [5, "0.5"], ["x", "1"]]) {
+      Settings._settings.listDarkness = setting;
+      await vomnibarPage.activate({ completer: "omni" });
+      assert.equal(expected, opacity());
+    }
+    Settings._settings.listDarkness = listDarkness;
   });
 
   // This test covers #4396.

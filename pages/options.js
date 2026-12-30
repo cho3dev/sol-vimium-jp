@@ -38,7 +38,7 @@ const options = {
   aiChatUrl: "string",
   linkHintCharacters: "string",
   linkHintNumbers: "string",
-  listTransparency: "number",
+  listDarkness: "number",
   newTabCustomUrl: "string",
   newTabDestination: "option",
   nextPatterns: "string",
@@ -95,7 +95,7 @@ export async function init() {
   const saveButton = document.querySelector("#save");
 
   const onUpdated = () => {
-    showTransparency();
+    showDarkness();
     maintainNewTabUrlView();
     saveButton.disabled = false;
     saveButton.textContent = I18n.get("saveChanges");
@@ -203,14 +203,14 @@ function setFormFromSettings(settings) {
   document.querySelector("#upload-backup").value = "";
   maintainLinkHintsView();
   maintainNewTabUrlView();
-  showTransparency();
+  showDarkness();
 }
 
 // Shows what the lists will look like, so that the user can choose without saving.
-function showTransparency() {
-  const { value } = getEl("listTransparency");
-  document.querySelector("#list-transparency-value").textContent = `${value}%`;
-  document.querySelector("#list-sample").style.setProperty("--opacity", String(1 - value / 100));
+function showDarkness() {
+  const { value } = getEl("listDarkness");
+  document.querySelector("#list-darkness-value").textContent = `${value}%`;
+  document.querySelector("#list-samples").style.setProperty("--opacity", String(value / 100));
 }
 
 function getSettingsFromForm() {

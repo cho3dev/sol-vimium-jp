@@ -1,13 +1,12 @@
 /*
- * The list looks like a window of a terminal: dark and see-through on every page, whatever the
- * browser's color scheme is. The blur behind it is div.vimium-list-glass in vimium.css, since a page
- * in an iframe can't blur what's behind the iframe.
+ * The list looks like a window of a terminal: dark on every page, whatever the browser's color scheme
+ * is. The page shows through as it is, with no blur. The list is so dark that its text stands out from
+ * the text behind it.
  *
- * How see-through it is comes from the setting listTransparency. With the default, all the text here
- * has a contrast of at least 4.5 to 1, also on top of a white page. The tests check that.
+ * How dark it is comes from the setting listDarkness.
  */
 #vomnibar {
-  --opacity: 0.6;
+  --opacity: 0.85;
   --tint: 10 14 20;
   --text: #ffffff;
   --faint-text: #eef3f3;
@@ -28,9 +27,8 @@
   color: var(--text);
   background: rgb(var(--tint) / var(--opacity));
   text-align: left;
-  /* This keeps the letters clear of what shows through. */
-  text-shadow: 0 0 3px rgba(0, 0, 0, 0.75), 0 1px 1px rgba(0, 0, 0, 0.5);
-  /* The same as div.vimium-list-glass has. */
+  /* Without this, macOS makes light letters on a dark background thicker, and less sharp. */
+  -webkit-font-smoothing: antialiased;
   border-radius: 8px;
   border: 1px solid transparent;
   box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
@@ -53,6 +51,8 @@
 /* The name of the list, on its upper edge. */
 #list-name {
   position: absolute;
+  /* Above the border, which would go through the letters otherwise. */
+  z-index: 1;
   top: -12px;
   left: 18px;
   padding: 0 10px;
@@ -62,7 +62,6 @@
   font-size: 13px;
   font-weight: bold;
   line-height: 22px;
-  text-shadow: none;
 }
 
 #list-name kbd {
@@ -98,7 +97,6 @@
   color: var(--text);
   font-family: inherit;
   font-size: 19px;
-  text-shadow: inherit;
   caret-color: var(--accent);
   caret-shape: block;
 }
@@ -166,7 +164,7 @@
 
 #vomnibar li .bottom-half {
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 #vomnibar li .icon {
@@ -190,8 +188,17 @@
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--faint-text);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 46px;
+}
+
+/* All the entries are of the same kind, which the name of the list says already. */
+#vomnibar.one-kind li {
+  padding-left: 18px;
+}
+
+#vomnibar.one-kind li .source {
+  display: none;
 }
 
 #vomnibar li .relevancy {

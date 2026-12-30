@@ -155,9 +155,7 @@ const Vomnibar = {
     if (!this.vomnibarUI) {
       this.vomnibarUI = new UIComponent();
       this.vomnibarUI.load("pages/vomnibar_page.html", "vomnibar-frame", ({ data }) => {
-        if (data.name === "listPlace") {
-          ListGlass.moveTo(data);
-        } else if (data.name === "goToHeading") {
+        if (data.name === "goToHeading") {
           Headings.goTo(data.index);
         } else if (data.name === "goToSentence") {
           Sentences.goTo(data.index, data.query);
@@ -167,7 +165,6 @@ const Vomnibar = {
           ListPreview.onMessage(data);
         }
       });
-      ListGlass.init(this.vomnibarUI.shadowDOM);
     }
   },
 
@@ -211,8 +208,6 @@ const Vomnibar = {
       return;
     }
 
-    // The list may have another size this time.
-    ListGlass.clear();
     const { classList } = this.vomnibarUI.iframeElement;
     classList.toggle(
       "vimium-floating-list",
@@ -223,30 +218,6 @@ const Vomnibar = {
       Object.assign(vomnibarShowOptions, { name: "activate", typedText }),
       { sourceFrameId, focus: true },
     );
-  },
-};
-
-// Blurs the page behind the list, which is see-through. The list's own page can't do that from inside
-// its iframe, so it tells where the list is.
-const ListGlass = {
-  init(shadowDOM) {
-    const frame = DomUtils.createElement("div");
-    frame.className = "vimium-list-glass";
-    this.glass = DomUtils.createElement("div");
-    frame.appendChild(this.glass);
-    // The CSS shows it along with the iframe before it.
-    shadowDOM.appendChild(frame);
-    this.clear();
-  },
-
-  moveTo({ left, top, width, height }) {
-    for (const [name, value] of Object.entries({ left, top, width, height })) {
-      this.glass.style[name] = `${value}px`;
-    }
-  },
-
-  clear() {
-    this.moveTo({ left: 0, top: 0, width: 0, height: 0 });
   },
 };
 

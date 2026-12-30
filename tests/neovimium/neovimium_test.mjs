@@ -1796,8 +1796,7 @@ test("一覧の見た目: 最初の透け具合なら、真っ白や真っ黒の
     const [dark, light] = [luminance(a), luminance(b)].sort((x, y) => x - y);
     return (light + 0.05) / (dark + 0.05);
   };
-  const transparency = Number(read("lib/settings.js").match(/listTransparency: (\d+)/)[1]);
-  const opacity = 1 - transparency / 100;
+  const opacity = Number(read("lib/settings.js").match(/listDarkness: (\d+)/)[1]) / 100;
   assert.equal(Number(variable("opacity")), opacity);
   const tint = variable("tint").split(" ").map(Number);
   const [r, g, b, alpha] = variable("selected").match(/[\d.]+/g).map(Number);
@@ -1807,47 +1806,26 @@ test("一覧の見た目: 最初の透け具合なら、真っ白や真っ黒の
     for (const name of ["text", "faint-text", "match"]) {
       for (const [place, color] of Object.entries({ list, selected })) {
         const ratio = contrast(hex(name), color);
-        assert.ok(ratio >= 4.5, `${name} on ${place}, page ${page[0]}: ${ratio.toFixed(2)}`);
+        assert.ok(ratio >= 6, `${name} on ${place}, page ${page[0]}: ${ratio.toFixed(2)}`);
       }
     }
     assert.ok(contrast(list, selected) > 1.5 || page[0] === 255);
   }
+  // The text of the page behind the list is much fainter than the list's own.
+  const [onWhite, onBlack] = [255, 0].map((c) => over(tint, opacity, [c, c, c]));
+  assert.ok(contrast(onWhite, onBlack) < 1.6);
+  assert.ok(contrast(hex("text"), onWhite) > 12);
+  // Nothing blurs the page or the letters.
+  assert.ok(!/text-shadow|backdrop-filter|blur/.test(css.replace(/\/\*[^]*?\*\//g, "") + read("content_scripts/vimium.css").match(/iframe\.vomnibar-frame \{[^}]*\}/)[0]));
+  // The border doesn't go through the letters of the name.
+  assert.match(css.match(/#list-name \{[^}]*\}/)[0], /z-index: 1;/);
   // The sample in the options has the same colors.
   const options = read("pages/options.css");
   assert.ok(options.includes(`rgb(${tint.join(" ")} / var(--opacity))`));
   assert.ok(options.includes(`color: ${variable("text")};`));
 });
 
-test("一覧の見た目: 後ろのぼかしが、窓と同じ所に、窓が出ている間だけ出る", () => {
-  const { w } = openPage(`<style>${read("content_scripts/vimium.css")}</style>`);
-  const iframe = w.document.createElement("iframe");
-  let onMessage;
-  w.UIComponent.prototype.load = function (_url, className, handler) {
-    onMessage = handler;
-    iframe.className = className;
-    this.iframeElement = iframe;
-    this.shadowDOM = w.document.body;
-    this.shadowDOM.append(iframe);
-  };
-  w.Vomnibar.init();
-  const frame = w.document.querySelector(".vimium-list-glass");
-  const glass = frame.firstChild;
-  const style = (e) => w.getComputedStyle(e);
-  assert.equal(style(frame).display, "none");
-  w.Vomnibar.vomnibarUI.setIframeVisible(true);
-  for (const names of [[], ["vimium-floating-list"], ["vimium-floating-list", "vimium-floating-list-at-top"]]) {
-    iframe.classList.add(...names);
-    for (const name of ["display", "position", "top", "left", "width", "min-width", "height", "margin-left"]) {
-      assert.equal(style(frame).getPropertyValue(name), style(iframe).getPropertyValue(name), `${names} ${name}`);
-    }
-  }
-  assert.equal(style(frame).pointerEvents, "none");
-  assert.ok(Number(style(frame).zIndex) < Number(style(iframe).zIndex));
-  assert.equal(glass.style.height, "0px");
-  onMessage({ data: { name: "listPlace", left: 8, top: 14, width: 700, height: 300 } });
-  assert.deepEqual(["left", "top", "width", "height"].map((n) => glass.style[n]), ["8px", "14px", "700px", "300px"]);
-  w.Vomnibar.vomnibarUI.setIframeVisible(false);
-  assert.equal(style(frame).display, "none");
+test("一覧の見た目: 窓が不透明に塗られないように、枠とページの配色の指定がそろっている", () => {
   // Chrome paints a page in an iframe opaque unless both have the same color scheme.
   const scheme = read("pages/vomnibar_page.html").match(/name="color-scheme" content="([^"]+)"/)[1];
   assert.ok(read("content_scripts/vimium.css").match(/iframe\.vimium-ui-component-visible \{[^}]*\}/)[0].includes(`color-scheme: ${scheme};`));

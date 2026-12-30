@@ -118,16 +118,16 @@ class VomnibarUI {
     this.completerName = name;
     this.isFloating = Settings.get("movePageWithList") && ["headings", "sentences"].includes(name);
     this.box.classList.toggle("floating", this.isFloating);
+    this.box.classList.toggle("one-kind", name !== "omni");
     const placeholder = name === "omni" ? "" : I18n.get(`vomnibar_${name}`);
     this.input.setAttribute("placeholder", placeholder);
     this.reset();
   }
 
-  // The page's own part of the look: how see-through the list is, and its name with its key.
+  // The page's own part of the look: how dark the list is, and its name with its key.
   updateLook() {
-    const transparency = Math.min(90, Math.max(0, Number(Settings.get("listTransparency")) || 0));
-    this.box.style.setProperty("--opacity", String(1 - transparency / 100));
-    this.reportPlace();
+    const darkness = Number(Settings.get("listDarkness")) || 100;
+    this.box.style.setProperty("--opacity", String(Math.min(100, Math.max(50, darkness)) / 100));
     this.updateName();
   }
 
@@ -144,20 +144,6 @@ class VomnibarUI {
       keyElement.textContent = key;
       this.listName.replaceChildren(keyElement, name);
     }
-  }
-
-  // Tells the host page where the box is, whenever that changes. Only the host page can blur what's
-  // behind the box. See ListGlass in vomnibar.js.
-  reportPlace() {
-    this.resizeObserver?.disconnect();
-    if (!globalThis.ResizeObserver) {
-      return;
-    }
-    this.resizeObserver = new ResizeObserver(() => {
-      const { left, top, width, height } = this.box.getBoundingClientRect();
-      UIComponentMessenger.postMessage({ name: "listPlace", left, top, width, height });
-    });
-    this.resizeObserver.observe(this.box);
   }
 
   // The keys which work now, below the list.
