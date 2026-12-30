@@ -36,7 +36,6 @@ const options = {
   meaningsInFindMode: "boolean",
   meaningsInHeadings: "boolean",
   meaningsInLinkHints: "boolean",
-  meaningsInReadPages: "boolean",
   meaningsInSentences: "boolean",
   meaningsInTabText: "boolean",
   meaningsInVomnibar: "boolean",
@@ -69,31 +68,8 @@ const options = {
   walkTabMatches: "boolean",
 };
 
-// The text of pages the user has read. It's kept on this computer only, so it isn't one of the
-// settings, which Chrome syncs.
-async function initReadPages() {
-  const checkbox = document.querySelector("#remember-pages");
-  const status = document.querySelector("#read-pages-status");
-  const update = async () => {
-    checkbox.checked = Boolean((await chrome.storage.local.get("rememberPages")).rememberPages);
-    // The background page does this, since it also holds the pages in memory.
-    const count = await chrome.runtime.sendMessage({ handler: "countReadPages" }) ?? 0;
-    status.textContent = I18n.count("options_readPages_count", count);
-  };
-  checkbox.addEventListener("change", async () => {
-    await chrome.storage.local.set({ rememberPages: checkbox.checked });
-    await update();
-  });
-  document.querySelector("#clear-read-pages").addEventListener("click", async () => {
-    await chrome.runtime.sendMessage({ handler: "clearReadPages" });
-    await update();
-  });
-  await update();
-}
-
 export async function init() {
   await Settings.onLoaded();
-  initReadPages();
 
   const shortcutLabel = document.querySelector("#shortcut-to-save-all");
   shortcutLabel.textContent = KeyboardUtils.platform == "Mac" ? "Cmd-Enter" : "Ctrl-Enter";
@@ -103,6 +79,7 @@ export async function init() {
   const onUpdated = () => {
     showDarkness();
     maintainNewTabUrlView();
+    maintainAiChatView();
     saveButton.disabled = false;
     saveButton.textContent = I18n.get("saveChanges");
   };
@@ -209,7 +186,26 @@ function setFormFromSettings(settings) {
   document.querySelector("#upload-backup").value = "";
   maintainLinkHintsView();
   maintainNewTabUrlView();
+  showAiChat();
   showDarkness();
+}
+
+// The pages which `yc` can open. The setting is only the address.
+const aiChats = { claude: "https://claude.ai/new", chatgpt: "https://chatgpt.com/" };
+
+function showAiChat() {
+  const { value } = getEl("aiChatUrl");
+  const name = Object.keys(aiChats).find((name) => aiChats[name] === value) ?? "other";
+  document.querySelector(`[name=aiChat][value=${name}]`).checked = true;
+  maintainAiChatView();
+}
+
+// Fills in the address of the chosen chat. Only that of another page can be typed.
+function maintainAiChatView() {
+  const name = document.querySelector("[name=aiChat]:checked").value;
+  const input = getEl("aiChatUrl");
+  input.value = aiChats[name] ?? input.value;
+  showElement(input, name === "other");
 }
 
 // Shows what the lists will look like, so that the user can choose without saving.

@@ -45,6 +45,27 @@ context("options page", () => {
     assert.equal(settings.keyMappings, field.value);
   });
 
+  should("choose the AI chat by its name, or by an address", async () => {
+    const url = optionsPage.getEl("aiChatUrl");
+    const choose = (name) => {
+      const radio = document.querySelector(`[name=aiChat][value=${name}]`);
+      radio.checked = true;
+      radio.dispatchEvent(new window.Event("input", { bubbles: true }));
+    };
+    assert.isTrue(document.querySelector("[name=aiChat][value=claude]").checked);
+    assert.equal("none", url.style.display);
+    choose("chatgpt");
+    assert.equal("none", url.style.display);
+    await optionsPage.save();
+    assert.equal("https://chatgpt.com/", Settings.get("aiChatUrl"));
+    choose("other");
+    assert.isTrue(url.style.display !== "none");
+    url.value = "https://chat.example/new";
+    url.dispatchEvent(new window.Event("input", { bubbles: true }));
+    await optionsPage.save();
+    assert.equal("https://chat.example/new", Settings.get("aiChatUrl"));
+  });
+
   should("show validation errors for invalid fields on save", async () => {
     const el = optionsPage.getEl("keyMappings");
     assert.isFalse(el.classList.contains("validation-error"));

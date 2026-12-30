@@ -97,7 +97,7 @@ function openPage(html, { settings = {}, respond, url = "https://example.com/", 
   }
   w.eval((asModules ? "" : files.map(read).join("\n;\n")) + `
     ;globalThis.windowIsFocused = () => true; globalThis.frameId = 0;
-    ${asModules ? "" : "Object.assign(globalThis, { FindMode, HUD, PageText, MigemoClient, Settings, FindModeHistory, FilterHints, NormalModeCommands, AlphabetHints, LinkHintsMode, LocalHints, LinkHints, Markdown, ReadPage, ChatText, HintCoordinator, OPEN_BY_TEXT, Headings, KeyGuide, KeyboardUtils, NormalMode, Vomnibar, Marks, FixedElements, CollectedText, MarkdownCopy, Sentences, JumpMode, JapaneseWords, ExpandSelection, ListPreview, TabPicture, PaceMode, Notes, Translation, CurrentSection, CopyHistory, VisualMode, Mode, COPY_BLOCK_AND_OPEN_CHAT });"}
+    ${asModules ? "" : "Object.assign(globalThis, { FindMode, HUD, PageText, MigemoClient, Settings, FindModeHistory, FilterHints, NormalModeCommands, AlphabetHints, LinkHintsMode, LocalHints, LinkHints, Markdown, ChatText, HintCoordinator, OPEN_BY_TEXT, Headings, KeyGuide, KeyboardUtils, NormalMode, Vomnibar, Marks, FixedElements, CollectedText, MarkdownCopy, Sentences, JumpMode, JapaneseWords, ExpandSelection, ListPreview, TabPicture, PaceMode, Notes, Translation, CurrentSection, CopyHistory, VisualMode, Mode, COPY_BLOCK_AND_OPEN_CHAT });"}
     globalThis.isEnabledForUrl = true;
     Settings._settings = Object.assign({}, Settings.defaultOptions, ${JSON.stringify(settings)});
     FindModeHistory.rawQueryList = [];
@@ -221,15 +221,9 @@ test("リンク: ローマ字で日本語のリンクを絞り込む", () => {
   assert.equal(filter("kiyaku", false).length, 4);
 });
 
-test("設定画面: 記録の削除は裏側に任せる（裏側の控えも消えるように）", () => {
-  const source = read("pages/options.js");
-  assert.ok(source.includes('handler: "clearReadPages"') && !source.includes("read_pages.js"));
-  assert.ok(read("background_scripts/main.js").includes("clearReadPages: () => readPages.clear()"));
-});
-
 test("設定: 意味の検索は、機能ごとに切れて、初めは全部オン", async () => {
-  const names = ["meaningsInFindMode", "meaningsInLinkHints", "meaningsInVomnibar", "meaningsInReadPages", "meaningsInHeadings", "meaningsInTabText"];
-  const users = ["lib/migemo_client.js", "background_scripts/main.js", "background_scripts/completion/completers.js", "background_scripts/read_pages.js", "pages/page_list_filter.js", "background_scripts/tab_text.js"];
+  const names = ["meaningsInFindMode", "meaningsInLinkHints", "meaningsInVomnibar", "meaningsInHeadings", "meaningsInTabText"];
+  const users = ["lib/migemo_client.js", "background_scripts/main.js", "background_scripts/completion/completers.js", "pages/page_list_filter.js", "background_scripts/tab_text.js"];
   const { w } = openPage("<p>x</p>");
   for (const name of ["japaneseInput", "headingsList", "showNextKeys", "tabTextSearch", "closeDuplicateTabs", "closeTabsInList", "repeatWithDot", "hideFixedElements", "collectForChat"]) {
     assert.equal(w.Settings.defaultOptions[name], true);
@@ -260,7 +254,7 @@ test("公開前の点検: 部品がそろい、外からコードを読まない
   assert.ok(m.name.length <= 75 && m.description.length <= 132, String(m.description.length));
   assert.deepEqual(m.permissions, ["tabs", "bookmarks", "history", "storage", "sessions", "notifications",
     "scripting", "favicon", "webNavigation", "search"]);
-  for (const f of ["background_scripts/migemo.js", "lib/migemo_client.js", "background_scripts/meanings.js", "background_scripts/read_pages.js", "content_scripts/read_page.js", "lib/markdown.js", "lib/kana.js", "content_scripts/headings.js", "content_scripts/key_guide.js", "content_scripts/fixed_elements.js", "content_scripts/collected_text.js", "pages/page_list_filter.js", "background_scripts/tab_text.js", "background_scripts/text_search.js", "background_scripts/duplicate_tabs.js", "lib/vendor/jsmigemo.mjs"]) {
+  for (const f of ["background_scripts/migemo.js", "lib/migemo_client.js", "background_scripts/meanings.js", "lib/markdown.js", "lib/kana.js", "content_scripts/headings.js", "content_scripts/key_guide.js", "content_scripts/fixed_elements.js", "content_scripts/collected_text.js", "pages/page_list_filter.js", "background_scripts/tab_text.js", "background_scripts/text_search.js", "background_scripts/duplicate_tabs.js", "lib/vendor/jsmigemo.mjs"]) {
     assert.ok(!/\beval\(|new Function|innerHTML|insertAdjacentHTML|https:\/\//.test(read(f)), f);
   }
   for (const f of ["MIT-LICENSE.txt", "THIRD_PARTY_LICENSES.txt"]) assert.ok(read(f).length > 500, f);
@@ -561,11 +555,8 @@ test("yc: 開いたチャットの入力欄に入れ、送信はしない", asyn
   assert.equal(d.w.ChatText.isChatPage(), false);
 });
 
-// The page store, on a pretend IndexedDB.
-await import(createRequire(process.env.JSDOM_FROM ?? import.meta.url).resolve("fake-indexeddb/auto"));
-const local = {};
 const storeChrome = {
-  storage: { sync: { get: async () => ({}) }, onChanged: { addListener() {} }, local: { get: async () => ({ ...local }) },
+  storage: { sync: { get: async () => ({}) }, onChanged: { addListener() {} }, local: { get: async () => ({}) },
     session: { get: async () => ({}), set: async () => {}, setAccessLevel() {} } },
   runtime: { getURL: (p) => "ext:" + p, getManifest: () => ({ version: "0.2.0" }) },
 };
@@ -574,75 +565,6 @@ const storeFetch = async (u) => u.includes("synonyms")
   ? { text: async () => read("resources/synonyms.txt") }
   : { arrayBuffer: async () => dict.buffer.slice(dict.byteOffset, dict.byteOffset + dict.byteLength) };
 globalThis.fetch = storeFetch;
-const readPages = await import(path.join(root, "background_scripts/read_pages.js"));
-
-test("読んだページ: オフの間は何も残さず、オンにすると内容や意味で探せる", async () => {
-  globalThis.chrome = storeChrome;
-  globalThis.fetch = storeFetch;
-  const page = { url: "https://a.example/plan#x", title: "Plans", text: "Compare our plans. You can cancel at any time for free." };
-  await readPages.save(page);
-  assert.equal(await readPages.count(), 0);
-  local.rememberPages = true;
-  await readPages.save(page);
-  await readPages.save(page);
-  await readPages.save({ url: "https://b.example/", title: "料金の比較", text: "各社の料金を比べました。解約はいつでもできます。" });
-  await readPages.save({ url: "https://c.example/", title: "天気", text: "明日は晴れです。" });
-  await readPages.save({ url: "file:///etc/x", title: "x", text: "解約" });
-  assert.equal(await readPages.count(), 3);
-  const urls = async (...q) => (await readPages.search(q)).map((r) => r.page.url);
-  assert.deepEqual(await urls("kaiyaku"), ["https://b.example/", "https://a.example/plan"]);
-  assert.deepEqual(await urls("kaiyaku", "muryou"), ["https://a.example/plan"]);
-  assert.deepEqual(await urls("hikaku", "ryoukin"), ["https://b.example/", "https://a.example/plan"].slice(0, (await urls("hikaku", "ryoukin")).length));
-  assert.deepEqual(await urls("hare"), ["https://c.example/"]);
-  assert.deepEqual(await urls("sonzaishinai"), []);
-  assert.match((await readPages.search(["kaiyaku"]))[0].snippet, /解約はいつでも/);
-  Settings._settings.meaningsInReadPages = false;
-  assert.deepEqual(await urls("kaiyaku"), ["https://b.example/"]);
-  Settings._settings.meaningsInReadPages = true;
-  await readPages.remove(["https://b.example/#top"]);
-  assert.deepEqual(await urls("kaiyaku"), ["https://a.example/plan"]);
-  await readPages.clear();
-  assert.equal(await readPages.count(), 0);
-});
-
-test("読んだページ: 2000ページで打つたびに待たされない。古い物は消える", async () => {
-  globalThis.chrome = storeChrome;
-  globalThis.fetch = storeFetch;
-  local.rememberPages = true;
-  const text = "検索会議設定の利用規約に関する個人情報の取り扱いについての説明です。Terms apply. ".repeat(100);
-  const db = await new Promise((r) => { const q = indexedDB.open("read-pages", 1); q.onsuccess = () => r(q.result); });
-  const tx = db.transaction("pages", "readwrite");
-  const day = 86400000;
-  for (let i = 0; i < 2005; i++) tx.objectStore("pages").put({ url: `https://e.example/${i}`, title: `ページ${i}`, text, time: Date.now() - (i === 7 ? 100 * day : i * 1000) });
-  await new Promise((r) => tx.oncomplete = r);
-  await readPages.remove([]);
-  await readPages.save({ url: "https://new.example/", title: "新", text: "解約の手順です" });
-  assert.equal(await readPages.count(), 2000);
-  assert.equal((await readPages.search(["ページ7"])).filter((r) => r.page.url.endsWith("/7")).length, 0);
-  for (const q of ["kaiyaku", "sonzaishinai", "sai"]) {
-    const start = performance.now();
-    await readPages.search([q]);
-    const ms = performance.now() - start;
-    console.log(`2000ページの検索 ${q}: ${Math.round(ms)}ms`);
-    assert.ok(ms < 1500, `${q}: ${ms}ms`);
-  }
-  await readPages.clear();
-});
-
-test("読んだページ: 15秒見たページだけを、一度だけ残す。パスワード欄のページは残さない", async () => {
-  const body = `<p>${"読んだ文章です。".repeat(60)}</p>`;
-  for (const [html, focused, expected] of [[body, true, 1], [body, false, 0], [body + "<input type=password>", true, 0], ["<p>短い</p>", true, 0]]) {
-    const { w, sent } = openPage(html);
-    w.document.hasFocus = () => focused;
-    for (let i = 0; i < 4; i++) w.ReadPage.tick();
-    assert.equal(sent.filter((m) => m.handler === "savePage").length, 0);
-    for (let i = 0; i < 6; i++) w.ReadPage.tick();
-    const saved = sent.filter((m) => m.handler === "savePage");
-    assert.equal(saved.length, expected);
-    if (expected) assert.ok(saved[0].page.text.includes("読んだ文章"));
-  }
-});
-
 test("日本語入力がオンのまま: かなや打ちかけの文字、全角でも、日本語と英語が見つかる", () => {
   const words = { けんさく: "検索", けんs: "検索", けんｓ: "検索", さくじょ: "削除", "ていき　こうにゅう": "定期購入",
     りようきやく: "利用規約", さーばー: "サーバー", ｐｄｆ: "PDF", ぉぎｎ: "login", ごおｇぇ: "Google", ぎてゅｂ: "GitHub",

@@ -136,7 +136,7 @@ test("ページの英語はHTMLと同じで、文は全部訳される", () => {
     for (const node of all.flatMap((d) => textNodes(d))) {
       let covered = false;
       for (let e = node.parentElement; e; e = e.parentElement) covered ||= e.hasAttribute("data-i18n");
-      assert.ok(covered || !/[A-Za-z]{2}/.test(node.data) || /^(an-example-command|Example description\.|Engine name|px)$/.test(node.data.trim()), `${page}: ${node.data.trim()}`);
+      assert.ok(covered || !/[A-Za-z]{2}/.test(node.data) || /^(an-example-command|Example description\.|Engine name|Claude|ChatGPT|px)$/.test(node.data.trim()), `${page}: ${node.data.trim()}`);
     }
   }
 });
@@ -148,7 +148,7 @@ test("ページを日本語にしても、リンク先や部品は変わらな�
     assert.deepEqual(parts(after), parts(before), page);
     assert.equal(after.documentElement.lang, "ja");
     const english = textNodes(after.documentElement).map((n) => n.data.trim())
-      .filter((t) => /[A-Za-z]{2}/.test(t) && !/[ぁ-んァ-ヶ一-龠]/.test(t) && !/^(Vimium|sol-|vim|px|Vomnibar|an-example-command|Example description\.|Engine name|about:addons.*)$/.test(t));
+      .filter((t) => /[A-Za-z]{2}/.test(t) && !/[ぁ-んァ-ヶ一-龠]/.test(t) && !/^(Vimium|sol-|vim|px|Vomnibar|an-example-command|Example description\.|Engine name|Claude|ChatGPT|about:addons.*)$/.test(t));
     assert.deepEqual(english, [], page);
   }
   const options = openPage("options", "ja");

@@ -456,12 +456,6 @@ b: http://b.com/?q=%s description
           </div>
           <div class="item">
             <label class="boolean-label">
-              <input name="meaningsInReadPages" type="checkbox" />
-              <span data-i18n="options_meanings_readPages">Pages you've read (<tt>gh</tt>)</span>
-            </label>
-          </div>
-          <div class="item">
-            <label class="boolean-label">
               <input name="meaningsInHeadings" type="checkbox" />
               <span data-i18n="options_meanings_headings">Headings (<tt>go</tt>)</span>
             </label>
@@ -490,26 +484,15 @@ b: http://b.com/?q=%s description
           </div>
         </div>
 
-        <h3 data-i18n="options_readPages">Pages you've read</h3>
-        <div class="group">
-          <div class="item">
-            <label class="boolean-label">
-              <input id="remember-pages" type="checkbox" />
-              <span data-i18n="options_rememberPages">Keep the text of pages you read, so that <tt>gh</tt> can search it</span>
-            </label>
-            <div class="example">
-              <span data-i18n="options_rememberPages_help">Pages you look at for 15 seconds or more are kept on this computer for 90 days, and aren't
-              sent anywhere. Pages with a password box and incognito windows are never kept. Deleting a
-              page from Chrome's history deletes its text too.</span>
-              <span id="read-pages-status"></span>
-              <button id="clear-read-pages" type="button" data-i18n="options_deleteAll">Delete all</button>
-            </div>
-          </div>
-        </div>
-
         <h3 data-i18n="options_aiChat">AI chat page</h3>
         <div class="group">
           <div class="item">
+            <label class="boolean-label"><input name="aiChat" type="radio" value="claude" /> Claude</label>
+            <label class="boolean-label"><input name="aiChat" type="radio" value="chatgpt" /> ChatGPT</label>
+            <label class="boolean-label">
+              <input name="aiChat" type="radio" value="other" />
+              <span data-i18n="options_aiChat_other">Another page</span>
+            </label>
             <input name="aiChatUrl" type="text" />
             <div class="example" data-i18n="options_aiChat_help">
               The page which <tt>yc</tt> opens after copying text as Markdown. The text is put into its

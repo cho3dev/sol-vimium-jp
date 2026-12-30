@@ -881,7 +881,7 @@ const PageText = {
     return getTextRuns().filter((run) => run.pieces.length > 0 && run.text.trim().length > 1);
   },
 
-  read(maxLength = 20000) {
+  read(maxLength) {
     const all = this.runs();
     const main = all.filter((run) => !this.isBoilerplate(run));
     const length = (runs) => runs.reduce((sum, run) => sum + run.text.length, 0);

@@ -468,14 +468,6 @@ const list = [
   },
 
   {
-    name: "Vomnibar.activateReadPages",
-    desc: "Search the text of pages you've read",
-    group: "vomnibar",
-    topFrame: true,
-    noRepeat: true,
-  },
-
-  {
     name: "Vomnibar.activateHeadings",
     desc: "List the headings of the page, and go to one",
     group: "vomnibar",

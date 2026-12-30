@@ -519,7 +519,6 @@ const NormalModeCommands = {
   "Vomnibar.activateBookmarks": Vomnibar.activateBookmarks.bind(Vomnibar),
   "Vomnibar.activateBookmarksInNewTab": Vomnibar.activateBookmarksInNewTab.bind(Vomnibar),
   "Vomnibar.activateNotes": Vomnibar.activateNotes.bind(Vomnibar),
-  "Vomnibar.activateReadPages": Vomnibar.activateReadPages.bind(Vomnibar),
   "Vomnibar.activateTabText": Vomnibar.activateTabText.bind(Vomnibar),
   "Vomnibar.activateHeadings": Vomnibar.activateHeadings.bind(Vomnibar),
   "Vomnibar.activateSentences": Vomnibar.activateSentences.bind(Vomnibar),

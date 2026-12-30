@@ -18,7 +18,6 @@ import * as ranking from "./ranking.js";
 import * as migemo from "../migemo.js";
 import * as meanings from "../meanings.js";
 import * as notes from "../notes.js";
-import * as readPages from "../read_pages.js";
 import * as tabText from "../tab_text.js";
 import "../../lib/settings.js";
 import * as allCommands from "../all_commands.js";
@@ -599,22 +598,6 @@ export class TopSites {
   }
 }
 
-// Searches the text of pages the user has read. See read_pages.js.
-export class ReadPages {
-  async filter({ queryTerms }) {
-    const results = await readPages.search(queryTerms);
-    return results.map(({ page, snippet, score }) =>
-      new Suggestion({
-        queryTerms,
-        description: "read",
-        url: page.url,
-        title: snippet ? `${page.title} — ${snippet}` : page.title,
-        relevancy: score,
-      })
-    );
-  }
-}
-
 // The notes on all pages. See notes.js.
 export class Notes {
   async filter({ queryTerms }) {
@@ -945,11 +928,7 @@ export class Multi {
 
     ranking.RegexpCache.useMigemo = Boolean(Settings.get("migemo"));
     const has = (type) => this.completers.some((c) => c instanceof type);
-    const meaningsSetting = has(ReadPages)
-      ? "meaningsInReadPages"
-      : has(TabText)
-      ? "meaningsInTabText"
-      : "meaningsInVomnibar";
+    const meaningsSetting = has(TabText) ? "meaningsInTabText" : "meaningsInVomnibar";
     ranking.RegexpCache.useMeanings = Boolean(Settings.get(meaningsSetting));
     await Promise.all([
       ranking.RegexpCache.useMigemo && migemo.load(),
@@ -970,9 +949,7 @@ export class Multi {
   // Rank them, simplify the URLs, and de-duplicate suggestions with the same simplified URL.
   postProcessSuggestions(request, queryTerms, suggestions, isGrouped = false) {
     // These rank pages by their text, which isn't here.
-    const areRankedByText = this.completers.some((c) =>
-      c instanceof ReadPages || c instanceof TabText
-    );
+    const areRankedByText = this.completers.some((c) => c instanceof TabText);
     for (const s of suggestions) {
       s.computeRelevancy(queryTerms);
       s.isRelated = !areRankedByText &&

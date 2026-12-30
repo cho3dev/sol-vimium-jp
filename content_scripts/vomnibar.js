@@ -51,19 +51,6 @@ const Vomnibar = {
     });
   },
 
-  // Searches the text of pages the user has read. Nothing is kept until the user agrees to it here.
-  async activateReadPages(sourceFrameId) {
-    const { rememberPages } = await chrome.storage.local.get("rememberPages");
-    if (!rememberPages) {
-      if (confirm(I18n.get("readPages_question"))) {
-        await chrome.storage.local.set({ rememberPages: true });
-        HUD.show(I18n.get("readPages_on"), 5000);
-      }
-      return;
-    }
-    this.open(sourceFrameId, { completer: "pages", selectFirst: true });
-  },
-
   // Lists the notes on all pages.
   activateNotes(sourceFrameId) {
     if (Settings.get("notes")) {

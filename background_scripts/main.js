@@ -23,7 +23,6 @@ import * as completers from "./completion/completers.js";
 import * as TabOperations from "./tab_operations.js";
 import * as migemo from "./migemo.js";
 import * as meanings from "./meanings.js";
-import * as readPages from "./read_pages.js";
 import * as tabText from "./tab_text.js";
 import { findDuplicates } from "./duplicate_tabs.js";
 import { getCommandLabels } from "./command_labels.js";
@@ -54,7 +53,6 @@ const completionSources = {
   history: new completers.History(),
   domains: new completers.Domain(),
   tabs: new completers.Tab(),
-  pages: new completers.ReadPages(),
   notes: new completers.Notes(),
   tabText: new completers.TabText(),
   searchEngines: new completers.SearchEngine(),
@@ -73,7 +71,6 @@ const completersByName = {
   bookmarks: new completers.Multi([completionSources.bookmarks]),
   commands: new completers.Multi([completionSources.commands]),
   tabs: new completers.Multi([completionSources.tabs]),
-  pages: new completers.Multi([completionSources.pages]),
   notes: new completers.Multi([completionSources.notes]),
   tabText: new completers.Multi([completionSources.tabText]),
 };
@@ -103,11 +100,6 @@ function onURLChange(details) {
 // have to use the webNavigation API in our background script.
 chrome.webNavigation.onHistoryStateUpdated.addListener(onURLChange); // history.pushState.
 chrome.webNavigation.onReferenceFragmentUpdated.addListener(onURLChange); // Hash changed.
-
-// When the user deletes something from their browsing history, forget its text too.
-chrome.history?.onVisitRemoved?.addListener(({ allHistory, urls }) =>
-  allHistory ? readPages.clear() : readPages.remove(urls)
-);
 
 if (!globalThis.isUnitTests) {
   // Cache "content_scripts/vimium.css" in chrome.storage.session for UI components.
@@ -1011,13 +1003,6 @@ const sendRequestHandlers = {
     await chrome.tabs.remove(id);
     tabText.forget(id);
   },
-  countReadPages: () => readPages.count(),
-  clearReadPages: () => readPages.clear(),
-  savePage({ page }, sender) {
-    if (!sender.tab.incognito) {
-      return readPages.save(page);
-    }
-  },
 
   async getBrowserInfo() {
     return {
@@ -1233,6 +1218,12 @@ chrome.runtime.onInstalled.addListener(async (details) => {
     (["chrome_update", "shared_module_update"].includes(details.reason));
   if (shouldInjectContentScripts) {
     injectContentScriptsAndCSSIntoExistingTabs();
+  }
+
+  // Versions up to 0.24.10 could keep the text of the pages the user had read.
+  if (details.reason === "update") {
+    indexedDB.deleteDatabase("read-pages");
+    await chrome.storage.local.remove("rememberPages");
   }
 
   await showUpgradeMessageIfNecessary(details);

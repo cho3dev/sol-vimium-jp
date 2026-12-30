@@ -35,7 +35,6 @@ const commandsByCompleter = {
   headings: ["Vomnibar.activateHeadings"],
   notes: ["Vomnibar.activateNotes"],
   omni: ["Vomnibar.activate", "Vomnibar.activateInNewTab", "Vomnibar.activateInSplitView"],
-  pages: ["Vomnibar.activateReadPages"],
   sentences: ["Vomnibar.activateSentences"],
   tabs: ["Vomnibar.activateTabSelection", null, "Vomnibar.activateTabSelectionInSplitView"],
   tabText: ["Vomnibar.activateTabText"],
@@ -642,10 +641,6 @@ class VomnibarUI {
     //  that which is included in the URL associated with the primary suggestion, because the
     //  suggestions are updated asynchronously. Therefore, to avoid a race condition, we construct
     //  the search URL from the actual contents of the input (query).
-    if (this.completerName === "pages" && this.selection != -1 && query.length > 0) {
-      await searchForOnOpening(query);
-    }
-
     if (waitingOnCompletions || this.selection == -1) {
       // <Enter> on an empty query is a no-op.
       if (query.length == 0) {
@@ -942,14 +937,4 @@ if (!testEnv) {
     DomUtils.injectUserCss(); // Manually inject custom user styles.
   });
   init();
-}
-
-// Makes this the last search, so that n goes to where the text is on the page being opened.
-async function searchForOnOpening(query) {
-  const key = "findModeRawQueryList";
-  const queries = (await chrome.storage.session.get(key))[key] ?? [];
-  const term = query.trim().split(/\s+/)[0];
-  await chrome.storage.session.set({
-    [key]: [term, ...queries.filter((q) => q !== term)].slice(0, 50),
-  });
 }

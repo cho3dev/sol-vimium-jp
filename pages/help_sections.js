@@ -92,7 +92,6 @@ export const sections = {
     "Vomnibar.activateBookmarks",
     "Vomnibar.activateBookmarksInNewTab",
     "Vomnibar.activateTabText",
-    "Vomnibar.activateReadPages",
     "Vomnibar.activateHeadings",
     "Vomnibar.activateSentences",
     "Vomnibar.resume",

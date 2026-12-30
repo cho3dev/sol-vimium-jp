@@ -206,7 +206,7 @@ context("vomnibar page", () => {
           : null,
       );
     });
-    for (const completer of ["omni", "bookmarks", "pages", "notes"]) {
+    for (const completer of ["omni", "bookmarks", "notes"]) {
       await vomnibarPage.activate({ completer, selectFirst: true, query: "x" });
       await ui.onKeyEvent(newKeyEvent({ key: "j", ctrlKey: true }));
       await wait();
@@ -395,7 +395,7 @@ context("vomnibar page", () => {
       Promise.resolve(
         message.handler === "filterCompletions" ? [{ tabId: 1, url: "https://a/", html: "" }] : null,
       ));
-    const names = { omni: "o", bookmarks: "b", pages: "gh", tabText: "ga", notes: "gM", tabs: "X" };
+    const names = { omni: "o", bookmarks: "b", tabText: "ga", notes: "gM", tabs: "X" };
     for (const [completer, key] of Object.entries(names)) {
       await vomnibarPage.activate({ completer });
       await wait();
