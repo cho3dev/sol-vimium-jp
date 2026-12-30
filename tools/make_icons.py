@@ -7,11 +7,12 @@ from PIL import Image, ImageDraw
 TILE, SUN, LIT_SUN, LEFT, RIGHT = "#15171b", "#ff9d0a", "#ffb91a", "#0ccf6d", "#0a9d8c"
 # On a tile of 96 x 96, whose corners have this radius.
 RADIUS = 21
+# The "V" leans like the one of Vim: its left side is upright, and its right side is at 46 degrees.
 SHAPES = {
-    "sun": [(48, 3), (58, 25), (80, 14), (74, 30), (60, 30), (48, 52), (36, 30), (22, 30), (16, 14), (38, 25)],
-    "lit_sun": [(48, 3), (58, 25), (80, 14), (74, 30), (60, 30), (48, 52)],
-    "left": [(10, 36), (32, 36), (48, 64), (48, 92)],
-    "right": [(86, 36), (64, 36), (48, 64), (48, 92)],
+    "sun": [(38, 49.4), (55.8, 31), (76, 31), (82, 15), (60, 26), (50, 4), (40, 26), (18, 15), (24, 31), (38, 31)],
+    "lit_sun": [(50, 37), (55.8, 31), (76, 31), (82, 15), (60, 26), (50, 4), (50, 4)],
+    "left": [(18, 36), (33, 36), (33, 62), (20, 93), (18, 93)],
+    "right": [(75.2, 36), (58.2, 36), (33, 62), (20, 93)],
 }
 # The colors of the tile and of the shapes. The sun has set where only some keys work, and the "V"
 # is gray as well where none does.
