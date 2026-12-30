@@ -161,9 +161,16 @@ class VomnibarUI {
 
   // The keys which work now, below the list.
   updateKeys() {
+    const isLink = this.completions[this.selection]?.isLink;
+    const onEnter = isLink
+      ? "list_open"
+      : this.target === "split"
+      ? "list_chooseForSplitView"
+      : "list_choose";
     const keys = [
       ["Ctrl+J K", I18n.get("list_move")],
-      ["Enter", I18n.get(this.target === "split" ? "list_chooseForSplitView" : "list_choose")],
+      ["Enter", I18n.get(onEnter)],
+      isLink && ["Ctrl+Enter", I18n.get("list_onlyGo")],
       // The other lists show a picture, which fits.
       this.isDetailShown() && showsText(this.completerName) && ["Ctrl+D U", I18n.get("list_scrollDetail")],
       this.canRemoveSelected() && ["Shift+Delete", I18n.get("list_remove")],
@@ -528,6 +535,9 @@ class VomnibarUI {
       this.updateSelection();
     } else if (action === "enter") {
       await this.handleEnterKey(event);
+    } else if (action === "ctrl-enter" && this.completions[this.selection]?.isLink) {
+      // Go to the heading or sentence without opening its link.
+      await this.handleEnterKey(event);
     } else if (action === "ctrl-enter") {
       // Populate the vomnibar with the current selection's URL.
       if (
@@ -619,7 +629,8 @@ class VomnibarUI {
     const completion = this.completions[this.selection];
 
     const hasModifier = event.shiftKey || event.ctrlKey || event.altKey || event.metaKey;
-    const target = hasModifier ? "tab" : this.target;
+    const isOnlyGoing = this.isPageList() && event.ctrlKey;
+    const target = isOnlyGoing ? "none" : hasModifier ? "tab" : this.target;
 
     // If the user types something and hits enter without selecting a completion from the list,
     // then:
@@ -837,12 +848,17 @@ class VomnibarUI {
 
   openCompletion(completion, target, query) {
     if (completion.headingIndex != null) {
-      UIComponentMessenger.postMessage({ name: "goToHeading", index: completion.headingIndex });
+      UIComponentMessenger.postMessage({
+        name: "goToHeading",
+        index: completion.headingIndex,
+        target,
+      });
     } else if (completion.sentenceIndex != null) {
       UIComponentMessenger.postMessage({
         name: "goToSentence",
         index: completion.sentenceIndex,
         query,
+        target,
       });
     } else if (completion.copyId != null) {
       UIComponentMessenger.postMessage({ name: "copyAgain", id: completion.copyId });

@@ -183,9 +183,9 @@ const Vomnibar = {
       this.vomnibarUI = new UIComponent();
       this.vomnibarUI.load("pages/vomnibar_page.html", "vomnibar-frame", ({ data }) => {
         if (data.name === "goToHeading") {
-          Headings.goTo(data.index);
+          Headings.goTo(data.index, data.target);
         } else if (data.name === "goToSentence") {
-          Sentences.goTo(data.index, data.query);
+          Sentences.goTo(data.index, data.query, data.target);
         } else if (data.name === "copyAgain") {
           CopyHistory.copyAgain(data.id);
         } else {

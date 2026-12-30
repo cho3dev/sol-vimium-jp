@@ -18,7 +18,7 @@ const Headings = {
     return element.textContent.replace(/\s+/g, " ").trim().slice(0, 200);
   },
 
-  // Returns [{ text, level, isCurrent }]. The current heading is the one whose section is at the top
+  // Returns [{ text, level, isCurrent, isLink }]. The current heading is the one whose section is at the top
   // of the window.
   collect() {
     const headings = [];
@@ -26,7 +26,8 @@ const Headings = {
     let currentTop = -Infinity;
     let current = null;
     for (const { element, text, level } of this.find()) {
-      const heading = { text, level, isCurrent: false };
+      const isLink = ChosenLink.ofHeading(element) != null;
+      const heading = { text, level, isCurrent: false, isLink };
       const { top } = element.getBoundingClientRect();
       // Leave some room, since goTo() may put a heading below a bar at the top of the page.
       if (top <= globalThis.innerHeight / 4 && top >= currentTop) {
@@ -59,20 +60,25 @@ const Headings = {
     return element.getClientRects().length > 0;
   },
 
-  goTo(index) {
+  // If the heading is a link, this opens it, in the place given by `target`: "current", "tab", or
+  // "none" to only go to the heading.
+  goTo(index, target = "none") {
     const element = this.elements[index];
     if (!element?.isConnected) {
       HUD.show(I18n.get("headings_gone"), 2000);
       return;
     }
-    if (ListPreview.finish()) {
-      this.flash(element);
-      return;
+    if (!ListPreview.finish()) {
+      Marks.setPreviousPosition();
+      element.scrollIntoView({ block: "start", behavior: "instant" });
+      this.moveBelowBar(element);
     }
-    Marks.setPreviousPosition();
-    element.scrollIntoView({ block: "start", behavior: "instant" });
-    this.moveBelowBar(element);
-    this.flash(element);
+    const link = target === "none" ? null : ChosenLink.ofHeading(element);
+    if (link) {
+      ChosenLink.open(link, target);
+    } else {
+      this.flash(element);
+    }
   },
 
   // Many pages have a bar which stays at the top, and would cover the heading.

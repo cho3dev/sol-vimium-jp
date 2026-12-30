@@ -57,7 +57,7 @@ export async function filterHeadings(headings, query) {
   const completions = [];
   let selection = 0;
   let foundDirectMatch = false;
-  headings.forEach(({ text, level, isCurrent }, headingIndex) => {
+  headings.forEach(({ text, level, isCurrent, isLink }, headingIndex) => {
     if (!regexps.every(({ all }) => text.search(all) >= 0)) {
       return;
     }
@@ -70,6 +70,7 @@ export async function filterHeadings(headings, query) {
     const indent = level - lowestLevel;
     completions.push({
       headingIndex,
+      isLink,
       html: `<div class="heading heading-${indent}">${toHtml(text, regexps)}</div>`,
     });
   });
@@ -95,8 +96,9 @@ export async function filterSentences(sentences, query) {
     regexps.every(({ direct }) => text.search(direct) >= 0)
   );
   return {
-    completions: shown.map(({ text, heading, sentenceIndex }) => ({
+    completions: shown.map(({ text, heading, isLink, sentenceIndex }) => ({
       sentenceIndex,
+      isLink,
       html: `<div class="sentence">${toHtml(text, regexps, maxTextLength)}</div>` +
         (heading ? `<div class="sentence-heading">${escapeText(heading)}</div>` : ""),
     })),

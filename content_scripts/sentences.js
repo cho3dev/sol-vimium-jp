@@ -3,7 +3,8 @@ const Sentences = {
   // Where each sentence listed last is: { run, start, end }. See getTextRuns().
   places: [],
 
-  // Returns [{ text, heading }], in the order of the page. `heading` is the one above the sentence.
+  // Returns [{ text, heading, isLink }], in the order of the page. `heading` is the one above the
+  // sentence.
   collect() {
     const sentences = [];
     this.places = [];
@@ -21,8 +22,10 @@ const Sentences = {
           continue;
         }
         const start = index + sentence.indexOf(text);
-        sentences.push({ text, heading: heading === text ? "" : heading });
-        this.places.push({ run, start, end: start + text.length });
+        const place = { run, start, end: start + text.length };
+        const isLink = ChosenLink.ofSentence(place) != null;
+        sentences.push({ text, heading: heading === text ? "" : heading, isLink });
+        this.places.push(place);
       }
     }
     return sentences;
@@ -74,7 +77,9 @@ const Sentences = {
   },
 
   // Goes to a sentence, and to the match for the query within it, so that `n` goes on from there.
-  async goTo(index, query) {
+  // If the sentence is a link, this opens it, in the place given by `target`: "current", "tab", or
+  // "none" to only go to the sentence.
+  async goTo(index, query, target = "none") {
     const place = this.places[index];
     const range = place && this.createRange(place);
     if (!range) {
@@ -83,6 +88,12 @@ const Sentences = {
     }
     if (!ListPreview.finish()) {
       Marks.setPreviousPosition();
+    }
+    const link = target === "none" ? null : ChosenLink.ofSentence(place);
+    if (link) {
+      revealMatch(range, range.startContainer.parentElement);
+      ChosenLink.open(link, target);
+      return;
     }
     // The list finds sentences which have every word, in any order. Find mode takes the query as one
     // phrase, so try that first, and then each of the words.
@@ -93,6 +104,10 @@ const Sentences = {
       );
     for (const text of new Set([query.trim(), ...words])) {
       if (text !== "" && await FindMode.goToMatch(text, chooseInRange)) {
+        if (Settings.get("openChosenLinks")) {
+          // Enter opens the link, as after a search with "/".
+          getLinkFromSelection()?.focus({ preventScroll: true });
+        }
         Headings.flash(range);
         return;
       }

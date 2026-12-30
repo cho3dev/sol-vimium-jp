@@ -1858,6 +1858,55 @@ test("一覧の見た目: 窓が不透明に塗られないように、枠とペ
   assert.ok(!/color-scheme/.test(read("pages/vomnibar_page.css")));
 });
 
+const linksPage = `<h1>規約の<a href="/part">一部</a></h1><h2><a href="/a">記事の題</a></h2><a href="https://other.example/b"><h3>検索結果の題</h3></a>
+<h2 id="s1">料金<a href="#s1">#</a></h2><h2><a href="#s2">返金の章</a></h2><h2><a href="#/route">画面の題</a></h2><h2>普通の見出し</h2><h2><a href="javascript:x()">ボタン</a></h2>
+<ul><li>・<a href="/c">解約の手順</a></li><li><a href="#s1">目次の料金</a></li><li><a href="mailto:a@b.c">連絡先</a></li></ul>
+<p>くわしくは<a href="/d">利用規約</a>をお読みください。最後の文です。</p>`;
+
+test("見出しと文の一覧: 全体がリンクの物だけを開く。印だけの # や、自分を指す見出しは開かない", () => {
+  const links = (list) => [...list].filter((x) => x.isLink).map((x) => x.text);
+  const { w } = openPage(linksPage);
+  assert.deepEqual(links(w.Headings.collect()), ["記事の題", "検索結果の題", "画面の題"]);
+  assert.deepEqual(links(w.Sentences.collect()), ["記事の題", "検索結果の題", "画面の題", "・解約の手順", "目次の料金"]);
+  const off = openPage(linksPage, { settings: { openChosenLinks: false } }).w;
+  assert.deepEqual([links(off.Headings.collect()), links(off.Sentences.collect())], [[], []]);
+});
+
+test("見出しと文の一覧: Enter で開き、新しいタブでも開け、移るだけにもできる", async () => {
+  for (const [list, args] of [["Headings", []], ["Sentences", ["kiji"]]]) {
+    const { w, sent } = openPage(linksPage);
+    w.DomUtils.getViewportTopLeft = () => ({ top: 0, left: 0 });
+    w.Element.prototype.scrollIntoView = () => {};
+    w.document.elementFromPoint = () => null;
+    const clicked = [];
+    w.document.addEventListener("click", (event) => { event.preventDefault(); clicked.push(event.target.closest("a").getAttribute("href")); });
+    const items = [...w[list].collect()];
+    const go = async (text, target) => { await w[list].goTo(items.findIndex((x) => x.text === text), ...args, target); };
+    await go("記事の題", "current");
+    assert.deepEqual(clicked, ["/a"], list);
+    assert.ok(w.Marks.localRegisters["`"]);
+    await go("記事の題", "tab");
+    assert.equal(sent.find((m) => m.handler === "openUrlInNewTab").url, "https://example.com/a");
+    await go("記事の題", "none");
+    await go("普通の見出し", "current");
+    assert.equal(clicked.length, 1, list);
+    assert.equal(sent.filter((m) => m.handler === "openUrlInNewTab").length, 1);
+  }
+});
+
+test("文の一覧: 文の一部がリンクの時は移るだけで、打った言葉がリンクの中なら Enter で開ける", async () => {
+  for (const [query, settings, focused] of [["kiyaku", {}, "/d"], ["yomi", {}, null], ["kiyaku", { openChosenLinks: false }, null]]) {
+    const { w } = openPage(linksPage, { settings });
+    w.DomUtils.getViewportTopLeft = () => ({ top: 0, left: 0 });
+    let clicks = 0;
+    w.document.addEventListener("click", () => clicks++);
+    const index = [...w.Sentences.collect()].findIndex((x) => x.text.startsWith("くわしくは"));
+    await w.Sentences.goTo(index, query, "current");
+    assert.equal(w.document.activeElement.getAttribute("href"), focused, query);
+    assert.equal(clicks, 0);
+  }
+});
+
 test("拡張を読み込み直したあと、前から開いていたタブでエラーを出さない", async () => {
   const vm = await import("node:vm");
   for (const type of ["focus", "hashchange"]) {

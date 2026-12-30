@@ -290,6 +290,27 @@ context("vomnibar page", () => {
     assert.equal(2, opened);
   });
 
+  should("open a heading which is a link, or only go to it", async () => {
+    const headings = ["One", "Two"].map((text, i) => ({ text, level: 2, isLink: i == 1 }));
+    await vomnibarPage.activate({ completer: "headings", selectFirst: true, headings });
+    const keys = () => ui.keysLabel.textContent;
+    assert.isFalse(keys().includes("Ctrl+Enter"));
+    const targets = [];
+    stub(ui, "openCompletion", (_completion, target) => targets.push(target));
+    stub(ui, "hide", (onHidden) => onHidden());
+    const press = (modifiers) =>
+      ui.onKeyEvent(newKeyEvent({ type: "keypress", key: "Enter", ...modifiers }));
+    // This one isn't a link.
+    await press({ ctrlKey: true });
+    assert.equal(0, targets.length);
+    await ui.onKeyEvent(newKeyEvent({ key: "down" }));
+    assert.isTrue(keys().includes("EnterOpen") && keys().includes("Ctrl+EnterOnly go there"));
+    await press({});
+    await press({ shiftKey: true });
+    await press({ ctrlKey: true });
+    assert.equal("current,tab,none", targets.join());
+  });
+
   should("close the selected tab, and stay open", async () => {
     let ids = [1, 2, 3];
     const messages = [];

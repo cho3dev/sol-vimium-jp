@@ -20,6 +20,7 @@ const options = {
   meaningsInCopies: "boolean",
   migemo: "boolean",
   movePageWithList: "boolean",
+  openChosenLinks: "boolean",
   closeDuplicateTabs: "boolean",
   closeTabsInList: "boolean",
   collectForChat: "boolean",
