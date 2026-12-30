@@ -407,7 +407,7 @@
   "options_expandSelection_help": {"message": "単語、文節、文、段落、章の順です。<tt>-</tt>で戻ります。"},
   "expand_widest": {"message": "これ以上は広がりません"},
   "expand_first": {"message": "これ以上は戻れません"},
-  "options_detailInList": {"message": "一覧の横に、選んだ物の中身を出す"},
+  "options_detailInList": {"message": "一覧の横に、選んだ物のプレビューを出す"},
   "options_detailInList_help": {"message": "<tt>T</tt>は、最後に見た時の画面です。<tt>ga</tt>と<tt>gy</tt>は文章を出します。"},
   "detail_loading": {"message": "読んでいます…"},
   "detail_noTabText": {"message": "このタブの中身は読めません"},

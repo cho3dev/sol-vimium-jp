@@ -407,7 +407,7 @@
   "options_expandSelection_help": {"message": "The word, sentence, paragraph and section. <tt>-</tt> goes back."},
   "expand_widest": {"message": "There's nothing wider to select"},
   "expand_first": {"message": "That's where it started"},
-  "options_detailInList": {"message": "Show what's in the selected entry next to the lists"},
+  "options_detailInList": {"message": "Show a preview of the selected entry next to the lists"},
   "options_detailInList_help": {"message": "<tt>T</tt> shows what the tab looked like last. <tt>ga</tt> and <tt>gy</tt> show the text."},
   "detail_loading": {"message": "Reading the page…"},
   "detail_noTabText": {"message": "This tab's text can't be read"},
