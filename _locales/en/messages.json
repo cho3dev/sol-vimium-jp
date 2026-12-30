@@ -1,5 +1,5 @@
 {
-  "extensionDescription": {"message": "Fork of Vimium for Japanese pages. Search by typing romaji, and list headings, notes and tabs.", "description": "Up to 132 characters."},
+  "extensionDescription": {"message": "Fork of Vimium for Japanese. Type romaji (migemo) to search pages, and tabs, history, bookmarks, headings and more in the Vomnibar.", "description": "Up to 132 characters."},
   "welcome_title": {"message": "Before you start using sol-vimium-jp"},
   "welcome_keys": {"message": "Keys to learn first"},
   "welcome_keys_help": {"message": "All keys"},

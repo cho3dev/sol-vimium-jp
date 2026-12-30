@@ -1,5 +1,5 @@
 {
-  "extensionDescription": {"message": "Vimiumの日本語向けフォーク版。キーボードだけで速く見て回れます。ローマ字や意味の近い言葉で日本語を探せて、見出し、付箋、タブの一覧も出せます。"},
+  "extensionDescription": {"message": "Vimiumの日本語向けフォーク版。ページ内検索も、タブ、履歴、ブックマーク、見出しなどの一覧（Vomnibar）も、ローマ字のまま日本語を探せます（migemo対応）。"},
   "welcome_title": {"message": "sol-vimium-jpを使い始める前に"},
   "welcome_keys": {"message": "最初に覚えるキー"},
   "welcome_keys_help": {"message": "全部のキーの一覧"},

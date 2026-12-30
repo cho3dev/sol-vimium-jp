@@ -6,8 +6,8 @@
 まだ試作で、Chromeウェブストアには出していません。
 
 *A fork of Vimium for reading Japanese pages with the keyboard: search by typing romaji or by meaning,
-move by Japanese words, list headings, notes and more. The interface is in Japanese and
-English.*
+in the page and in every list of the Vomnibar, move by Japanese words, list headings, notes and more.
+The interface is in Japanese and English.*
 
 ## できること
 
@@ -29,9 +29,14 @@ English.*
 
 全部のキーは[説明書](README.sol-vimium-jp.txt)か、拡張の中で `?` を押すと見られます。足した機能は、設定画面で1つずつ切れます。
 
-## ローマ字で日本語を探す仕組み
+## どこでもローマ字のまま日本語を探せる（migemo）
 
-日本語入力に切り替えずに探せるのは、ローマ字のまま日本語を探す「migemo」という方法を使っているからです。どれも拡張に入っていて、探す時に通信はしません。
+日本語入力に切り替えずに、`kensaku` で「検索」が見つかります。ページ内検索だけでなく、Vomnibar（画面に出る検索欄と一覧）の全部で使えます。
+
+- **ページの中：** `/` の検索、`s` のリンク選び、`gv`（打った文字の所から選択を始める）
+- **Vomnibarの一覧：** `o`（タブ、よく見るサイト、ブックマーク、履歴）、`T`（タブ）、`b`（ブックマーク）、`ga`（全部のタブの本文）、`go`（見出し）、`gl`（文）、`gM`（付箋）、`gy`（コピーの履歴）、`:`（操作）
+
+使っている物は次の3つです。どれも拡張に入っていて、探す時に通信はしません。
 
 | 役割 | 使っている物 |
 | --- | --- |
