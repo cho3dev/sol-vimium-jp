@@ -114,7 +114,7 @@ class GrabBackFocus extends Mode {
     if (!this.logged && (element !== document.body)) {
       this.logged = true;
       if (!globalThis.vimiumDomTestsAreRunning) {
-        console.log("An auto-focusing action on this page was blocked by Neovimium.");
+        console.log("An auto-focusing action on this page was blocked by sol-vimium-jp.");
       }
     }
     element.blur();
@@ -211,7 +211,7 @@ function installListener(element, event, callback) {
     event,
     forTrusted(function () {
       if (extensionHasBeenUnloaded()) {
-        console.log("Neovimium extension has been unloaded. Unloading content script.");
+        console.log("sol-vimium-jp extension has been unloaded. Unloading content script.");
         onUnload();
         return;
       }

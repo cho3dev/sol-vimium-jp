@@ -1,5 +1,7 @@
 This extension is a modified copy of Vimium (https://github.com/philc/vimium).
 It is not made or endorsed by the Vimium project. See MIT-LICENSE.txt.
+The commands for split views (background_scripts/split_view.js) are based on a pull request for Vimium by
+Charalampos Kardaris: https://github.com/philc/vimium/pull/4966
 
 ==== jsmigemo (lib/vendor/jsmigemo.mjs) ====
 MIT License

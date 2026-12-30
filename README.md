@@ -1,183 +1,68 @@
-# Vimium - The Hacker's Browser
+# sol-vimium-jp
 
-Vimium is a browser extension that provides keyboard-based navigation and control of the web in the
-spirit of the Vim editor.
+日本語のページを、キーボードだけで速く見て回るためのChrome拡張です。
+[Vimium](https://github.com/philc/vimium)を元に、日本語の検索や一覧などを足しています。Vimiumの公式版ではありません。
 
-[Watch the demo video](https://www.youtube.com/watch?v=t67Sn0RGK54).
+まだ試作で、Chromeウェブストアには出していません。
 
-**Installation instructions:**
+*A fork of Vimium for reading Japanese pages with the keyboard: search by typing romaji or by meaning,
+move by Japanese words, list headings, notes and more. The interface is in Japanese and English. Not
+made or endorsed by the Vimium project.*
 
-* Chrome:
-  [Chrome web store](https://chromewebstore.google.com/detail/vimium/dbepggeogbaibhgnhhndojpepiihcmeb)
-* Edge:
-  [Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/vimium/djmieaghokpkpjfbpelnlkfgfjapaopa)
-* Firefox: [Firefox Add-ons](https://addons.mozilla.org/en-GB/firefox/addon/vimium-ff/)
+## できること
 
-To install from source, see [here](CONTRIBUTING.md#installing-from-source).
+元のVimiumのキーは、そのまま使えます（[元の説明](README.vimium.md)、英語）。足した物の一部です。
 
-Vimium's Options page can be reached via a link on the help dialog (type `?`) or via the button next
-to Vimium on the extension pages of Chrome and Edge (`chrome://extensions`), or Firefox
-(`about:addons`).
+| キー | 動き |
+| --- | --- |
+| `/` | ページ内検索。`kensaku` で「検索」、`pasokon` で「PC」も見つかる |
+| `s` | リンクの文字をローマ字で打って開く |
+| `o` | タブ、よく見るサイト、ブックマーク、履歴を、打つ前から種類ごとに並べる |
+| `ga` | 開いている全部のタブの本文を探す |
+| `go` / `gl` | 見出しの一覧 / 打った言葉を含む文の一覧。選ぶとページも動く |
+| `gm` / `gM` | 段落に付箋を貼る / 付箋の一覧 |
+| `gr` | 文節を順に光らせて、速く読む |
+| `v` のあと `w` `e` `b` | 日本語も単語ごとに選ぶ |
+| `v` のあと `t` | 選んだ所を、このパソコンの中で訳す（Chrome 138以上） |
+| `wf` `wo` `wT` など | 2つのタブを左右に並べる（Chrome 155以上） |
+| `ym` / `yc` | Markdownでコピー / AIのチャットの入力欄に入れる |
 
-## Keyboard Bindings
+全部のキーは[説明書](README.sol-vimium-jp.txt)か、拡張の中で `?` を押すと見られます。足した機能は、設定画面で1つずつ切れます。
 
-Modifier keys are specified as `<c-x>`, `<m-x>`, and `<a-x>` for ctrl+x, meta+x, and alt+x
-respectively. For shift+x and ctrl-shift-x, just type `X` and `<c-X>`. See the next section for how
-to customize these bindings.
+## 入れ方
 
-Once you have Vimium installed, you can see this list of key bindings at any time by typing `?`.
+1. このリポジトリをダウンロードして展開する
+2. Chromeで `chrome://extensions` を開き、「デベロッパー モード」を入れる
+3. 「パッケージ化されていない拡張機能を読み込む」で、展開したフォルダを選ぶ
+4. 開いていたページを再読み込みする
 
-Navigating the current page:
+VimiumやVimium Cは、キーがぶつかるのでオフにしてください。
 
-    ?       show the help dialog for a list of all available keys
-    h       scroll left
-    j       scroll down
-    k       scroll up
-    l       scroll right
-    gg      scroll to top of the page
-    G       scroll to bottom of the page
-    d       scroll down half a page
-    u       scroll up half a page
-    f       open a link in the current tab
-    F       open a link in a new tab
-    r       reload
-    gs      view source
-    i       enter insert mode -- all commands will be ignored until you hit Esc to exit
-    yy      copy the current url to the clipboard
-    yf      copy a link url to the clipboard
-    gf      cycle forward to the next frame
-    gF      focus the main/top frame
+新しい版にする時は、フォルダの名前と場所を変えずに中身を入れ替えます。変えると、Chromeが別の拡張として扱い、設定や付箋が引き継がれません。
 
-Navigating to new pages:
+## データの扱い
 
-    o       Open URL, bookmark, or history entry
-    O       Open URL, bookmark, history entry in a new tab
-    b       Open bookmark
-    B       Open bookmark in a new tab
+- 付箋、読んだページの記録、タブの番号は、このパソコンの中だけに残します。
+- 読んだページの記録は、最初はオフです。
+- コピーの履歴とタブの縮小画像は、メモリの中だけに置き、Chromeを閉じると消えます。
+- 設定は、元のVimiumと同じく、Chromeの同期の対象です。
+- `yc` は、文章をチャットの入力欄に入れるだけで、送信はしません。
+- `o` で検索エンジンの言葉を使うと、元のVimiumと同じく、そのサイトへ候補を問い合わせます。
 
-Using find:
+## 開発
 
-    /       enter find mode
-              -- type your search query and hit enter to search, or Esc to cancel
-    n       cycle forward to the next find match
-    N       cycle backward to the previous find match
+- 足した機能の試験は `tests/sol-vimium-jp/` にあります。[jsdom](https://github.com/jsdom/jsdom)を入れて、`node --js-regexp-modifiers --test tests/sol-vimium-jp/*.mjs` で動きます。
+- 元からある試験は `./make.js test-unit` で動きます（Denoが要ります）。
+- 辞書は `tools/build_dict.py` と `tools/build_synonyms.py` で作ります。
+- 表示の文は `_locales/` にあります。言語を足すには、`_locales/en` を写して訳します。
 
-For advanced usage, see [regular expressions](https://github.com/philc/vimium/wiki/Find-Mode) on the
-wiki.
+## ライセンス
 
-Navigating your history:
+元のVimiumと同じMITライセンスです（[MIT-LICENSE.txt](MIT-LICENSE.txt)）。
 
-    H       go back in history
-    L       go forward in history
+次の物を含みます。表示の全文は[THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt)にあります。
 
-Manipulating tabs:
-
-    J, gT   go one tab left
-    K, gt   go one tab right
-    g0      go to the first tab. Use ng0 to go to n-th tab
-    g$      go to the last tab
-    ^       visit the previously-visited tab
-    t       create tab
-    yt      duplicate current tab
-    x       close current tab
-    X       restore closed tab (i.e. unwind the 'x' command)
-    T       search through your open tabs
-    W       move current tab to new window
-    <a-p>   pin/unpin current tab
-
-Using marks:
-
-    ma, mA  set local mark "a" (global mark "A")
-    `a, `A  jump to local mark "a" (global mark "A")
-    ``      jump back to the position before the previous jump
-              -- that is, before the previous gg, G, n, N, / or `a
-
-Additional advanced browsing commands:
-
-    ]], [[  Follow the link labeled 'next' or '>' ('previous' or '<')
-              - helpful for browsing paginated sites
-    <a-f>   open multiple links in a new tab
-    gi      focus the first (or n-th) text input box on the page. Use <tab> to cycle through options.
-    gu      go up one level in the URL hierarchy
-    gU      go up to root of the URL hierarchy
-    ge      edit the current URL
-    gE      edit the current URL and open in a new tab
-    zH      scroll all the way left
-    zL      scroll all the way right
-    v       enter visual mode; use p/P to paste-and-go, use y to yank
-    V       enter visual line mode
-    R       Hard reload the page (skip the cache)
-
-Vimium supports command repetition so, for example, hitting `5t` will open 5 tabs in rapid
-succession. `<Esc>` (or `<c-[>`) will clear any partial commands in the queue and will also exit
-insert and find modes.
-
-There are additional commands which aren't included in this README; refer to the help dialog (type
-`?`) for a full list.
-
-## Custom Key Mappings
-
-You may remap or unmap any of the default key bindings in the "Custom key mappings" on the options
-page.
-
-Enter one of the following key mapping statements per line:
-
-* `map key command`: Maps a key to a Vimium command. Overrides Chrome's default behavior for that
-  key, if any.
-* `unmap key`: Unmaps a key and restores Chrome's default behavior (if any).
-* `unmapAll`: Unmaps all bindings. This is useful if you want to completely wipe Vimium's defaults
-  and start from scratch with your own setup.
-
-Examples:
-
-* `map <c-d> scrollPageDown` maps ctrl+d to scrolling the page down. Chrome's default behavior of
-  showing a bookmark dialog is suppressed.
-* `map r reload hard` maps the r key to reloading the page, and also includes the "hard" option to
-  hard-reload the page.
-* `unmap <c-d>` removes any mapping for ctrl+d and restores Chrome's default behavior.
-* `unmap r` removes any mapping for the r key.
-
-See the [docs](https://vimium.github.io/commands/) for every Vimium command and its options.
-
-You can add comments to key mappings by starting a line with `"` or `#`.
-
-The following special keys are available for mapping:
-
-* `<c-*>`, `<a-*>`, `<s-*>`, `<m-*>` for ctrl, alt, shift, and meta (command on Mac) respectively
-  with any key. Replace `*` with the key of choice.
-* `<left>`, `<right>`, `<up>`, `<down>` for the arrow keys.
-* `<f1>` through `<f12>` for the function keys.
-* `<space>` for the space key.
-* `<tab>`, `<enter>`, `<delete>`, `<backspace>`, `<insert>`, `<home>` and `<end>` for the
-  corresponding non-printable keys.
-
-Shifts are automatically detected so, for example, `<c-&>` corresponds to ctrl+shift+7 on an English
-keyboard.
-
-## How to allow Vimium to work on new tab pages
-
-* Vimium will work on new tab pages which are opened with Vimium's `createTab` command (mapped to
-  `t` by default).
-* To have Vimium work on <em>all</em> new tab pages opened by the browser (e.g. via `cmd-t` or
-  `ctrl-t` shortcuts), a companion
-  [Vimium New Tab Page extension](https://github.com/philc/vimium-new-tab/) is required.
-* Once that is installed, all new tabs will open a blank Vimium new tab page.
-
-## More documentation
-
-* [FAQ](https://github.com/philc/vimium/wiki/FAQ)
-* [Command listing](https://vimium.github.io/commands/)
-* [Vimium's GitHub wiki](https://github.com/philc/vimium/wiki): documentation for the more advanced
-  features.
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for details.
-
-## Release Notes
-
-See [CHANGELOG](CHANGELOG.md) for the major changes in each release.
-
-## License
-
-Copyright (c) Phil Crosby, Ilya Sukhar. See [MIT-LICENSE.txt](MIT-LICENSE.txt) for details.
+- [Vimium](https://github.com/philc/vimium)：Phil Crosby、Ilya Sukharほか（[CREDITS](CREDITS)）
+- [jsmigemo](https://github.com/oguna/jsmigemo)：oguna（MIT）
+- [Mozc](https://github.com/google/mozc)の公開辞書：ローマ字の辞書の元
+- [SudachiDict](https://github.com/WorksApplications/SudachiDict)の同義語辞書：Works Applications（Apache License 2.0）

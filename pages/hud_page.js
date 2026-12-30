@@ -260,7 +260,7 @@ export const handlers = {
       try {
         await navigator.clipboard.writeText(value);
       } catch (error) {
-        console.error("Neovimium couldn't write to the clipboard:", error);
+        console.error("sol-vimium-jp couldn't write to the clipboard:", error);
         copied = false;
       }
 

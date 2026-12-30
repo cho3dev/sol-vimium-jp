@@ -1,4 +1,4 @@
-// Checks the text in _locales, for every language there. Run with: node --test tests/neovimium/
+// Checks the text in _locales, for every language there. Run with: node --test tests/sol-vimium-jp/
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
