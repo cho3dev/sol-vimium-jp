@@ -19,6 +19,7 @@ import {
   filterSentences,
   maxSentences,
 } from "./page_list_filter.js";
+import { getKind, showKindIcon } from "./kind_icons.js";
 import { canHaveDetail, detailToHtml, getDetail, showsText } from "./list_detail.js";
 import * as userSearchEngines from "../background_scripts/user_search_engines.js";
 
@@ -268,6 +269,7 @@ class VomnibarUI {
     this.completions = [];
     this.completionList.classList.toggle("page-list", this.isPageList());
     this.countLabel.textContent = "";
+    this.kindLabel.textContent = "";
     this.positionLabel.textContent = "";
     this.renderCompletions(this.completions);
     this.previousInputValue = null;
@@ -423,6 +425,9 @@ class VomnibarUI {
     }
     this.completionList.children[this.selection]?.scrollIntoView?.({ block: "nearest" });
     const { length } = this.completions;
+    // The icons may not speak for themselves.
+    this.kindLabel.textContent =
+      this.completionList.children[this.selection]?.querySelector(".kind")?.title ?? "";
     this.positionLabel.textContent = length > 0 ? `${this.selection + 1}/${length}` : "";
     if (this.isFloating) {
       this.updatePreview();
@@ -743,6 +748,14 @@ class VomnibarUI {
 
   renderCompletions(completions) {
     this.completionList.innerHTML = completions.map((c) => `<li>${c.html}</li>`).join("\n");
+    if (this.completerName === "omni") {
+      for (const [index, entry] of [...this.completionList.children].entries()) {
+        const source = entry.querySelector(".source + .source");
+        if (source) {
+          showKindIcon(source, getKind(completions[index]));
+        }
+      }
+    }
     this.completionList.style.display = completions.length > 0 ? "block" : "";
   }
 
@@ -852,6 +865,7 @@ class VomnibarUI {
 
     this.input = this.box.querySelector("input");
     this.countLabel = this.box.querySelector("#count");
+    this.kindLabel = this.box.querySelector("#kind");
     this.positionLabel = this.box.querySelector("#position");
     this.listName = this.box.querySelector("#list-name");
     this.keysLabel = this.box.querySelector("#list-keys");

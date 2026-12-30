@@ -145,8 +145,8 @@
   position: relative;
   box-sizing: border-box;
   min-height: 46px;
-  /* The source of the entry is in the column on the left, 12px from the title. */
-  padding: 5px 20px 5px 106px;
+  /* The icon of the entry is on the left. */
+  padding: 5px 20px 5px 50px;
   border-left: 4px solid transparent;
   font-size: 15px;
   line-height: 1.35;
@@ -181,21 +181,47 @@
   margin-right: 4px;
 }
 
-#vomnibar li .source + .source {
+/* The icon which tells what kind of entry it is. See kind_icons.js. */
+.kind {
   position: absolute;
-  left: 14px;
-  top: 0;
-  bottom: 0;
-  /* As wide as the longest name of a source. A short one stays close to its title. */
-  width: 80px;
-  margin: 0;
-  text-align: right;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--faint-text);
-  font-size: 13px;
-  line-height: 46px;
+  left: 12px;
+  top: 10px;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
 }
+
+.kind::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: currentColor;
+  opacity: 0.2;
+}
+
+.kind svg {
+  position: absolute;
+  inset: 5px;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* An entry with only a title, like the one for a search engine. */
+.top-half:only-child:has(> .kind) {
+  line-height: 36px;
+}
+
+.kind-tab { color: #7cc4ff; }
+.kind-history { color: #d0b3ff; }
+.kind-bookmark { color: #ffd166; }
+.kind-domain { color: #ff9f8a; }
+.kind-search { color: #8be0b8; }
 
 /* All the entries are of the same kind, which the name of the list says already. */
 #vomnibar.one-kind li {

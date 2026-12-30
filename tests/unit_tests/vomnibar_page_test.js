@@ -398,6 +398,46 @@ context("vomnibar page", () => {
     assert.equal("1/1", ui.positionLabel.textContent);
   });
 
+  should("show an icon for each kind of entry in the list of everything", async () => {
+    stub(chrome.runtime, "getURL", (path) => `chrome-extension://abc${path}`);
+    const suggest = (description, options) => {
+      const suggestion = new completers.Suggestion({
+        url: "https://a/",
+        title: "a",
+        queryTerms: [],
+        relevancy: 1,
+        description,
+        ...options,
+      });
+      suggestion.generateHtml();
+      return JSON.parse(JSON.stringify(suggestion));
+    };
+    const custom = { insertText: "x", isCustomSearch: true };
+    const entries = [
+      ...["tab", "history", "bookmark", "domain"].map((kind) => suggest(kind)),
+      suggest("Wikipedia", custom),
+    ];
+    stub(chrome.runtime, "sendMessage", (message) =>
+      Promise.resolve(message.handler === "filterCompletions" ? entries : null));
+    await vomnibarPage.activate({ completer: "omni" });
+    const icons = [...ui.completionList.querySelectorAll("li > .top-half > .kind")];
+    const names = ["tab", "history", "bookmark", "domain"].map((kind) => I18n.get(`source_${kind}`));
+    assert.equal([...names, "Wikipedia"], icons.map((icon) => icon.title));
+    assert.equal([...names, "Wikipedia"], icons.map((icon) => icon.getAttribute("aria-label")));
+    const kinds = ["tab", "history", "bookmark", "domain", "search"];
+    assert.equal(kinds.map((kind) => `kind kind-${kind}`), icons.map((icon) => icon.className));
+    assert.equal(5, new Set(icons.map((icon) => icon.querySelector("svg").innerHTML)).size);
+    // The name of the selected entry's kind is at the top.
+    assert.equal("", ui.kindLabel.textContent);
+    await ui.onKeyEvent(newKeyEvent({ key: "j", ctrlKey: true }));
+    await ui.onKeyEvent(newKeyEvent({ key: "j", ctrlKey: true }));
+    assert.equal(names[1], ui.kindLabel.textContent);
+    // The other lists have one kind each, so there's nothing to tell apart.
+    await vomnibarPage.activate({ completer: "bookmarks", selectFirst: true });
+    assert.equal(0, ui.completionList.querySelectorAll(".kind").length);
+    assert.equal("", ui.kindLabel.textContent);
+  });
+
   should("be as dark as the user wants", async () => {
     const opacity = () => ui.box.style.getPropertyValue("--opacity");
     assert.equal("0.85", opacity());

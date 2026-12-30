@@ -1827,6 +1827,18 @@ test("一覧の見た目: 最初の透け具合なら、真っ白や真っ黒の
   assert.ok(contrast(hex("text"), onWhite) > 12);
   // Nothing blurs the page or the letters.
   assert.ok(!/text-shadow|backdrop-filter|blur/.test(css.replace(/\/\*[^]*?\*\//g, "") + read("content_scripts/vimium.css").match(/iframe\.vomnibar-frame \{[^}]*\}/)[0]));
+  // The icons of the kinds stand out from their tiles.
+  const kinds = [...css.matchAll(/\.kind-(\w+) \{ color: #(\w+); \}/g)];
+  assert.equal(kinds.length, 5);
+  for (const [, name, code] of kinds) {
+    const color = code.match(/../g).map((x) => parseInt(x, 16));
+    for (const page of [[255, 255, 255], [0, 0, 0]]) {
+      const list = over(tint, opacity, page);
+      for (const below of [list, over([r, g, b], alpha, list)]) {
+        assert.ok(contrast(color, over(color, 0.2, below)) >= 3, name);
+      }
+    }
+  }
   // Only in the list of `gl`, the heading is below the sentence, and gray.
   assert.match(css, /\n\.sentence-heading \{\s*order: -1;/);
   assert.match(css, /#vomnibar\.sentences \.sentence-heading \{\s*order: 1;\s*color: var\(--gray\);/);
